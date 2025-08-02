@@ -527,11 +527,11 @@ const QuestionInput = ({
                       onClick={() => removeFile(file.name)}
                       className="absolute -top-2 -right-2 bg-black rounded-full p-1 hover:bg-gray-700"
                     >
-                      <X className="size-4 text-white" />
+                      <X className="size-4 text-foreground" />
                     </button> */}
                     {(state.isUploading || file.loading) && (
                       <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
-                        <Loader2 className="size-5 text-white animate-spin" />
+                        <Loader2 className="size-5 text-foreground animate-spin" />
                       </div>
                     )}
                   </div>
@@ -542,20 +542,20 @@ const QuestionInput = ({
                 return (
                   <div
                     key={file.name}
-                    className="flex items-center gap-2 bg-neutral-900 text-white rounded-full px-3 py-2 border border-gray-700 shadow-sm"
+                    className="flex items-center gap-2 bg-card text-card-foreground rounded-full px-3 py-2 border border-border shadow-sm"
                   >
                     <div className="flex items-center justify-center w-10 h-10 bg-blue-600 rounded-full">
                       {state.isUploading || file.loading ? (
-                        <Loader2 className="size-5 text-white animate-spin" />
+                        <Loader2 className="size-5 text-foreground animate-spin" />
                       ) : (
-                        <Folder className="size-5 text-white" />
+                        <Folder className="size-5 text-foreground" />
                       )}
                     </div>
                     <div className="flex flex-col">
                       <span className="text-sm font-medium truncate max-w-[200px]">
                         {file.name}
                       </span>
-                      <span className="text-xs text-gray-500">
+                      <span className="text-xs text-muted-foreground">
                         {file.fileCount
                           ? `${file.fileCount} ${
                               file.fileCount === 1 ? "file" : "files"
@@ -574,15 +574,15 @@ const QuestionInput = ({
               return (
                 <div
                   key={file.name}
-                  className="flex items-center gap-2 bg-neutral-900 text-white rounded-full px-3 py-2 border border-gray-700 shadow-sm"
+                  className="flex items-center gap-2 bg-neutral-900 text-foreground rounded-full px-3 py-2 border border-gray-700 shadow-sm"
                 >
                   <div
                     className={`flex items-center justify-center w-10 h-10 ${bgColor} rounded-full`}
                   >
                     {state.isUploading || file.loading ? (
-                      <Loader2 className="size-5 text-white animate-spin" />
+                      <Loader2 className="size-5 text-foreground animate-spin" />
                     ) : (
-                      <IconComponent className="size-5 text-white" />
+                      <IconComponent className="size-5 text-foreground" />
                     )}
                   </div>
                   <div className="flex flex-col">
@@ -593,7 +593,7 @@ const QuestionInput = ({
                   </div>
                   {/* <button
                     onClick={() => removeFile(file.name)}
-                    className="ml-2 rounded-full p-1 hover:bg-gray-700"
+                    className="ml-2 rounded-full p-1 hover:bg-muted"
                   >
                     <X className="size-4" />
                   </button> */}
@@ -603,7 +603,7 @@ const QuestionInput = ({
           </div>
         )}
         <Textarea
-          className={`w-full p-4 pb-[72px] rounded-xl !text-lg focus:ring-0 resize-none !placeholder-gray-400 !bg-[#35363a] border-[#ffffff0f] shadow-[0px_0px_10px_0px_rgba(0,0,0,0.02)] ${
+          className={`w-full p-4 pb-[72px] rounded-xl !text-lg focus:ring-0 resize-none !placeholder-gray-400 !bg-secondary border-[#ffffff0f] shadow-[0px_0px_10px_0px_rgba(0,0,0,0.02)] ${
             files.length > 0 ? "pt-24 h-60" : "h-50"
           } ${textareaClassName}`}
           placeholder={
@@ -615,14 +615,14 @@ const QuestionInput = ({
           onKeyDown={handleKeyDownWithAutoScroll}
           ref={textareaRef}
         />
-        <div className="flex justify-between items-center absolute bottom-0 py-4 m-px w-[calc(100%-4px)] rounded-b-xl bg-[#35363a] px-4">
+        <div className="flex justify-between items-center absolute bottom-0 py-4 m-px w-[calc(100%-4px)] rounded-b-xl bg-secondary px-4">
           <div className="flex items-center gap-x-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="hover:bg-gray-700/50 size-10 rounded-full cursor-pointer border border-[#ffffff0f] shadow-sm"
+                  className="hover:bg-muted/50 size-10 rounded-full cursor-pointer border border-border shadow-sm"
                   disabled={
                     state.isUploading ||
                     state.isLoading ||
@@ -630,15 +630,15 @@ const QuestionInput = ({
                     files.some((f) => f.loading)
                   }
                 >
-                  <Plus className="size-6 text-gray-400" />
+                  <Plus className="size-6 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
-                className="bg-neutral-900 border-gray-700 text-white"
+                className="bg-popover border-border text-popover-foreground"
               >
                 <DropdownMenuItem
-                  className="flex p-2 items-center gap-2 cursor-pointer hover:bg-gray-800"
+                  className="flex p-2 items-center gap-2 cursor-pointer hover:bg-muted"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   <Paperclip className="size-5" />
@@ -651,7 +651,7 @@ const QuestionInput = ({
                   disabled={isGDriveAuthLoading}
                 >
                   {isGDriveAuthLoading ? (
-                    <Loader2 className="size-5 text-gray-400 animate-spin" />
+                    <Loader2 className="size-5 text-muted-foreground animate-spin" />
                   ) : (
                     <Image
                       src="/icons/google-drive.svg"
@@ -678,7 +678,7 @@ const QuestionInput = ({
                     onClick={() => setIsSettingsOpen(true)}
                     disabled={state.isLoading}
                   >
-                    <Settings2 className="size-5 text-gray-400" />
+                    <Settings2 className="size-5 text-muted-foreground" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Settings</TooltipContent>
@@ -712,13 +712,14 @@ const QuestionInput = ({
                   }
                 >
                   {state.isGeneratingPrompt ? (
-                    <Loader2 className="size-5 text-gray-400 animate-spin" />
+                    <Loader2 className="size-5 text-muted-foreground animate-spin" />
                   ) : (
                     <Image
                       src="/icons/AI.svg"
                       alt="Logo"
                       width={24}
                       height={24}
+                      style={{ width: '24px', height: 'auto' }} // Add this
                     />
                   )}
                 </Button>

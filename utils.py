@@ -1,8 +1,8 @@
 from argparse import ArgumentParser
 import uuid
 from pathlib import Path
-from ii_agent.utils import WorkspaceManager
-from ii_agent.utils.constants import DEFAULT_MODEL
+from src.ii_agent.utils import WorkspaceManager
+from src.ii_agent.utils.constants import DEFAULT_MODEL
 
 
 def parse_common_args(parser: ArgumentParser):
@@ -66,7 +66,7 @@ def parse_common_args(parser: ArgumentParser):
         "--llm-client",
         type=str,
         default="anthropic-direct",
-        choices=["anthropic-direct", "openai-direct"],
+        choices=["anthropic-direct", "openai-direct", "ollama","chutes"],
         help="LLM client to use (anthropic-direct or openai-direct for LMStudio/local)",
     )
     parser.add_argument(

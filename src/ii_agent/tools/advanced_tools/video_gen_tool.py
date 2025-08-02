@@ -11,12 +11,12 @@ from google.genai import types
 from google.cloud import storage
 from google.auth.exceptions import DefaultCredentialsError
 
-from ii_agent.tools.base import (
+from src.ii_agent.tools.base import (
     MessageHistory,
     LLMTool,
     ToolImplOutput,
 )
-from ii_agent.utils import WorkspaceManager
+from src.ii_agent.utils import WorkspaceManager
 
 GCP_PROJECT_ID = os.environ.get("GOOGLE_CLOUD_PROJECT")
 GCP_LOCATION = os.environ.get("GOOGLE_CLOUD_REGION")

@@ -53,17 +53,17 @@ const EditQuestion = ({
         transition={{ delay: 0.1 }}
       >
         <Textarea
-          className={`w-full p-0 pb-[72px] rounded-xl !text-lg focus-visible:ring-0 resize-none !placeholder-gray-400 !bg-[#35363a] border-none h-50 ${textareaClassName}`}
+          className={`w-full p-0 pb-[72px] rounded-xl text-lg focus-visible:ring-0 resize-none placeholder:text-muted-foreground bg-secondary border-none h-50 ${textareaClassName}`}
           placeholder={"Ask me anything..."}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={handleKeyDown}
         />
-        <div className="flex justify-end items-center absolute bottom-0 m-px w-[calc(100%-4px)] rounded-b-xl bg-[#35363a]">
+        <div className="flex justify-end items-center absolute bottom-0 m-px w-[calc(100%-4px)] rounded-b-xl bg-secondary">
           <div className="flex items-center gap-x-2">
             <Button
               onClick={handleCancel}
-              className="cursor-pointer h-10 bg-transparent text-white hover:bg-transparent border border-[#ffffff0f] hover:scale-105 active:scale-95 transition-transform"
+              className="cursor-pointer h-10 bg-transparent text-secondary-foreground hover:bg-secondary/80 border border-border hover:scale-105 active:scale-95 transition-transform"
             >
               Cancel
             </Button>

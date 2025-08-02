@@ -1,3 +1,4 @@
+// components/theme-provider.tsx
 "use client";
 
 import * as React from "react";
@@ -7,5 +8,16 @@ export function ThemeProvider({
   children,
   ...props
 }: React.ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <NextThemesProvider
+      attribute="class"
+      defaultTheme="dark"
+      enableSystem={true}
+      disableTransitionOnChange={false}
+      storageKey="chatgbp-theme"
+      {...props}
+    >
+      {children}
+    </NextThemesProvider>
+  );
 }

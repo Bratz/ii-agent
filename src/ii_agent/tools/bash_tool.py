@@ -15,13 +15,22 @@ import pexpect
 import re
 from abc import ABC, abstractmethod
 
-from ii_agent.llm.message_history import MessageHistory
-from ii_agent.tools.base import LLMTool, ToolImplOutput
+from src.ii_agent.llm.message_history import MessageHistory
+from src.ii_agent.tools.base import LLMTool, ToolImplOutput
 
 
 def start_persistent_shell(timeout: int):
     # Start a new Bash shell
-    child = pexpect.spawn("/bin/bash", encoding="utf-8", echo=False, timeout=timeout)
+    # child = pexpect.spawn("/bin/bash", encoding="utf-8", echo=False, timeout=timeout)
+    import platform,os
+    if platform.system() == "Windows":
+        from pexpect.popen_spawn import PopenSpawn
+        # Try Git Bash first, then fall back to cmd
+        git_bash = r"C:\Program Files\Git\bin\bash.exe"
+        shell = git_bash if os.path.exists(git_bash) else "cmd.exe"
+        child = PopenSpawn(shell, encoding="utf-8", timeout=timeout)
+    else:
+        child = pexpect.spawn("/bin/bash", encoding="utf-8", echo=False, timeout=timeout)
     # Set a known, unique prompt
     # We use a random string that is unlikely to appear otherwise
     # so we can detect the prompt reliably.

@@ -2,12 +2,12 @@ from pathlib import Path
 from typing import Any, Optional
 import pymupdf
 
-from ii_agent.llm.message_history import MessageHistory
-from ii_agent.tools.base import (
+from src.ii_agent.llm.message_history import MessageHistory
+from src.ii_agent.tools.base import (
     LLMTool,
     ToolImplOutput,
 )
-from ii_agent.utils import WorkspaceManager
+from src.ii_agent.utils import WorkspaceManager
 
 
 class PdfTextExtractTool(LLMTool):

@@ -5,11 +5,25 @@ export enum TAB {
 }
 
 export const AVAILABLE_MODELS = [
-  "claude-sonnet-4@20250514",
+  "deepseek-ai/DeepSeek-V3-0324",
+  "deepseek-ai/DeepSeek-V3-Chat",
+  "deepseek-ai/DeepSeek-R1-0528",
+  "NVIDIA/Nemotron-4-340B-Chat",
+  "RekaAI/reka-flash-3",
+  "chutesai/Mistral-Small-3.1-24B-Instruct-2503",
+  "Qwen/Qwen3-72B-Instruct",
+  "chutesai/Llama-4-Maverick-17B-128E-Instruct-FP8",
+  "Qwen/Qwen2.5-VL-32B-Instruct",
   "claude-opus-4@20250514",
+  "claude-sonnet-4@20250514",
   "claude-3-7-sonnet@20250219",
   "gemini-2.5-pro-preview-05-06",
   "gpt-4.1",
+  "llama3.1:8b",
+  "mistral:latest",
+  "phi3:latest",
+  "google/gemini-2.5-pro-preview",
+  "google/gemini-2.5-flash-preview-05-20:thinking"
 ];
 
 export enum WebSocketConnectionState {
@@ -40,6 +54,8 @@ export enum AgentEvent {
   BROWSER_USE = "browser_use",
   FILE_EDIT = "file_edit",
   PROMPT_GENERATED = "prompt_generated",
+  AGENT_INITIALIZED = "agent_initialized",
+  ROUTING_DECISION = "routing_decision",
 }
 
 export enum TOOL {
@@ -79,6 +95,12 @@ export enum TOOL {
   BROWSER_SELECT_DROPDOWN_OPTION = "browser_select_dropdown_option",
   BROWSER_SWITCH_TAB = "browser_switch_tab",
   BROWSER_OPEN_NEW_TAB = "browser_open_new_tab",
+
+  // Banking tools
+  LIST_BANKING_APIS = "list_banking_apis",
+  GET_API_STRUCTURE = "get_api_structure", 
+  INVOKE_BANKING_API = "invoke_banking_api",
+  GENERATE_CHART = "generate_chart"
 }
 
 export type ActionStep = {
@@ -101,6 +123,8 @@ export type ActionStep = {
       instruction?: string;
       output_filename?: string;
       key?: string;
+      category?: string;  // Added for banking tools
+      api_name?: string;  // Added for banking tools
     };
     result?: string | Record<string, unknown>;
     query?: string;
@@ -117,6 +141,28 @@ export interface Message {
   action?: ActionStep;
   files?: string[]; // File names
   fileContents?: { [filename: string]: string }; // Base64 content of files
+  plan?: StepPlan; // Add this
+  metadata?: {
+    model_used?: string;
+    complexity_score?: number;
+    routing_info?: any;
+  };
+}
+
+export interface StepPlan {
+  steps: PlanStep[];
+  currentStep?: number;
+}
+
+
+
+export interface PlanStep {
+  id: string;
+  step: number;
+  description: string;
+  status: 'pending' | 'in-progress' | 'completed' | 'failed';
+  timestamp: number;
+  tool?: string; // Optional tool association
 }
 
 export interface ISession {
@@ -145,6 +191,24 @@ export interface ToolSettings {
   audio_generation: boolean;
   browser: boolean;
   thinking_tokens: number;
+  banking_mode?: boolean;  // Add this
+  user_role?: string;  // Add this
+  mcp_tools_only?: boolean;  // Add this
+  enable_mcp?: boolean;  // Add this
+  customer_context?: Record<string, any>;  // Optional
+  banking_config?: Record<string, any>;    // Optional
+  // Add routing configuration
+  use_routing?: boolean;
+  simple_model?: string;
+  complex_model?: string;
+  complexity_threshold?: number;
+}
+
+
+export interface MCPConfig {
+  base_url?: string;
+  sse_endpoint?: string;
+  api_key?: string;
 }
 export interface GooglePickerResponse {
   action: string;

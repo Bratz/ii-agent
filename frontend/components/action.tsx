@@ -20,6 +20,7 @@ import {
   Terminal,
   Video,
   Presentation,
+  Building,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
@@ -40,7 +41,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   }, []);
 
   const step_icon = useMemo(() => {
-    const className = "h-4 w-4 text-neutral-100 flex-shrink-0 mt-[2px]";
+    const className = "h-4 w-4 text-foreground/70 flex-shrink-0 mt-[2px]";
     switch (type) {
       case TOOL.SEQUENTIAL_THINKING:
       case TOOL.MESSAGE_USER:
@@ -99,6 +100,10 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         return <Globe className={className} />;
       case TOOL.BROWSER_OPEN_NEW_TAB:
         return <Globe className={className} />;
+      case TOOL.LIST_BANKING_APIS:
+      case TOOL.GET_API_STRUCTURE:
+      case TOOL.INVOKE_BANKING_API:
+        return <Building className={className} />;
 
       default:
         return <></>;
@@ -168,7 +173,12 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         return "Switching Tab";
       case TOOL.BROWSER_OPEN_NEW_TAB:
         return "Opening New Tab";
-
+      case TOOL.LIST_BANKING_APIS:
+        return "Listing Banking APIs";
+      case TOOL.GET_API_STRUCTURE:
+        return "Getting API Structure";
+      case TOOL.INVOKE_BANKING_API:
+        return "Invoking Banking API";
       default:
         return type;
     }
@@ -249,6 +259,13 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         return value.tool_input?.url;
       case TOOL.BROWSER_OPEN_NEW_TAB:
         return value.tool_input?.url;
+      
+      case TOOL.LIST_BANKING_APIS:
+        return value.tool_input?.category || "All APIs";
+      case TOOL.GET_API_STRUCTURE:
+        return value.tool_input?.api_name;
+      case TOOL.INVOKE_BANKING_API:
+        return value.tool_input?.api_name;
 
       default:
         break;
@@ -269,21 +286,24 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   return (
     <div
       onClick={onClick}
-      className={`group cursor-pointer flex items-start gap-2 px-3 py-2 bg-[#35363a] rounded-xl backdrop-blur-sm 
-      shadow-sm
+      className={`group cursor-pointer flex items-start gap-2 px-3 py-2 
+      bg-secondary dark:bg-secondary/80 
+      rounded-xl backdrop-blur-sm 
+      shadow-sm dark:shadow-lg
+      border border-transparent
       transition-all duration-200 ease-out
-      hover:bg-neutral-800
-      hover:border-neutral-700
-      hover:shadow-[0_2px_8px_rgba(0,0,0,0.24)]
+      hover:bg-secondary/80 dark:hover:bg-secondary
+      hover:border-border
+      hover:shadow-md dark:hover:shadow-xl
       active:scale-[0.98] overflow-hidden
       ${hasAnimated.current ? "animate-none" : "animate-fadeIn"}`}
     >
       {step_icon}
       <div className="flex flex-col gap-1.5 text-sm">
-        <span className="text-neutral-100 font-medium group-hover:text-white">
+        <span className="text-foreground font-medium group-hover:text-foreground">
           {step_title}
         </span>
-        <span className="text-neutral-400 font-medium truncate group-hover:text-neutral-300">
+        <span className="text-muted-foreground font-medium truncate group-hover:text-foreground/80">
           {step_value}
         </span>
       </div>

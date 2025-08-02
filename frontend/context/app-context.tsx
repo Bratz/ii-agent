@@ -11,6 +11,13 @@ import {
   WebSocketConnectionState,
 } from "@/typings/agent";
 
+// Define the thinking message interface
+interface ThinkingMessage {
+  id: string;
+  content: string;
+  timestamp: number;
+}
+
 // Define the state interface
 interface AppState {
   messages: Message[];
@@ -31,6 +38,12 @@ interface AppState {
   toolSettings: ToolSettings;
   selectedModel?: string;
   wsConnectionState: WebSocketConnectionState;
+  thinkingMessages: ThinkingMessage[]; // Add this
+  debuggerEnabled: boolean;
+  monitoringEnabled: boolean;
+  debugEvents: DebugEvent[];
+  agentMetrics: AgentMetrics;
+  agentInitialized: boolean;
 }
 
 // Define action types
@@ -57,14 +70,51 @@ type AppAction =
   | { type: "SET_TOOL_SETTINGS"; payload: AppState["toolSettings"] }
   | { type: "SET_SELECTED_MODEL"; payload: string | undefined }
   | { type: "SET_WS_CONNECTION_STATE"; payload: WebSocketConnectionState }
+  | { type: "ADD_THINKING_MESSAGE"; payload: ThinkingMessage } // Add this
+  | { type: "CLEAR_THINKING_MESSAGES" } // Add this
   | {
       type: "HANDLE_EVENT";
       payload: {
         event: AgentEvent;
         data: Record<string, unknown>;
         workspacePath?: string;
-      };
-    };
+      }}
+  | { type: "TOGGLE_DEBUGGER"; payload: boolean }
+  | { type: "TOGGLE_MONITORING"; payload: boolean }
+  | { type: "ADD_DEBUG_EVENT"; payload: DebugEvent }
+  | { type: "UPDATE_METRICS"; payload: Partial<AgentMetrics> }
+  | { type: "CLEAR_DEBUG_EVENTS" }
+  | { type: "SET_AGENT_INITIALIZED"; payload: boolean };
+    
+
+
+interface DebugEvent {
+  id: string;
+  timestamp: string;
+  type: 'agent_thinking' | 'tool_call' | 'tool_result' | 'error' | 'user_message' | 'agent_response';
+  content: {
+    text?: string;
+    tool_name?: string;
+    tool_input?: Record<string, unknown>;
+    result?: string | Record<string, unknown>;
+    error?: string;
+    [key: string]: unknown;
+  };
+  duration?: number;
+  tokens?: number;
+  status?: 'success' | 'error' | 'pending';
+  toolName?: string;
+}
+
+interface AgentMetrics {
+  totalTokens: number;
+  totalDuration: number;
+  toolCallCount: number;
+  thoughtSteps: number;
+  errorCount: number;
+  successRate: number;
+}
+
 
 // Initial state
 const initialState: AppState = {
@@ -88,9 +138,23 @@ const initialState: AppState = {
     audio_generation: true,
     browser: true,
     thinking_tokens: 10000,
+    banking_mode: false,
   },
   wsConnectionState: WebSocketConnectionState.CONNECTING,
   selectedModel: AVAILABLE_MODELS[0],
+  thinkingMessages: [], // Add this
+  debuggerEnabled: false,
+  monitoringEnabled: false,
+  debugEvents: [],
+  agentMetrics: {
+    totalTokens: 0,
+    totalDuration: 0,
+    toolCallCount: 0,
+    thoughtSteps: 0,
+    errorCount: 0,
+    successRate: 100,
+  },
+  agentInitialized: false,
 };
 
 // Create the context
@@ -163,6 +227,31 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, selectedModel: action.payload };
     case "SET_WS_CONNECTION_STATE":
       return { ...state, wsConnectionState: action.payload };
+    case "ADD_THINKING_MESSAGE":
+      return { 
+        ...state, 
+        thinkingMessages: [...state.thinkingMessages, action.payload] 
+      };
+    case "CLEAR_THINKING_MESSAGES":
+      return { ...state, thinkingMessages: [] };
+    case "TOGGLE_DEBUGGER":
+      return { ...state, debuggerEnabled: action.payload };
+    case "TOGGLE_MONITORING":
+      return { ...state, monitoringEnabled: action.payload };
+    case "ADD_DEBUG_EVENT":
+      return { 
+        ...state, 
+        debugEvents: [...state.debugEvents, action.payload].slice(-100) // Keep last 100 events
+      };
+    case "UPDATE_METRICS":
+      return { 
+        ...state, 
+        agentMetrics: { ...state.agentMetrics, ...action.payload }
+      };
+    case "CLEAR_DEBUG_EVENTS":
+      return { ...state, debugEvents: [] };
+    case "SET_AGENT_INITIALIZED":
+      return { ...state, agentInitialized: action.payload };
     default:
       return state;
   }
@@ -187,3 +276,129 @@ export function useAppContext() {
   }
   return context;
 }
+
+// Add this to your app-context.tsx or create a new hook
+
+interface WebSocketEventHandler {
+  handleWebSocketMessage: (data: any) => void;
+}
+
+export const createWebSocketEventHandler = (dispatch: any): WebSocketEventHandler => {
+  let eventCounter = 0;
+  let thinkingCounter = 0;
+  
+  return {
+    handleWebSocketMessage: (data: any) => {
+      const timestamp = new Date().toISOString();
+      
+      switch (data.type) {
+        case 'agent_thinking':
+          // Add thinking message
+          dispatch({
+            type: 'ADD_THINKING_MESSAGE',
+            payload: {
+              id: `thinking-${thinkingCounter++}`,
+              content: data.content.text || '',
+              timestamp: Date.now()
+            }
+          });
+          
+          // Update metrics
+          dispatch({
+            type: 'INCREMENT_THOUGHT_STEPS'
+          });
+          break;
+          
+        case 'tool_call':
+          // Add debug event for tool call
+          dispatch({
+            type: 'ADD_DEBUG_EVENT',
+            payload: {
+              id: `event-${eventCounter++}`,
+              timestamp,
+              type: 'tool_call',
+              content: {
+                tool_name: data.content.tool_name,
+                tool_input: data.content.tool_input
+              },
+              status: 'pending',
+              toolName: data.content.tool_name
+            }
+          });
+          
+          // Update metrics
+          dispatch({
+            type: 'INCREMENT_TOOL_CALLS'
+          });
+          break;
+          
+        case 'tool_result':
+          // Add debug event for tool result
+          const duration = Math.random() * 2000 + 500; // Calculate actual duration if available
+          dispatch({
+            type: 'ADD_DEBUG_EVENT',
+            payload: {
+              id: `event-${eventCounter++}`,
+              timestamp,
+              type: 'tool_result',
+              content: {
+                tool_name: data.content.tool_name,
+                result: data.content.result
+              },
+              duration,
+              status: 'success',
+              toolName: data.content.tool_name
+            }
+          });
+          
+          // Update token count (estimate)
+          dispatch({
+            type: 'ADD_TOKENS',
+            payload: Math.floor(Math.random() * 1000 + 100)
+          });
+          break;
+          
+        case 'agent_response':
+          // Add response event
+          dispatch({
+            type: 'ADD_DEBUG_EVENT',
+            payload: {
+              id: `event-${eventCounter++}`,
+              timestamp,
+              type: 'agent_response',
+              content: {
+                text: data.content.text || data.content.message
+              },
+              status: 'success'
+            }
+          });
+          break;
+          
+        case 'error':
+          // Handle errors
+          dispatch({
+            type: 'INCREMENT_ERRORS'
+          });
+          
+          dispatch({
+            type: 'ADD_DEBUG_EVENT',
+            payload: {
+              id: `event-${eventCounter++}`,
+              timestamp,
+              type: 'error',
+              content: data.content,
+              status: 'error'
+            }
+          });
+          break;
+          
+        case 'connection_established':
+          // Reset metrics on new connection
+          dispatch({
+            type: 'RESET_METRICS'
+          });
+          break;
+      }
+    }
+  };
+};

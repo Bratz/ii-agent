@@ -2,10 +2,10 @@ import asyncio
 
 from typing import Any, Optional
 from playwright.async_api import TimeoutError
-from ii_agent.browser.browser import Browser
-from ii_agent.tools.base import ToolImplOutput
-from ii_agent.tools.browser_tools import BrowserTool, utils
-from ii_agent.llm.message_history import MessageHistory
+from src.ii_agent.browser.browser import Browser
+from src.ii_agent.tools.base import ToolImplOutput
+from src.ii_agent.tools.browser_tools import BrowserTool, utils
+from src.ii_agent.llm.message_history import MessageHistory
 
 
 class BrowserNavigationTool(BrowserTool):

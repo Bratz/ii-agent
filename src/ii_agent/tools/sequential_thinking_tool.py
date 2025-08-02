@@ -12,8 +12,8 @@ import json
 import logging
 from typing import Any, Dict, List, Optional, TypedDict
 
-from ii_agent.llm.message_history import MessageHistory
-from ii_agent.tools.base import (
+from src.ii_agent.llm.message_history import MessageHistory
+from src.ii_agent.tools.base import (
     LLMTool,
     ToolImplOutput,
 )

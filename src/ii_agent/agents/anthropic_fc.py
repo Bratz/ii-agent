@@ -5,17 +5,17 @@ import uuid
 
 from typing import List
 from fastapi import WebSocket
-from ii_agent.agents.base import BaseAgent
-from ii_agent.core.event import EventType, RealtimeEvent
-from ii_agent.llm.base import LLMClient, TextResult, ToolCallParameters
-from ii_agent.llm.context_manager.base import ContextManager
-from ii_agent.llm.message_history import MessageHistory
-from ii_agent.tools.base import ToolImplOutput, LLMTool
-from ii_agent.tools.utils import encode_image
-from ii_agent.db.manager import DatabaseManager
-from ii_agent.tools import AgentToolManager
-from ii_agent.utils.constants import COMPLETE_MESSAGE
-from ii_agent.utils.workspace_manager import WorkspaceManager
+from src.ii_agent.agents.base import BaseAgent
+from src.ii_agent.core.event import EventType, RealtimeEvent
+from src.ii_agent.llm.base import LLMClient, TextResult, ToolCallParameters
+from src.ii_agent.llm.context_manager.base import ContextManager
+from src.ii_agent.llm.message_history import MessageHistory
+from src.ii_agent.tools.base import ToolImplOutput, LLMTool
+from src.ii_agent.tools.utils import encode_image
+from src.ii_agent.db.manager import DatabaseManager
+from src.ii_agent.tools import AgentToolManager
+from src.ii_agent.utils.constants import COMPLETE_MESSAGE
+from src.ii_agent.utils.workspace_manager import WorkspaceManager
 
 TOOL_RESULT_INTERRUPT_MESSAGE = "Tool execution interrupted by user."
 AGENT_INTERRUPT_MESSAGE = "Agent interrupted by user."
@@ -240,14 +240,16 @@ try breaking down the task into smaller steps. After call this tool to update or
             if len(pending_tool_calls) == 0:
                 # No tools were called, so assume the task is complete
                 self.logger_for_agent_logs.info("[no tools were called]")
+                response_text = self.history.get_last_assistant_text_response()
+                self.logger_for_agent_logs.info(f"Sending final response: {response_text[:100]}...")
                 self.message_queue.put_nowait(
                     RealtimeEvent(
                         type=EventType.AGENT_RESPONSE,
-                        content={"text": "Task completed"},
+                        content={"text": response_text or "Task Completed"},  # Send actual response
                     )
                 )
                 return ToolImplOutput(
-                    tool_output=self.history.get_last_assistant_text_response(),
+                    tool_output=response_text,
                     tool_result_message="Task completed",
                 )
 
@@ -258,16 +260,16 @@ try breaking down the task into smaller steps. After call this tool to update or
 
             tool_call = pending_tool_calls[0]
 
-            self.message_queue.put_nowait(
-                RealtimeEvent(
-                    type=EventType.TOOL_CALL,
-                    content={
-                        "tool_call_id": tool_call.tool_call_id,
-                        "tool_name": tool_call.tool_name,
-                        "tool_input": tool_call.tool_input,
-                    },
-                )
-            )
+            # self.message_queue.put_nowait(
+            #     RealtimeEvent(
+            #         type=EventType.TOOL_CALL,
+            #         content={
+            #             "tool_call_id": tool_call.tool_call_id,
+            #             "tool_name": tool_call.tool_name,
+            #             "tool_input": tool_call.tool_input,
+            #         },
+            #     )
+            # )
 
             text_results = [
                 item for item in model_response if isinstance(item, TextResult)
@@ -277,7 +279,37 @@ try breaking down the task into smaller steps. After call this tool to update or
                 self.logger_for_agent_logs.info(
                     f"Top-level agent planning next step: {text_result.text}\n",
                 )
-
+                # Add this to emit thinking event
+                if text_result.text and text_result.text.strip():
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.AGENT_THINKING,
+                            content={"text": text_result.text},
+                        )
+                    )
+            # Handle tool calls
+            if tool_call.tool_name == "sequential_thinking":
+                # For sequential thinking, emit the thought content
+                thought = tool_call.tool_input.get("thought", "")
+                if thought:
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.AGENT_THINKING,
+                            content={"text": thought},
+                        )
+                    )
+            else:
+                # For other tools, emit normal tool call
+                self.message_queue.put_nowait(
+                    RealtimeEvent(
+                        type=EventType.TOOL_CALL,
+                        content={
+                            "tool_call_id": tool_call.tool_call_id,
+                            "tool_name": tool_call.tool_name,
+                            "tool_input": tool_call.tool_input,
+                        },
+                    )
+                )
             # Handle tool call by the agent
             if self.interrupted:
                 # Handle interruption during tool execution
@@ -340,7 +372,17 @@ try breaking down the task into smaller steps. After call this tool to update or
         if orientation_instruction:
             tool_input["orientation_instruction"] = orientation_instruction
         return self.run(tool_input, self.history)
-
+        # # Add this to ensure final response is emitted
+        # if result and not self.interrupted:
+        #     self.message_queue.put_nowait(
+        #         RealtimeEvent(
+        #             type=EventType.AGENT_RESPONSE,
+        #             content={"text": result},
+        #         )
+        #     )
+        
+        # return result
+    
     def clear(self):
         """Clear the dialog and reset interruption state.
         Note: This does NOT clear the file manager, preserving file context.
@@ -357,6 +399,10 @@ try breaking down the task into smaller steps. After call this tool to update or
         """Add a tool call result to the history and send it to the message queue."""
         self.history.add_tool_call_result(tool_call, tool_result)
 
+            # Skip emitting tool result for sequential thinking (already shown as thinking)
+        if tool_call.tool_name == "sequential_thinking":
+            return
+        
         self.message_queue.put_nowait(
             RealtimeEvent(
                 type=EventType.TOOL_RESULT,

@@ -7,6 +7,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { forwardRef, Ref, useEffect, useRef } from "react";
 import "@xterm/xterm/css/xterm.css";
 import clsx from "clsx";
+import { brandingConfig } from "@/config/branding";
 
 interface TerminalProps {
   className?: string;
@@ -55,7 +56,7 @@ const Terminal = (
         term.open(container);
         fitAddon.fit();
 
-        term.writeln("Welcome to II-Agent!");
+        term.writeln(brandingConfig.messages.welcome);
         prompt(term);
 
         term.onKey(({ key, domEvent }) => {
@@ -149,7 +150,7 @@ const Terminal = (
   return (
     <div
       className={clsx(
-        "bg-black/80 border border-[#3A3B3F] shadow-sm p-4 h-[calc(100vh-178px)] rounded-xl overflow-auto",
+        "bg-black/80 border border-border shadow-sm p-4 h-[calc(100vh-178px)] rounded-xl overflow-auto",
         className
       )}
     >

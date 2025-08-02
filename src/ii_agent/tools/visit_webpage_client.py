@@ -2,7 +2,7 @@ import requests
 from .utils import truncate_content
 import os
 import json
-from ii_agent.utils.constants import VISIT_WEB_PAGE_MAX_OUTPUT_LENGTH
+from src.ii_agent.utils.constants import VISIT_WEB_PAGE_MAX_OUTPUT_LENGTH
 
 
 

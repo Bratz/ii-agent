@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
 import { ActionStep, TAB } from "@/typings/agent";
+import { brandingConfig } from "@/config/branding";
 
-const ROOT_NAME = "ii-agent";
+const ROOT_NAME = brandingConfig.filesystem.rootFolderName;
 
 // Map file extensions to Monaco editor language IDs
 const languageMap: { [key: string]: string } = {
@@ -172,7 +173,7 @@ const CodeEditor = ({
       <div className="flex items-center gap-2 px-2 py-1 text-sm text-neutral-400 border-b border-neutral-700">
         <span className="text-neutral-400">{folderName}</span>
         <ChevronRightIcon className="h-4 w-4" />
-        <span className="text-white">{fileName}</span>
+        <span className="text-foreground">{fileName}</span>
       </div>
     );
   };
@@ -246,7 +247,7 @@ const CodeEditor = ({
           key={fullPath}
           className={`flex items-center gap-2 w-full px-2 py-1 hover:bg-neutral-700 text-left text-sm ${
             activeFile === fullPath
-              ? "bg-neutral-700 text-white"
+              ? "bg-neutral-700 text-foreground"
               : "text-neutral-400"
           }`}
           onClick={() => {
@@ -262,7 +263,7 @@ const CodeEditor = ({
 
   return (
     <div
-      className={`flex flex-col h-[calc(100vh-178px)] rounded-xl border border-[#3A3B3F] shadow-sm overflow-hidden ${className}`}
+      className={`flex flex-col h-[calc(100vh-178px)] rounded-xl border border-border shadow-sm overflow-hidden ${className}`}
     >
       <div className="flex flex-1 h-full">
         {/* File Explorer */}

@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Orbitron } from "next/font/google";
+import { brandingConfig, getLogoAlt } from "@/config/branding";
 
 const orbitron = Orbitron({
   subsets: ["latin"],
@@ -45,7 +46,10 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
   };
 
   const fetchSessions = useCallback(async () => {
-    if (!deviceId) return;
+    if (!deviceId) {
+      console.log("No device ID found");
+      return;
+    }
 
     setIsLoading(true);
     setError(null);
@@ -60,8 +64,10 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
       }
 
       const data = await response.json();
+      console.log("Sessions data:", data);
       setSessions(data.sessions || []);
-    } catch {
+    } catch (err) {
+      console.error("Failed to fetch sessions:", err);
       setError("Failed to load sessions. Please try again.");
     } finally {
       setIsLoading(false);
@@ -83,8 +89,10 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
   };
 
   useEffect(() => {
-    fetchSessions();
-  }, [fetchSessions]);
+    if (isOpen) {
+      fetchSessions();
+    }
+  }, [isOpen, fetchSessions]);
 
   return (
     <>
@@ -93,11 +101,11 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
         size="icon"
         onClick={toggleSidebar}
         className={cn(
-          "fixed top-4 left-4 z-50 bg-[#1e1f23] border border-[#3A3B3F] hover:bg-[#2a2b30] p-2",
+          "fixed top-4 left-4 z-50 bg-card border border-border hover:bg-accent hover:text-accent-foreground transition-colors",
           className
         )}
       >
-        <PanelLeft className="h-5 w-5 text-white" />
+        <PanelLeft className="h-5 w-5" />
       </Button>
 
       <AnimatePresence>
@@ -107,7 +115,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 0.5 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black z-60 cursor-pointer"
+              className="fixed inset-0 bg-black z-40 cursor-pointer"
               onClick={toggleSidebar}
             />
 
@@ -116,41 +124,43 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed left-0 top-0 h-full w-[300px] bg-[#1e1f23] border-[#3A3B3F] z-100 overflow-auto"
+              className="fixed left-0 top-0 h-full w-[300px] bg-card border-r border-border z-50 overflow-hidden flex flex-col"
             >
-              <div className="p-4 border-b border-[#3A3B3F] flex items-center gap-3">
-                <div
-                  className="cursor-pointer flex items-center justify-center w-8 h-8 bg-[#2a2b30] rounded-md"
+              <div className="p-4 border-b border-border flex items-center gap-3">
+                <button
+                  className="cursor-pointer flex items-center justify-center w-8 h-8 bg-accent hover:bg-accent/80 rounded-md transition-colors"
                   onClick={toggleSidebar}
                 >
-                  <PanelLeft className="h-5 w-5 text-white" />
-                </div>
+                  <PanelLeft className="h-5 w-5 text-accent-foreground" />
+                </button>
                 <div className="flex items-center gap-2">
                   <Image
-                    src="/logo-only.png"
-                    alt="Logo"
+                    src={brandingConfig.logos.icon}
+                    alt={getLogoAlt()}
                     width={24}
                     height={24}
                     className="rounded-sm"
+                    style={{ width: '24px', height: 'auto' }}
                   />
                   <span
-                    className={`text-white text-lg font-serif ${orbitron.className}`}
+                    className={`text-foreground text-lg font-serif ${orbitron.className}`}
                   >
-                    II-Agent
+                    {brandingConfig.agentName}
                   </span>
                 </div>
               </div>
 
-              <div className="p-2">
+              <div className="flex-1 overflow-y-auto p-2">
                 {isLoading ? (
                   <div className="flex justify-center py-4">
-                    <Loader2 className="h-6 w-6 text-white animate-spin" />
+                    <Loader2 className="h-6 w-6 text-muted-foreground animate-spin" />
                   </div>
                 ) : error ? (
-                  <div className="text-red-400 text-sm p-2">{error}</div>
+                  <div className="text-destructive text-sm p-4 text-center">{error}</div>
                 ) : sessions.length === 0 ? (
-                  <div className="text-gray-400 text-sm p-2">
-                    No sessions found
+                  <div className="text-muted-foreground text-sm p-4 text-center">
+                    <div className="mb-2">No sessions found</div>
+                    <div className="text-xs">Start a conversation to see your history</div>
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -159,17 +169,17 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                         key={session.id}
                         onClick={() => handleSessionClick(session.id)}
                         className={cn(
-                          "p-2 rounded-md cursor-pointer hover:bg-[#2a2b30] transition-colors",
+                          "p-3 rounded-md cursor-pointer hover:bg-accent transition-colors",
                           activeSessionId === session.id ||
                             workspaceInfo?.includes(session.id)
-                            ? "bg-[#2a2b30] border border-[#3A3B3F]"
+                            ? "bg-accent border border-border"
                             : ""
                         )}
                       >
-                        <div className="text-white text-sm font-medium truncate">
-                          {session.first_message}
+                        <div className="text-foreground text-sm font-medium truncate">
+                          {session.first_message || "Untitled Session"}
                         </div>
-                        <div className="text-gray-400 text-xs flex items-center gap-1 mt-1">
+                        <div className="text-muted-foreground text-xs flex items-center gap-1 mt-1">
                           <Clock className="h-3 w-3" />
                           {formatDate(session.created_at)}
                         </div>

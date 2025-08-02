@@ -1,16 +1,30 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Check, CircleStop, Pencil, Folder } from "lucide-react";
+import { Check, CircleStop, Pencil, Folder,Zap,Brain } from "lucide-react";
+import { useState } from "react";
 
 import Action from "@/components/action";
-import Markdown from "@/components/markdown";
+
 import QuestionInput from "@/components/question-input";
 import { ActionStep, Message } from "@/typings/agent";
 import { getFileIconAndColor } from "@/utils/file-utils";
 import { Button } from "./ui/button";
 import EditQuestion from "./edit-question";
 import { useAppContext } from "@/context/app-context";
+import { PlanDisplay } from "./plan-display";
+import { brandingConfig } from "@/config/branding";
+import { MessageContent } from "@/components/message-content";
+import { cleanContent } from '@/utils/content-cleaner';
+// import { getCurrentUIMode } from '@/utils/ui-mode';
+
+// Add this function before the ChatMessage component
+// const cleanMessageContent = (content: string): string => {
+//   // Remove <think> tags and their content
+//   return content.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+// };
+
+
 
 interface ChatMessageProps {
   isReplayMode: boolean;
@@ -39,7 +53,9 @@ const ChatMessage = ({
   handleEditMessage,
 }: ChatMessageProps) => {
   const { state, dispatch } = useAppContext();
-
+  const [collapsedPlans, setCollapsedPlans] = useState<Set<string>>(new Set());
+  // const isCopilot = window.location.pathname.includes('copilot');
+  const isCopilot = typeof window !== 'undefined' && window.location.pathname.includes('copilot');
   // Helper function to check if a message is the latest user message
   const isLatestUserMessage = (
     message: Message,
@@ -56,6 +72,19 @@ const ChatMessage = ({
     dispatch({ type: "SET_EDITING_MESSAGE", payload: message });
   };
 
+  
+  const togglePlanCollapse = (messageId: string) => {
+    setCollapsedPlans(prev => {
+      const next = new Set(prev);
+      if (next.has(messageId)) {
+        next.delete(messageId);
+      } else {
+        next.add(messageId);
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="col-span-4">
       <motion.div
@@ -66,7 +95,7 @@ const ChatMessage = ({
       >
         {state.messages.map((message, index) => (
           <motion.div
-            key={message.id}
+            key={message.id || `message-${index}`}
             className={`mb-4 ${
               message.role === "user" ? "text-right" : "text-left"
             } ${message.role === "user" && !message.files && "mb-8"}`}
@@ -122,11 +151,11 @@ const ChatMessage = ({
                       return (
                         <div
                           key={`${message.id}-folder-${fileIndex}`}
-                          className="inline-block ml-auto bg-[#35363a] text-white rounded-2xl px-4 py-3 border border-gray-700 shadow-sm"
+                          className="inline-block ml-auto bg-secondary text-secondary-foreground rounded-2xl px-4 py-3 border border-border shadow-sm"
                         >
                           <div className="flex items-center gap-3">
                             <div className="flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl">
-                              <Folder className="size-6 text-white" />
+                              <Folder className="size-6 text-foreground" />
                             </div>
                             <div className="flex flex-col">
                               <span className="text-base font-medium">
@@ -176,13 +205,13 @@ const ChatMessage = ({
                     return (
                       <div
                         key={`${message.id}-file-${fileIndex}`}
-                        className="inline-block ml-auto bg-[#35363a] text-white rounded-2xl px-4 py-3 border border-gray-700 shadow-sm"
+                        className="inline-block ml-auto bg-card text-foreground rounded-2xl px-4 py-3 border border-gray-700 shadow-sm"
                       >
                         <div className="flex items-center gap-3">
                           <div
                             className={`flex items-center justify-center w-12 h-12 ${bgColor} rounded-xl`}
                           >
-                            <IconComponent className="size-6 text-white" />
+                            <IconComponent className="size-6 text-foreground" />
                           </div>
                           <div className="flex flex-col">
                             <span className="text-base font-medium">
@@ -204,8 +233,8 @@ const ChatMessage = ({
               <motion.div
                 className={`inline-block text-left rounded-lg ${
                   message.role === "user"
-                    ? "bg-[#35363a] p-3 max-w-[80%] text-white border border-[#3A3B3F] shadow-sm whitespace-pre-wrap"
-                    : "text-white"
+                    ? "bg-secondary p-3 max-w-[80%] text-secondary-foreground border border-border shadow-sm whitespace-pre-wrap"
+                    : "text-foreground"
                 } ${
                   state.editingMessage?.id === message.id
                     ? "w-full max-w-none"
@@ -229,7 +258,7 @@ const ChatMessage = ({
                       />
                     ) : (
                       <div className="relative group">
-                        <div className="text-left">{message.content}</div>
+                        <div className="text-left">{cleanContent(message.content)}</div>
                         {isLatestUserMessage(message, state.messages) &&
                           !isReplayMode && (
                             <div className="absolute -bottom-[45px] -right-[20px] opacity-0 group-hover:opacity-100 transition-opacity">
@@ -249,8 +278,46 @@ const ChatMessage = ({
                     )}
                   </div>
                 ) : (
-                  <Markdown>{message.content}</Markdown>
+                  <MessageContent isCopilot={isCopilot}>{cleanContent(message.content || '')}</MessageContent>
                 )}
+              </motion.div>
+            )}
+            {message.metadata && message.metadata.model_used && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="flex items-center gap-2 mt-2 text-xs text-muted-foreground"
+              >
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted/50">
+                  {message.metadata.model_used.includes("Nemotron") || 
+                  message.metadata.model_used === state.toolSettings.simple_model ? (
+                    <Zap className="h-3 w-3 text-yellow-400" />
+                  ) : (
+                    <Brain className="h-3 w-3 text-purple-400" />
+                  )}
+                  <span className="font-medium">
+                    {message.metadata.model_used.split('/').pop()}
+                  </span>
+                  {message.metadata.complexity_score !== undefined && (
+                    <span className="ml-1 opacity-70">
+                      ({(message.metadata.complexity_score * 100).toFixed(0)}%)
+                    </span>
+                  )}
+                </div>
+              </motion.div>
+            )}
+
+            {message.plan && (
+              <motion.div
+                className="mt-2"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                <PlanDisplay 
+                  plan={message.plan} 
+                  isCollapsed={collapsedPlans.has(message.id)}
+                  onToggle={() => togglePlanCollapse(message.id)}
+                />
               </motion.div>
             )}
 
@@ -284,7 +351,7 @@ const ChatMessage = ({
             }}
           >
             <motion.div
-              className="inline-block p-3 text-left rounded-lg bg-neutral-800/90 text-white backdrop-blur-sm"
+              className="inline-block p-3 text-left rounded-lg bg-muted/90 text-muted-foreground backdrop-blur-sm"
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               transition={{
@@ -295,26 +362,27 @@ const ChatMessage = ({
             >
               <div className="flex items-center gap-3">
                 <div className="flex space-x-2">
-                  <div className="w-2 h-2 bg-white rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_0ms]" />
-                  <div className="w-2 h-2 bg-white rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_200ms]" />
-                  <div className="w-2 h-2 bg-white rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_400ms]" />
+                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_0ms]" />
+                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_200ms]" />
+                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_400ms]" />
                 </div>
               </div>
             </motion.div>
           </motion.div>
         )}
 
+        
         {state.isCompleted && (
           <div className="flex gap-x-2 items-center bg-[#25BA3B1E] text-green-600 text-sm p-2 rounded-full">
             <Check className="size-4" />
-            <span>II-Agent has completed the current task.</span>
+            <span>{brandingConfig.messages.taskCompleted}</span>
           </div>
         )}
 
         {state.isStopped && (
           <div className="flex gap-x-2 items-center bg-[#ffbf361f] text-yellow-300 text-sm p-2 rounded-full">
             <CircleStop className="size-4" />
-            <span>II-Agent has stopped, send a new message to continue.</span>
+            <span>{brandingConfig.messages.taskStopped}</span>
           </div>
         )}
 
