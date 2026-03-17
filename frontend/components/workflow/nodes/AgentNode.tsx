@@ -15,11 +15,11 @@ const statusIcons: Record<NodeStatus, React.ReactElement | null> = {
 };
 
 const statusColors: Record<NodeStatus, string> = {
-  idle: 'border-gray-300 bg-white',
-  thinking: 'border-yellow-500 bg-yellow-50',
-  executing: 'border-blue-500 bg-blue-50',
-  error: 'border-red-500 bg-red-50',
-  complete: 'border-green-500 bg-green-50',
+  idle: 'border-border bg-card',
+  thinking: 'border-yellow-500 bg-yellow-500/10',
+  executing: 'border-blue-500 bg-blue-500/10',
+  error: 'border-red-500 bg-red-500/10',
+  complete: 'border-green-500 bg-green-500/10',
 };
 
 export const AgentNode = memo(({ data, selected }: NodeProps) => {
@@ -36,7 +36,7 @@ export const AgentNode = memo(({ data, selected }: NodeProps) => {
       <Handle
         type="target"
         position={Position.Top}
-        className="w-3 h-3 !bg-gray-400"
+        className="w-3 h-3 !bg-muted-foreground"
       />
       
       <div className="flex items-center justify-between gap-2">
@@ -46,24 +46,28 @@ export const AgentNode = memo(({ data, selected }: NodeProps) => {
             {statusIcons[status]}
           </div>
           {data.role && (
-            <p className="text-xs text-gray-600 mt-1">Role: {data.role}</p>
+            <p className="text-xs text-muted-foreground mt-1">Role: {data.role}</p>
           )}
-          {data.tools && data.tools.length > 0 && (
-            <div className="flex gap-1 mt-2">
+          {data.tools && data.tools.length > 0 ? (
+            <div className="flex gap-1 mt-2 flex-wrap">
               {data.tools.slice(0, 3).map((tool: string, idx: number) => (
                 <span
                   key={idx}
-                  className="text-xs bg-gray-200 px-1.5 py-0.5 rounded"
+                  className="text-xs bg-muted px-1.5 py-0.5 rounded"
                 >
                   {tool}
                 </span>
               ))}
               {data.tools.length > 3 && (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-muted-foreground">
                   +{data.tools.length - 3}
                 </span>
               )}
             </div>
+          ) : (
+            <p className="text-xs text-muted-foreground italic mt-2 opacity-60">
+              No APIs
+            </p>
           )}
         </div>
       </div>
@@ -71,7 +75,7 @@ export const AgentNode = memo(({ data, selected }: NodeProps) => {
       <Handle
         type="source"
         position={Position.Bottom}
-        className="w-3 h-3 !bg-gray-400"
+        className="w-3 h-3 !bg-muted-foreground"
       />
     </div>
   );

@@ -66,7 +66,11 @@ import {
   Unlock,
   TestTube,
   FlaskConical
+
 } from 'lucide-react';
+
+import { StructuredWorkflowBuilder } from './rowboat/structured-workflow-builder';
+// import { StreamingWorkflowBuilder } from './rowboat/rowboat-integration';
 
 // ===== Enhanced TypeScript Interfaces =====
 interface WorkflowDefinition {
@@ -169,6 +173,11 @@ interface StreamEvent {
   type: 'agent' | 'tool' | 'prompt' | 'edge' | 'progress' | 'complete' | 'error' | 'message' | 'done';
   data: any;
   timestamp?: number;
+}
+
+interface EnhancedROWBOATDashboardProps {
+  builderMode?: 'natural-language' | 'structured' | 'both';
+  enableStructuredBuilder?: boolean;
 }
 
 // Enhanced ROWBOAT Node Data
@@ -1334,7 +1343,10 @@ const StreamingWorkflowBuilder: React.FC = () => {
 };
 
 // ===== Main Enhanced Dashboard Component =====
-const EnhancedROWBOATDashboard: React.FC = () => {
+const EnhancedROWBOATDashboard: React.FC<EnhancedROWBOATDashboardProps> = ({
+  builderMode = 'both',
+  enableStructuredBuilder = true
+}) => {
   const [activeTab, setActiveTab] = useState<'workflow' | 'monitor'>('workflow');
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -1343,6 +1355,49 @@ const EnhancedROWBOATDashboard: React.FC = () => {
     { id: 'workflow', label: 'Workflow Designer', icon: <GitBranch size={16} /> },
     { id: 'monitor', label: 'Monitoring', icon: <Activity size={16} /> },
   ];
+
+  const [activeBuilder, setActiveBuilder] = useState<'natural-language' | 'structured'>('natural-language');
+  // const [activeBuilder, setActiveBuilder] = useState<'natural-language' | 'structured'>('structured');
+
+  // Copilot API handler
+  const copilotApi = useCallback(async (
+    description: string,
+    workflow: any
+  ): Promise<{ response: any[] }> => {
+    // TODO: Replace with actual API call
+    return {
+      response: [
+        {
+          type: 'text',
+          content: 'I\'ll help you create a workflow based on your description.'
+        },
+        {
+          type: 'action',
+          content: {
+            config_type: 'agent',
+            action: 'create_new',
+            name: 'MainAgent',
+            change_description: 'Create the main conversational agent',
+            config_changes: {
+              type: 'conversation',
+              description: 'Primary agent for user interactions',
+              instructions: 'Help users with their requests.',
+              outputVisibility: 'user_facing',
+              controlType: 'retain',
+              model: 'gpt-4o'
+            }
+          }
+        }
+      ]
+    };
+  }, []);
+
+  const handleStructuredWorkflowComplete = useCallback((workflow: any) => {
+    console.log('Structured workflow completed:', workflow);
+    // TODO: Add your workflow creation logic here
+    // You might want to call your API to create the workflow
+    // Then switch to the visual editor tab
+  }, []);
 
   return (
     <div style={styles.container}>
@@ -1403,9 +1458,66 @@ const EnhancedROWBOATDashboard: React.FC = () => {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         {activeTab === 'workflow' && (
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-            {/* Natural Language Input */}
+            {/* Natural Language Input or Structured Builder */}
             <div style={styles.toolbar}>
-              <StreamingWorkflowBuilder />
+              {enableStructuredBuilder && builderMode === 'both' && (
+                <div style={{ 
+                  marginBottom: '16px', 
+                  display: 'flex', 
+                  gap: '8px',
+                  justifyContent: 'center'
+                }}>
+                  <button
+                    onClick={() => setActiveBuilder('natural-language')}
+                    style={{
+                      ...styles.button,
+                      backgroundColor: activeBuilder === 'natural-language' ? '#0084ff' : '#333',
+                      color: activeBuilder === 'natural-language' ? 'white' : '#999',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 16px',
+                    }}
+                  >
+                    <Sparkles size={16} />
+                    Natural Language
+                  </button>
+                  <button
+                    onClick={() => setActiveBuilder('structured')}
+                    style={{
+                      ...styles.button,
+                      backgroundColor: activeBuilder === 'structured' ? '#0084ff' : '#333',
+                      color: activeBuilder === 'structured' ? 'white' : '#999',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 16px',
+                    }}
+                  >
+                    <Settings size={16} />
+                    Step-by-Step
+                  </button>
+                </div>
+              )}
+              
+              {(!enableStructuredBuilder || builderMode === 'natural-language' || 
+                (builderMode === 'both' && activeBuilder === 'natural-language')) ? (
+                <StreamingWorkflowBuilder />
+              ) : (
+                <div style={{ 
+                  backgroundColor: '#1a1a1a',
+                  borderRadius: '12px',
+                  padding: '24px',
+                  margin: '16px 0'
+                }}>
+                  <StructuredWorkflowBuilder
+                    onComplete={handleStructuredWorkflowComplete}
+                    onCancel={() => setActiveBuilder('natural-language')}
+                    copilotApi={copilotApi}
+                    defaultModel="gpt-4o"
+                  />
+                </div>
+              )}
             </div>
             
             {/* Visual Editor */}

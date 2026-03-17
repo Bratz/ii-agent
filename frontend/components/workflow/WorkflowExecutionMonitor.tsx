@@ -88,17 +88,17 @@ export function WorkflowExecutionMonitor({
             {logs.map((log, index) => (
               <div
                 key={index}
-                className="text-sm p-2 bg-gray-50 dark:bg-gray-800 rounded"
+                className="text-sm p-2 bg-muted rounded"
               >
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-medium">{log.nodeName}</span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     {new Date(log.timestamp).toLocaleTimeString()}
                   </span>
                 </div>
-                <p className="text-gray-600 dark:text-gray-400">{log.event}</p>
+                <p className="text-muted-foreground">{log.event}</p>
                 {log.details && (
-                  <pre className="text-xs mt-1 text-gray-500">
+                  <pre className="text-xs mt-1 text-muted-foreground">
                     {JSON.stringify(log.details, null, 2)}
                   </pre>
                 )}

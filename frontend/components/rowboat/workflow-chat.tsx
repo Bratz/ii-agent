@@ -72,7 +72,7 @@ const ChatMessage: React.FC<{ message: ChatMessage }> = ({ message }) => {
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`}>
       <div className={`max-w-[70%] ${isUser ? 'order-2' : 'order-1'}`}>
         {!isUser && message.agent && (
-          <div className="text-xs text-gray-500 mb-1 flex items-center gap-2">
+          <div className="text-xs text-muted-foreground mb-1 flex items-center gap-2">
             <span className="font-medium">{message.agent}</span>
             {isThinking && (
               <span className="inline-flex items-center gap-1">
@@ -98,20 +98,20 @@ const ChatMessage: React.FC<{ message: ChatMessage }> = ({ message }) => {
               isUser
                 ? 'bg-blue-500 text-white'
                 : isThinking
-                ? 'bg-gray-100 text-gray-600 italic'
-                : 'bg-gray-200 text-gray-800'
+                ? 'bg-muted text-muted-foreground italic'
+                : 'bg-muted text-foreground'
             }`}
           >
             <div className="whitespace-pre-wrap">{message.content}</div>
             {message.metadata?.tools && message.metadata.tools.length > 0 && (
-              <div className="mt-2 pt-2 border-t border-gray-300 text-xs opacity-75">
+              <div className="mt-2 pt-2 border-t border-border text-xs opacity-75">
                 🔧 Used: {message.metadata.tools.join(', ')}
               </div>
             )}
           </div>
         )}
         
-        <div className="text-xs text-gray-400 mt-1">
+        <div className="text-xs text-muted-foreground mt-1">
           {message.timestamp.toLocaleTimeString()}
         </div>
       </div>
@@ -126,25 +126,25 @@ const AgentStatusIndicator: React.FC<{ state: WorkflowState }> = ({ state }) => 
   }
 
   return (
-    <div className="bg-gray-50 border-t px-4 py-2">
+    <div className="bg-muted border-t px-4 py-2">
       <div className="flex items-center justify-between text-sm">
         <div className="flex items-center gap-4">
           {state.currentAgent && (
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-              <span className="text-gray-600">
-                Active: <span className="font-medium text-gray-800">{state.currentAgent}</span>
+              <span className="text-muted-foreground">
+                Active: <span className="font-medium text-foreground">{state.currentAgent}</span>
               </span>
             </div>
           )}
           {state.activeAgents.length > 1 && (
-            <div className="text-gray-500">
+            <div className="text-muted-foreground">
               {state.activeAgents.filter(a => a !== state.currentAgent).join(', ')} waiting
             </div>
           )}
         </div>
         {state.totalSteps && (
-          <div className="text-gray-500">
+          <div className="text-muted-foreground">
             Step {state.processedSteps} of {state.totalSteps}
           </div>
         )}
@@ -345,7 +345,7 @@ const WorkflowChat: React.FC<{ workflowId: string; workflowName?: string; onBack
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4">
         {messages.length === 0 ? (
-          <div className="text-center text-gray-400 mt-8">
+          <div className="text-center text-muted-foreground mt-8">
             <p className="text-lg mb-2">Start a conversation</p>
             <p className="text-sm">
               Type a message below to interact with the {workflowName} workflow
@@ -433,19 +433,19 @@ const WorkflowTemplateGallery: React.FC<{
       {templates.map(template => (
         <button
           key={template.id}
-          className="bg-white border-2 border-gray-200 rounded-lg p-6 hover:border-blue-500 hover:shadow-lg transition-all text-left"
+          className="bg-white border-2 border-border rounded-lg p-6 hover:border-blue-500 hover:shadow-lg transition-all text-left"
           onClick={() => onSelectTemplate(template)}
         >
           <div className="flex items-start gap-4">
             <div className="text-4xl">{template.icon}</div>
             <div className="flex-1">
               <h3 className="font-semibold text-lg mb-1">{template.name}</h3>
-              <p className="text-gray-600 text-sm mb-3">{template.description}</p>
+              <p className="text-muted-foreground text-sm mb-3">{template.description}</p>
               <div className="flex flex-wrap gap-1">
                 {template.agents.map(agent => (
                   <span
                     key={agent}
-                    className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded"
+                    className="text-xs bg-muted text-foreground px-2 py-1 rounded"
                   >
                     {agent}
                   </span>

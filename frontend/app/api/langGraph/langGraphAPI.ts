@@ -10,15 +10,19 @@ interface WorkflowDefinition {
     role: string;
     instructions: string;
     tools: string[];
+    connected_agents?: string[];
     temperature?: number;
     max_tokens?: number;
     model?: string;
+    output_visibility?: string;
+    control_type?: string;
   }>;
   edges: Array<{
     from_agent: string;
     to_agent: string;
     condition?: string;
   }>;
+  entry_point?: string;
   metadata?: Record<string, any>;
 }
 

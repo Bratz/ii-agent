@@ -250,12 +250,12 @@ export const WorkflowTemplates: React.FC<WorkflowTemplatesProps> = ({ onSelectTe
     <div className="space-y-6">
       <div className="text-center">
         <h2 className="text-2xl font-bold mb-2">Workflow Templates</h2>
-        <p className="text-gray-600">Start with a pre-built workflow template and customize it to your needs</p>
+        <p className="text-muted-foreground">Start with a pre-built workflow template and customize it to your needs</p>
       </div>
 
       {categories.map(category => (
         <div key={category}>
-          <h3 className="text-lg font-semibold mb-3 text-gray-700">{category}</h3>
+          <h3 className="text-lg font-semibold mb-3 text-foreground">{category}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {templates
               .filter(t => t.category === category)
@@ -263,7 +263,7 @@ export const WorkflowTemplates: React.FC<WorkflowTemplatesProps> = ({ onSelectTe
                 <button
                   key={template.id}
                   onClick={() => onSelectTemplate(template.workflow)}
-                  className="bg-white border-2 border-gray-200 rounded-lg p-6 hover:border-blue-500 hover:shadow-lg transition-all text-left group"
+                  className="bg-white border-2 border-border rounded-lg p-6 hover:border-blue-500 hover:shadow-lg transition-all text-left group"
                 >
                   <div className="flex items-start gap-4">
                     <div className="p-3 bg-blue-100 rounded-lg text-blue-600 group-hover:bg-blue-200 transition-colors">
@@ -271,19 +271,19 @@ export const WorkflowTemplates: React.FC<WorkflowTemplatesProps> = ({ onSelectTe
                     </div>
                     <div className="flex-1">
                       <h4 className="font-semibold text-lg mb-1">{template.name}</h4>
-                      <p className="text-gray-600 text-sm mb-3">{template.description}</p>
+                      <p className="text-muted-foreground text-sm mb-3">{template.description}</p>
                       <div className="flex items-center justify-between">
                         <div className="flex flex-wrap gap-1">
                           {template.tags.map(tag => (
                             <span
                               key={tag}
-                              className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded"
+                              className="text-xs bg-muted text-foreground px-2 py-1 rounded"
                             >
                               {tag}
                             </span>
                           ))}
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Users className="w-3 h-3" />
                           {template.workflow.agents.length} agents
                           <GitBranch className="w-3 h-3 ml-1" />

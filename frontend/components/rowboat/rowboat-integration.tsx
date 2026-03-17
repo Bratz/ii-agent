@@ -16,9 +16,15 @@ import ReactFlow, {
   Position,
   MarkerType,
   NodeProps,
+  getBezierPath,
   getSmoothStepPath,
+  getStraightPath,
+  BaseEdge,
+  EdgeProps,
+  EdgeLabelRenderer,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
+import { autoLayoutAgents } from './auto-layout';
 import { 
   Activity, 
   Brain, 
@@ -62,9 +68,131 @@ import {
   Layers
 } from 'lucide-react';
 
+
+import { StructuredWorkflowBuilder } from './structured-workflow-builder';
+// import { StreamingWorkflowBuilder } from './streaming-workflow-builder';
+
+// Add custom scrollbar styles
+const scrollbarStyles = `
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: rgba(156, 163, 175, 0.5);
+    border-radius: 3px;
+  }
+  
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(156, 163, 175, 0.7);
+  }
+  
+  /* Firefox */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
+  }
+`;
+
+const controlsAndMinimapStyles = `
+  /* Fix ReactFlow Controls for Dark Theme */
+  .react-flow__controls {
+    background: rgba(30, 30, 30, 0.95) !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3) !important;
+  }
+  
+  .react-flow__controls-button {
+    background: rgba(55, 55, 55, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+    width: 28px !important;
+    height: 28px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s !important;
+  }
+  
+  .react-flow__controls-button:hover {
+    background: rgba(75, 75, 75, 1) !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    transform: scale(1.1) !important;
+  }
+  
+  .react-flow__controls-button svg {
+    fill: #ffffff !important;
+    max-width: 14px !important;
+    max-height: 14px !important;
+  }
+  
+  /* Fix MiniMap for Dark Theme - Light background with dark nodes */
+  .react-flow__minimap {
+    background: rgba(248, 248, 248, 0.95) !important;  /* Light gray background */
+    border: 2px solid rgba(255, 255, 255, 0.3) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5) !important;
+  }
+  
+  .react-flow__minimap-mask {
+    fill: rgba(0, 0, 0, 0.2) !important;  /* Dark mask on light background */
+    stroke: rgba(59, 130, 246, 0.5) !important;  /* Blue outline for viewport */
+    stroke-width: 2px !important;
+  }
+  
+  .react-flow__minimap-node {
+    fill: currentColor !important;  /* Use the node color */
+    stroke: rgba(0, 0, 0, 0.3) !important;  /* Dark border for contrast */
+    stroke-width: 2px !important;
+  }
+`;
+// Inject styles
+if (typeof document !== 'undefined') {
+  const styleElement = document.createElement('style');
+  styleElement.innerHTML = scrollbarStyles + controlsAndMinimapStyles;
+  document.head.appendChild(styleElement);
+}
+
+interface Workflow {
+  name: string;
+  agents: WorkflowAgent[];
+  tools: WorkflowTool[];
+  prompts: WorkflowPrompt[];
+  startAgent: string;
+}
+
+interface WorkflowAgent {
+  name: string;
+  type: 'conversation' | 'post_process' | 'escalation';
+  description: string;
+  instructions: string;
+  model: string;
+  tools?: string[];
+  outputVisibility?: 'user_facing' | 'internal';
+  controlType?: 'retain' | 'relinquish_to_parent' | 'relinquish_to_start';
+}
+
+interface WorkflowTool {
+  name: string;
+  description: string;
+  parameters: any;
+}
+
+interface WorkflowPrompt {
+  name: string;
+  type: string;
+  prompt: string;
+}
+
 // ===== Enhanced TypeScript Interfaces =====
 interface WorkflowDefinition {
-  id?: string; // Add this field
+  id?: string;
   name: string;
   description: string;
   agents: AgentConfig[];
@@ -84,13 +212,13 @@ interface AgentConfig {
   temperature?: number;
   model?: string;
   outputVisibility?: 'user_facing' | 'internal';
-  controlType?: 'retain' | 'relinquish_to_parent' | 'start_agent';
+  controlType?: 'retain' | 'relinquish_to_parent' | 'relinquish_to_start';
   connected_agents?: string[];
   examples?: { input: string; output: string }[];
   metadata?: Record<string, any>;
   mcp_servers?: string[];
-  description?: string;  // Add this
-  max_tokens?: number;   // Add this
+  description?: string;
+  max_tokens?: number;
 }
 
 interface WorkflowEdge {
@@ -116,11 +244,11 @@ interface WorkflowVisualization {
       outputVisibility?: 'user_facing' | 'internal';
       name?: string;
       instructions?: string;
-      visibility?: 'user_facing' | 'internal'; // Add this - from API response
-      controlType?: string; // Add this - from API response
+      visibility?: 'user_facing' | 'internal';
+      controlType?: string;
     };
     position: { x: number; y: number };
-    style?: { // Add this - from API response
+    style?: {
       backgroundColor?: string;
       [key: string]: any;
     };
@@ -179,7 +307,7 @@ interface StreamEvent {
   timestamp?: number;
 }
 
-// Enhanced ROWBOAT Node Data
+// Enhanced Node Data Interface
 interface ROWBOATNodeData {
   name: string;
   role: string;
@@ -199,11 +327,11 @@ interface ROWBOATNodeData {
   label?: string;
   hasInstructions?: boolean;
   connectedAgents?: string[];
-  description?: string;      // Add this
-  temperature?: number;      // Add this
-  max_tokens?: number;       // Add this
-  controlType?: string;      // Add this
-  metadata?: Record<string, any>; // Add this
+  description?: string;
+  temperature?: number;
+  max_tokens?: number;
+  controlType?: string;
+  metadata?: Record<string, any>;
 }
 
 interface ROWBOATEdgeData {
@@ -211,10 +339,15 @@ interface ROWBOATEdgeData {
   isMentionBased?: boolean;
 }
 
-
 type ROWBOATNode = Node<ROWBOATNodeData>;
 type ROWBOATEdge = Edge<ROWBOATEdgeData>;
 
+interface AgentPropertyPanelProps {
+  node: ROWBOATNode;
+  onUpdate: (data: Partial<ROWBOATNodeData>) => void;
+  onClose: () => void;
+  mcpServers: MCPServer[];
+}
 
 
 
@@ -227,38 +360,50 @@ class EnhancedROWBOATWebSocket {
   private listeners: Map<string, Set<Function>> = new Map();
   private authToken: string | null = null;
   private workflowId: string | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private intentionalClose = false;
 
   constructor(private baseUrl: string = '') {
     this.baseUrl = baseUrl || process.env.NEXT_PUBLIC_ROWBOAT_API_URL || 'ws://localhost:9000';
     console.log('WebSocket service initialized with baseUrl:', this.baseUrl);
   }
 
-      // Add method to set authentication token
   setAuthToken(token: string) {
     this.authToken = token;
     console.log('Auth token set');
   }
 
   connect(workflowId: string) {
+    // Cancel any pending reconnect from a previous connection
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.intentionalClose = false;
+
+    // Close existing connection if any
+    if (this.ws && this.ws.readyState < 2) {
+      this.intentionalClose = true;
+      this.ws.close();
+    }
+
     const wsUrl = `${this.baseUrl.replace('http', 'ws')}/rowboat/ws/${workflowId}`;
-    
+
     console.log('Attempting WebSocket connection to:', wsUrl);
 
     try {
-    // If you have an auth token, include it in the URL as a query parameter
-    // since WebSocket doesn't support custom headers in the browser
-    const urlWithAuth = this.authToken 
-      ? `${wsUrl}?token=${encodeURIComponent(this.authToken)}`
-      : wsUrl;
-    
-    this.ws = new WebSocket(urlWithAuth);
-      
+      const urlWithAuth = this.authToken
+        ? `${wsUrl}?token=${encodeURIComponent(this.authToken)}`
+        : wsUrl;
+
+      this.ws = new WebSocket(urlWithAuth);
+
       this.ws.onopen = () => {
-        console.log('ROWBOAT WebSocket connected');
+        console.log('TCS BaNCS Swarm WebSocket connected');
         this.reconnectAttempts = 0;
         this.emit('connected', {});
       };
-      
+
       this.ws.onmessage = (event) => {
         console.log('WebSocket message received:', event.data);
         try {
@@ -268,8 +413,9 @@ class EnhancedROWBOATWebSocket {
           console.error('Failed to parse WebSocket message:', error);
         }
       };
-      
+
       this.ws.onerror = (error) => {
+        if (this.intentionalClose) return; // Suppress errors from intentional close
         console.error('WebSocket error details:', {
           error,
           readyState: this.ws?.readyState,
@@ -278,15 +424,18 @@ class EnhancedROWBOATWebSocket {
         });
         this.emit('error', error);
       };
-      
+
       this.ws.onclose = (event) => {
         console.log('WebSocket disconnected:', {
           code: event.code,
           reason: event.reason,
           wasClean: event.wasClean
         });
+        if (this.intentionalClose) {
+          this.intentionalClose = false;
+          return; // Don't reconnect or emit for intentional closes
+        }
         this.emit('disconnected', {});
-        // Only attempt reconnect if it wasn't a clean close
         if (!event.wasClean && event.code !== 1000) {
           this.attemptReconnect(workflowId);
         }
@@ -317,10 +466,12 @@ class EnhancedROWBOATWebSocket {
         this.emit(type, restData);
     }
   }
+
   private attemptReconnect(workflowId: string) {
     if (this.reconnectAttempts < this.maxReconnectAttempts) {
       this.reconnectAttempts++;
-      setTimeout(() => {
+      this.reconnectTimer = setTimeout(() => {
+        this.reconnectTimer = null;
         console.log(`Attempting to reconnect... (${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
         this.connect(workflowId);
       }, this.reconnectDelay * this.reconnectAttempts);
@@ -331,11 +482,17 @@ class EnhancedROWBOATWebSocket {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(data));
     } else {
-      console.error('WebSocket is not connected');
+      console.error('WebSocket is not connected, readyState:', this.ws?.readyState);
     }
   }
 
   disconnect() {
+    // Cancel any pending reconnect
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.intentionalClose = true;
     if (this.ws) {
       this.ws.close();
       this.ws = null;
@@ -364,7 +521,7 @@ class EnhancedROWBOATWebSocket {
 
 // ===== Enhanced API Service =====
 class EnhancedROWBOATApiService {
-  private baseUrl: string;
+  public baseUrl: string;
   private apiKey?: string;
 
   constructor(baseUrl?: string, apiKey?: string) {
@@ -372,7 +529,7 @@ class EnhancedROWBOATApiService {
     this.apiKey = apiKey || process.env.NEXT_PUBLIC_ROWBOAT_API_KEY;
   }
 
-  private getHeaders() {
+  public getHeaders() {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
@@ -382,7 +539,6 @@ class EnhancedROWBOATApiService {
     return headers;
   }
 
-  // Streaming workflow creation from natural language
   async *createWorkflowFromDescriptionStream(
     description: string,
     context?: Record<string, any>
@@ -395,7 +551,6 @@ class EnhancedROWBOATApiService {
       });
 
       if (!response.ok) {
-        // Fallback to non-streaming endpoint if streaming is not available
         console.warn('Streaming endpoint not available, falling back to standard creation');
         const workflow = await this.createWorkflowFromDescription(description);
         yield { 
@@ -442,9 +597,7 @@ class EnhancedROWBOATApiService {
               console.error('Failed to parse SSE event:', e);
             }
           } else if (line.startsWith('event: ')) {
-            // Handle named events
             const eventType = line.slice(7);
-            // Next line should be data
             const dataLine = lines.shift();
             if (dataLine?.startsWith('data: ')) {
               try {
@@ -459,12 +612,10 @@ class EnhancedROWBOATApiService {
       }
     } catch (error) {
       console.error('Stream creation error:', error);
-      // Fallback to mock streaming
       yield* this.mockStreamingCreation(description);
     }
   }
 
-  // Mock streaming for demo/fallback
   private async *mockStreamingCreation(description: string): AsyncGenerator<StreamEvent> {
     yield { type: 'progress', data: { message: 'Analyzing requirements...', progress: 20 } };
     await new Promise(resolve => setTimeout(resolve, 500));
@@ -494,6 +645,20 @@ class EnhancedROWBOATApiService {
     };
   }
 
+  async callCopilotStructured(description: string, workflow: any): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/rowboat/copilot/structured`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ description, workflow }),
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to call copilot structured API');
+    }
+    
+    return response.json();
+  }
+
   async createWorkflowFromDescription(description: string, context?: Record<string, any>): Promise<WorkflowDefinition> {
     try {
       const response = await fetch(`${this.baseUrl}/rowboat/workflows/from-description`, {
@@ -504,7 +669,6 @@ class EnhancedROWBOATApiService {
       if (!response.ok) throw new Error('Failed to create workflow');
       return response.json();
     } catch (error) {
-      // Return mock workflow for demo
       return {
         name: 'Mock Workflow',
         description: description,
@@ -546,7 +710,7 @@ class EnhancedROWBOATApiService {
         console.warn('Failed to get workflow details, using basic structure');
         return {
           name: workflowId,
-          description: 'Workflow created via ROWBOAT',
+          description: 'Workflow created via TCS BaNCS Swarm Studio',
           agents: [],
           edges: [],
           entry_point: '',
@@ -558,12 +722,24 @@ class EnhancedROWBOATApiService {
       console.error('Failed to get workflow:', error);
       return {
         name: workflowId,
-        description: 'Workflow created via ROWBOAT',
+        description: 'Workflow created via TCS BaNCS Swarm Studio',
         agents: [],
         edges: [],
         entry_point: '',
         metadata: { workflow_id: workflowId }
       };
+    }
+  }
+
+  async updateWorkflow(workflowId: string, workflow: WorkflowDefinition): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/rowboat/workflows/${encodeURIComponent(workflowId)}`, {
+      method: 'PUT',
+      headers: this.getHeaders(),
+      body: JSON.stringify(workflow),
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to update workflow');
     }
   }
 
@@ -577,7 +753,6 @@ class EnhancedROWBOATApiService {
     return response.json();
   }
 
-  // Streaming execution
   async *executeWorkflowStream(workflowId: string, input: string): AsyncGenerator<any> {
     try {
       const response = await fetch(`${this.baseUrl}/rowboat/workflows/${workflowId}/execute`, {
@@ -629,7 +804,6 @@ class EnhancedROWBOATApiService {
       if (!response.ok) throw new Error('Failed to test workflow');
       return response.json();
     } catch (error) {
-      // Return mock test results
       return {
         success: true,
         trace: [
@@ -643,21 +817,19 @@ class EnhancedROWBOATApiService {
   async getVisualization(workflowId: string): Promise<WorkflowVisualization> {
     try {
       console.log(`Fetching visualization for workflow: ${workflowId}`);
-      const url = `${this.baseUrl}/rowboat/workflows/${workflowId}/visualization`;
+      const encodedWorkflowId = encodeURIComponent(workflowId);
+      const url = `${this.baseUrl}/rowboat/workflows/${encodedWorkflowId}/visualization`;
       console.log('Visualization URL:', url);
       
-
       const response = await fetch(url, {
         headers: this.getHeaders(),
       });
       
       console.log('Visualization response status:', response.status);
       
-      // Even with 200 status, check for error in response
       const text = await response.text();
       console.log('Raw response:', text);
       
-      // Try to parse JSON
       let data;
       try {
         data = JSON.parse(text);
@@ -666,11 +838,9 @@ class EnhancedROWBOATApiService {
         throw new Error('Invalid JSON response from visualization endpoint');
       }
       
-      // Check if response contains an error
       if (data.error) {
         console.error('Backend error:', data.error);
         
-        // If workflow not found, create a new one or return empty
         if (data.error === 'Workflow not found') {
           console.log('Workflow not found, returning empty visualization');
           return { nodes: [], edges: [], metadata: {} };
@@ -678,22 +848,18 @@ class EnhancedROWBOATApiService {
         
         throw new Error(data.error);
       }
-      // const data = JSON.parse(text);
-      // console.log('Raw visualization from API:', text);
+      
       console.log('Parsed visualization data:', data);
       
-      // Validate the response structure
       if (!data || typeof data !== 'object') {
         console.error('Invalid visualization data structure:', data);
         return { nodes: [], edges: [], metadata: {} };
       }
       
-      // Check if it's wrapped in another object
       if (data.visualization) {
         data = data.visualization;
       }
       
-      // Ensure required fields exist
       const visualization: WorkflowVisualization = {
         nodes: Array.isArray(data.nodes) ? data.nodes : [],
         edges: Array.isArray(data.edges) ? data.edges : [],
@@ -754,7 +920,6 @@ class EnhancedROWBOATApiService {
 
   async getMCPServers(): Promise<MCPServer[]> {
     try {
-      // First try to get MCP servers from the backend
       const response = await fetch(`${this.baseUrl}/rowboat/mcp/servers`, {
         headers: this.getHeaders(),
       });
@@ -764,7 +929,6 @@ class EnhancedROWBOATApiService {
         return data.servers || [];
       }
       
-      // If backend endpoint fails, check MCP servers directly
       console.warn('Failed to get MCP servers from backend, checking directly...');
       return this.checkMCPServersDirectly();
       
@@ -777,11 +941,10 @@ class EnhancedROWBOATApiService {
   private async checkMCPServersDirectly(): Promise<MCPServer[]> {
     const servers: MCPServer[] = [];
     
-    // Check base MCP server
     if (process.env.NEXT_PUBLIC_MCP_BASE_URL) {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000); // 2 second timeout
+        const timeoutId = setTimeout(() => controller.abort(), 2000);
         
         const response = await fetch(`${process.env.NEXT_PUBLIC_MCP_BASE_URL}/health`, {
           headers: {
@@ -809,13 +972,12 @@ class EnhancedROWBOATApiService {
       }
     }
     
-    // Check SSE server (different endpoint path)
     if (process.env.NEXT_PUBLIC_MCP_SSE_ENDPOINT) {
       servers.push({
         name: 'mcp_sse_server',
         url: process.env.NEXT_PUBLIC_MCP_SSE_ENDPOINT,
         tools: ['event_stream', 'real_time_updates'],
-        status: 'connected' // SSE doesn't have a simple health check
+        status: 'connected'
       });
     }
     
@@ -861,10 +1023,94 @@ class EnhancedROWBOATApiService {
   }
 }
 
+// 2. Create custom edge components with better styling (add around line 1960, before your component)
+const CustomEdge: React.FC<EdgeProps> = ({
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  style = {},
+  data,
+  markerEnd,
+}) => {
+  // Use smooth step for better routing around nodes
+  const [edgePath, labelX, labelY] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    borderRadius: 20,
+    offset: 30, // Add offset to avoid overlapping with nodes
+  });
+
+  // Determine edge color based on type
+  const edgeColor = data?.isMentionBased 
+    ? '#10b981' // Green for mentions
+    : data?.condition 
+    ? '#f59e0b' // Orange for conditional
+    : '#9ca3af'; // Light gray for normal (visible on dark background)
+
+  return (
+    <>
+      <BaseEdge 
+        path={edgePath} 
+        markerEnd={markerEnd}
+        style={{
+          ...style,
+          stroke: edgeColor,
+          strokeWidth: 2,
+          strokeDasharray: data?.isMentionBased ? '5,5' : '0',
+        }}
+      />
+      {data?.label && (
+        <EdgeLabelRenderer>
+          <div
+            style={{
+              position: 'absolute',
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              fontSize: 11,
+              fontWeight: 500,
+              background: '#1e1e1e',
+              color: '#fff',
+              padding: '2px 6px',
+              borderRadius: '4px',
+              border: `1px solid ${edgeColor}`,
+            }}
+            className="nodrag nopan"
+          >
+            {data.label}
+          </div>
+        </EdgeLabelRenderer>
+      )}
+    </>
+  );
+};
+
+
 // ===== Enhanced Agent Node Component =====
 const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected }) => {
   
-  console.log('AgentNode data:', data);
+  // Add null checks and default values
+  const nodeData = {
+    name: data?.name || 'Unnamed',
+    label: data?.label || data?.name || 'Unnamed',
+    role: data?.role || 'custom',
+    status: data?.status || 'idle',
+    model: data?.model || '',
+    outputVisibility: data?.outputVisibility || 'user_facing',
+    tools: data?.tools || [],
+    connectedAgents: data?.connectedAgents || [],
+    instructions: data?.instructions || '',
+    ...data // Spread to preserve any additional properties
+  };
+
+  console.log('AgentNode data:', nodeData);
+  
   const roleColors: Record<string, string> = {
     coordinator: '#3b82f6',
     researcher: '#10b981',
@@ -877,8 +1123,8 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
     custom: '#6b7280',
   };
 
-  const bgColor = roleColors[data.role] || '#6b7280';
-  const status = data.status || 'idle';
+  const bgColor = roleColors[nodeData.role] || '#6b7280';
+  const status = nodeData.status || 'idle';
 
   const statusIcons: Record<string, React.ReactNode> = {
     idle: null,
@@ -896,11 +1142,10 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
     complete: '#10b981',
   };
 
-    // Add this - Control type badges definition
   const controlTypeBadges: Record<string, { color: string; text: string }> = {
     retain: { color: 'rgba(59, 130, 246, 0.2)', text: 'Retain' },
     relinquish_to_parent: { color: 'rgba(239, 68, 68, 0.2)', text: 'Relinquish' },
-    start_agent: { color: 'rgba(16, 185, 129, 0.2)', text: 'Start Agent' },
+    relinquish_to_start: { color: 'rgba(16, 185, 129, 0.2)', text: 'Start Agent' },
   };
 
   const roleIcons: Record<string, React.ReactNode> = {
@@ -931,7 +1176,6 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
         overflow: 'visible',
       }}
     >
-      {/* Status indicator */}
       {isExecuting && (
         <div
           style={{
@@ -973,7 +1217,6 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
         isConnectable={isConnectable}
       />
 
-      {/* Header with icon */}
       <div
         style={{
           background: bgColor,
@@ -985,7 +1228,7 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
         }}
       >
         <div style={{ color: 'white', opacity: 0.9 }}>
-          {roleIcons[data.role] || roleIcons.custom}
+          {roleIcons[nodeData.role] || roleIcons.custom}
         </div>
         <span
           style={{
@@ -997,14 +1240,12 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
             whiteSpace: 'nowrap',
           }}
         >
-          {data.name || data.label || 'Unnamed'}
+          {nodeData.name || nodeData.label || 'Unnamed'}
         </span>
       </div>
 
-           {/* Body */}
       <div style={{ padding: '10px 12px' }}>
-        {/* Model info */}
-        {data.model && (
+        {nodeData.model && (
           <div
             style={{
               fontSize: '11px',
@@ -1016,18 +1257,17 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
             }}
           >
             <Cpu size={10} />
-            <span>{data.model.split('/').pop()}</span>
+            <span>{nodeData.model.split('/').pop()}</span>
           </div>
         )}
 
-        {/* Output visibility badge */}
-        {data.outputVisibility && (
+        {nodeData.outputVisibility && (
           <div
             style={{
               fontSize: '10px',
               padding: '3px 8px',
-              backgroundColor: data.outputVisibility === 'internal' ? '#2e2e2e' : bgColor + '20',
-              color: data.outputVisibility === 'internal' ? '#9aa0a6' : bgColor,
+              backgroundColor: nodeData.outputVisibility === 'internal' ? '#2e2e2e' : bgColor + '20',
+              color: nodeData.outputVisibility === 'internal' ? '#9aa0a6' : bgColor,
               borderRadius: '4px',
               display: 'inline-flex',
               alignItems: 'center',
@@ -1036,13 +1276,12 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
               border: `1px solid ${bgColor}30`,
             }}
           >
-            {data.outputVisibility === 'internal' ? <EyeOff size={10} /> : <Eye size={10} />}
-            {data.outputVisibility}
+            {nodeData.outputVisibility === 'internal' ? <EyeOff size={10} /> : <Eye size={10} />}
+            {nodeData.outputVisibility}
           </div>
         )}
 
-        {/* Tools count */}
-        {data.tools && data.tools.length > 0 && (
+        {nodeData.tools && nodeData.tools.length > 0 && (
           <div
             style={{
               fontSize: '11px',
@@ -1053,12 +1292,11 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
             }}
           >
             <Terminal size={10} />
-            <span>{data.tools.length} tools</span>
+            <span>{nodeData.tools.length} tools</span>
           </div>
         )}
 
-        {/* Connected agents count */}
-        {data.connectedAgents && data.connectedAgents.length > 0 && (
+        {nodeData.connectedAgents && nodeData.connectedAgents.length > 0 && (
           <div
             style={{
               fontSize: '11px',
@@ -1070,7 +1308,7 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
             }}
           >
             <Network size={10} />
-            <span>{data.connectedAgents.length} connections</span>
+            <span>{nodeData.connectedAgents.length} connections</span>
           </div>
         )}
       </div>
@@ -1089,160 +1327,7 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
       />
     </div>
   );
-}; 
-
-
-      {/* Add Model Display 
-      {data.model && (
-        <div style={{ 
-          fontSize: '11px', 
-          opacity: 0.8,
-          marginBottom: '6px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '4px'
-        }}>
-          <Cpu size={12} />
-          <span style={{
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
-          }}>
-            {data.model.split('/').pop() || data.model}
-          </span>
-        </div>
-      )}
-
-     Add Temperature Display 
-      {data.temperature !== undefined && (
-        <div style={{ 
-          fontSize: '10px', 
-          opacity: 0.7,
-          marginBottom: '4px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '4px'
-        }}>
-          <span>Temp: {data.temperature}</span>
-          {data.max_tokens && <span>• Max tokens: {data.max_tokens}</span>}
-        </div>
-      )}
-
-      Control Type Badge
-      {data.controlType && controlTypeBadges[data.controlType] && (
-        <div style={{ 
-          fontSize: '10px', 
-          padding: '2px 6px', 
-          backgroundColor: controlTypeBadges[data.controlType].color,
-          borderRadius: '3px',
-          display: 'inline-block',
-          marginBottom: '4px',
-          border: '1px solid rgba(0,0,0,0.1)'
-        }}>
-          {controlTypeBadges[data.controlType].text}
-        </div>
-      )} */}
-
-      {/* Output Visibility
-      {data.outputVisibility && (
-        <div style={{ 
-          fontSize: '10px', 
-          padding: '2px 6px', 
-          backgroundColor: data.outputVisibility === 'internal' ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.2)',
-          borderRadius: '3px',
-          display: 'inline-block',
-          marginBottom: '4px'
-        }}>
-          {data.outputVisibility === 'internal' ? <EyeOff size={10} className="inline mr-1" /> : <Eye size={10} className="inline mr-1" />}
-          {data.outputVisibility}
-        </div>
-      )} 
-
-      Connected Agents
-      {data.connectedAgents && data.connectedAgents.length > 0 && (
-        <div style={{ 
-          fontSize: '11px', 
-          marginTop: '8px',
-          padding: '4px 0',
-          borderTop: '1px solid rgba(0,0,0,0.1)'
-        }}>
-          <div style={{ marginBottom: '4px', opacity: 0.8 }}>
-            Connected to: {data.connectedAgents.join(', ')}
-          </div>
-        </div>
-      )}
-
-       Tools section 
-      {data.tools && data.tools.length > 0 && (
-        <div style={{ 
-          fontSize: '11px', 
-          marginTop: '8px',
-          padding: '4px 0',
-          borderTop: '1px solid rgba(0,0,0,0.1)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '4px' }}>
-            <Terminal size={12} />
-            <span>Tools ({data.tools.length}):</span>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-            {data.tools.slice(0, 3).map((tool: string, index: number) => {
-              const isMCPTool = tool.startsWith('mcp:');
-              const toolName = tool.split(':').pop() || tool;
-              
-              return (
-                <span
-                  key={index}
-                  style={{
-                    backgroundColor: isMCPTool ? 'rgba(34, 197, 94, 0.2)' : 'rgba(0,0,0,0.1)',
-                    padding: '2px 6px',
-                    borderRadius: '3px',
-                    fontSize: '10px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '2px',
-                    border: isMCPTool ? '1px solid rgba(34, 197, 94, 0.3)' : '1px solid rgba(0,0,0,0.2)',
-                  }}
-                  title={tool}
-                >
-                  {isMCPTool && <Server size={8} style={{ flexShrink: 0 }} />}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '80px' }}>
-                    {toolName}
-                  </span>
-                </span>
-              );
-            })}
-            {data.tools.length > 3 && (
-              <span style={{ fontSize: '10px', opacity: 0.7 }}>+{data.tools.length - 3} more</span>
-            )}
-          </div>
-        </div>
-      )} */}
-
-      {/* Status indicator
-      {status !== 'idle' && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '-4px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: '60%',
-            height: '2px',
-            backgroundColor: statusColors[status],
-            borderRadius: '1px',
-          }}
-        />
-      )}
-
-      <Handle
-        type="source"
-        position={Position.Bottom}
-        style={{ background: '#555' }}
-        isConnectable={isConnectable}
-      />
-    </div>
-  );
-};*/}
+};
 
 // ===== MCP Status Indicator Component =====
 const MCPStatusIndicator: React.FC = () => {
@@ -1275,7 +1360,7 @@ const MCPStatusIndicator: React.FC = () => {
     };
 
     checkMCPStatus();
-    const interval = setInterval(checkMCPStatus, 30000); // Check every 30 seconds
+    const interval = setInterval(checkMCPStatus, 30000);
 
     return () => clearInterval(interval);
   }, [api]);
@@ -1284,7 +1369,7 @@ const MCPStatusIndicator: React.FC = () => {
     connected: 'bg-green-500',
     partial: 'bg-yellow-500',
     disconnected: 'bg-red-500',
-    checking: 'bg-gray-500'
+    checking: 'bg-muted-foreground'
   };
 
   const statusIcons = {
@@ -1298,7 +1383,7 @@ const MCPStatusIndicator: React.FC = () => {
     <div className="relative">
       <button
         onClick={() => setShowDetails(!showDetails)}
-        className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+        className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-lg hover:bg-white/[0.08] transition-colors"
       >
         <div className={`w-2 h-2 rounded-full ${statusColors[mcpStatus]}`} />
         <span className="text-sm font-medium">MCP</span>
@@ -1307,7 +1392,7 @@ const MCPStatusIndicator: React.FC = () => {
       </button>
 
       {showDetails && (
-        <div className="absolute top-full right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 p-4 z-50">
+        <div className="absolute top-full right-0 mt-2 w-80 bg-card rounded-lg shadow-lg border border-border p-4 z-50">
           <h4 className="font-semibold mb-3 flex items-center gap-2">
             <Server className="w-4 h-4" />
             MCP Server Status
@@ -1316,17 +1401,17 @@ const MCPStatusIndicator: React.FC = () => {
           <div className="space-y-2">
             {mcpServers.length > 0 ? (
               mcpServers.map((server) => (
-                <div key={server.name} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                <div key={server.name} className="flex items-center justify-between p-2 bg-muted rounded">
                   <div className="flex items-center gap-2">
                     <div className={`w-2 h-2 rounded-full ${
                       server.status === 'connected' ? 'bg-green-500' :
                       server.status === 'available' ? 'bg-yellow-500' :
-                      server.status === 'error' ? 'bg-red-500' : 'bg-gray-500'
+                      server.status === 'error' ? 'bg-red-500' : 'bg-muted-foreground'
                     }`} />
                     <span className="text-sm font-medium">{server.name}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-gray-500">{server.tools.length} tools</span>
+                    <span className="text-xs text-muted-foreground">{server.tools.length} tools</span>
                     {server.error && (
                       <span className="text-xs text-red-500" title={server.error}>
                         <AlertCircle className="w-3 h-3" />
@@ -1336,12 +1421,12 @@ const MCPStatusIndicator: React.FC = () => {
                 </div>
               ))
             ) : (
-              <p className="text-sm text-gray-500">No MCP servers configured</p>
+              <p className="text-sm text-muted-foreground">No MCP servers configured</p>
             )}
           </div>
 
-          <div className="mt-3 pt-3 border-t border-gray-200">
-            <p className="text-xs text-gray-500">
+          <div className="mt-3 pt-3 border-t border-border">
+            <p className="text-xs text-muted-foreground">
               Status: {mcpStatus === 'connected' ? 'All systems operational' :
                        mcpStatus === 'partial' ? 'Some servers unavailable' :
                        mcpStatus === 'disconnected' ? 'No connection' : 'Checking...'}
@@ -1379,7 +1464,7 @@ const MCPToolSelector: React.FC<{
   if (loading) {
     return (
       <div className="flex items-center justify-center p-4">
-        <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -1387,22 +1472,22 @@ const MCPToolSelector: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 mb-2">
-        <Server className="w-4 h-4 text-gray-600" />
-        <span className="font-medium text-gray-700">MCP Tools</span>
+        <Server className="w-4 h-4 text-muted-foreground" />
+        <span className="font-medium">MCP Tools</span>
       </div>
       
       {mcpServers.length === 0 ? (
-        <p className="text-sm text-gray-500 italic">No MCP servers available</p>
+        <p className="text-sm text-muted-foreground italic">No MCP servers available</p>
       ) : (
         mcpServers.map(server => (
-          <div key={server.name} className="border rounded-lg p-3 bg-gray-50">
+          <div key={server.name} className="border rounded-lg p-3 bg-muted">
             <div className="flex items-center gap-2 mb-2">
               <div className={`w-2 h-2 rounded-full ${
                 server.status === 'connected' ? 'bg-green-500' : 
-                server.status === 'error' ? 'bg-red-500' : 'bg-gray-500'
+                server.status === 'error' ? 'bg-red-500' : 'bg-muted-foreground'
               }`} />
               <span className="font-medium text-sm">{server.name}</span>
-              <span className="text-xs text-gray-500">({server.status})</span>
+              <span className="text-xs text-muted-foreground">({server.status})</span>
             </div>
             
             {server.status === 'connected' ? (
@@ -1410,7 +1495,7 @@ const MCPToolSelector: React.FC<{
                 {server.tools.map(tool => {
                   const toolId = `mcp:${server.name}:${tool}`;
                   return (
-                    <label key={tool} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-white p-1 rounded">
+                    <label key={tool} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-background p-1 rounded">
                       <input
                         type="checkbox"
                         checked={selectedTools.includes(toolId)}
@@ -1421,15 +1506,15 @@ const MCPToolSelector: React.FC<{
                             onToolsChange(selectedTools.filter(t => t !== toolId));
                           }
                         }}
-                        className="rounded border-gray-300"
+                        className="rounded border-input"
                       />
-                      <span className="text-gray-700">{tool}</span>
+                      <span>{tool}</span>
                     </label>
                   );
                 })}
               </div>
             ) : (
-              <p className="text-xs text-gray-500 italic">
+              <p className="text-xs text-muted-foreground italic">
                 {server.error || 'Server not available'}
               </p>
             )}
@@ -1469,7 +1554,7 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
   };
 
   return (
-    <div className="bg-gray-900 p-4 rounded-lg">
+    <div className="bg-background p-4 rounded-lg">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-white font-semibold flex items-center gap-2">
           <Play className="w-4 h-4" />
@@ -1478,7 +1563,7 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
         {testResults && (
           <button
             onClick={() => setShowTrace(!showTrace)}
-            className="text-sm text-gray-400 hover:text-white transition-colors"
+            className="text-sm text-muted-foreground hover:text-white transition-colors"
           >
             {showTrace ? 'Hide' : 'Show'} Trace
           </button>
@@ -1491,13 +1576,13 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
           onChange={(e) => setTestInput(e.target.value)}
           onKeyPress={(e) => e.key === 'Enter' && runTest()}
           placeholder="Enter test input..."
-          className="flex-1 p-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none"
+          className="flex-1 p-2 bg-secondary text-white rounded border border-white/[0.06] focus:border-blue-500 focus:outline-none"
           disabled={isRunning}
         />
         <button 
           onClick={runTest} 
           disabled={isRunning || !testInput.trim()}
-          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-700 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+          className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-secondary disabled:cursor-not-allowed transition-colors flex items-center gap-2"
         >
           {isRunning ? (
             <>
@@ -1527,15 +1612,15 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
           </div>
           
           {showTrace && testResults.trace && (
-            <div className="space-y-2 max-h-60 overflow-y-auto">
+            <div className="space-y-2 max-h-60 overflow-y-auto scrollbar-thin">
               {testResults.trace.map((step: any, i: number) => (
-                <div key={i} className="bg-gray-800 p-3 rounded-lg">
+                <div key={i} className="bg-secondary p-3 rounded-lg">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-blue-400 font-medium">{step.agent}</span>
-                    <span className="text-gray-500 text-sm">→</span>
-                    <span className="text-gray-400 text-sm">{step.action}</span>
+                    <span className="text-muted-foreground text-sm">→</span>
+                    <span className="text-muted-foreground text-sm">{step.action}</span>
                   </div>
-                  <div className="text-gray-300 text-sm pl-4">{step.output}</div>
+                  <div className="text-muted-foreground text-sm pl-4">{step.output}</div>
                 </div>
               ))}
             </div>
@@ -1552,19 +1637,27 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
   );
 };
 
-// ===== 1. Enhanced Streaming Workflow Builder =====
+
+
+// ===== Streaming Workflow Builder Component =====
 interface StreamingWorkflowBuilderProps {
   onWorkflowCreated?: (workflow: WorkflowDefinition) => void;
+  builderMode?: 'natural-language' | 'structured' | 'both';
+  enableStructuredBuilder?: boolean;
 }
 
-const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({ onWorkflowCreated }) => {
+const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({  
+  onWorkflowCreated,
+  builderMode = 'both',
+  enableStructuredBuilder = true
+}) => {
   const [description, setDescription] = useState('');
   const [isBuilding, setIsBuilding] = useState(false);
   const [createdWorkflow, setCreatedWorkflow] = useState<WorkflowDefinition | null>(null);
   const [streamEvents, setStreamEvents] = useState<StreamEvent[]>([]);
   const [buildProgress, setBuildProgress] = useState(0);
   const api = useMemo(() => new EnhancedROWBOATApiService(), []);
-
+  const [activeBuilder, setActiveBuilder] = useState<'natural-language' | 'structured'>('natural-language');
   const buildWorkflow = async () => {
     if (!description.trim()) return;
     
@@ -1601,131 +1694,227 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({ onW
     }
   };
 
+    // Add copilot API handler
+  const copilotApi = useCallback(async (
+    description: string,
+    workflow: any
+  ): Promise<{ response: any[] }> => {
+    return api.callCopilotStructured(description, workflow);
+  }, [api]);
+
+    // Add structured workflow complete handler
+  // Create structured workflow with full agent config (tools, connected_agents, edges)
+  const handleStructuredWorkflowComplete = useCallback(async (workflow: Workflow) => {
+    // Generate edges from connectedAgents relationships
+    const edges: Array<{ from_agent: string; to_agent: string; condition?: string }> = [];
+    for (const agent of workflow.agents) {
+      if (agent.connectedAgents) {
+        for (const target of agent.connectedAgents) {
+          edges.push({ from_agent: agent.name, to_agent: target });
+        }
+      }
+    }
+
+    const workflowDefinition: WorkflowDefinition = {
+      name: workflow.name,
+      description: `Structured workflow: ${workflow.name}`,
+      agents: workflow.agents.map(agent => ({
+        name: agent.name,
+        role: agent.type === 'conversation' ? 'coordinator' :
+              agent.type === 'post_process' ? 'specialist' :
+              agent.type === 'escalation' ? 'reviewer' :
+              'specialist',
+        instructions: agent.instructions,
+        tools: agent.tools || [],
+        connected_agents: agent.connectedAgents || [],
+        model: agent.model,
+        output_visibility: agent.outputVisibility || 'user_facing',
+        control_type: agent.controlType || 'retain',
+      })),
+      edges,
+      entry_point: workflow.startAgent,
+      metadata: {
+        structured: true,
+        prompts: workflow.prompts,
+        tools: workflow.tools
+      }
+    };
+
+    try {
+      // Use createWorkflow (POST /workflows) — sends the full definition directly
+      const createdWorkflow = await api.createWorkflow(workflowDefinition);
+
+      // Now it exists in the backend
+      onWorkflowCreated?.(createdWorkflow);
+    } catch (error) {
+      console.error('Failed to create workflow:', error);
+    }
+  }, [onWorkflowCreated, api]);
+
   return (
-    <div className="bg-white rounded-lg shadow-lg p-6">
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
       <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
         <Sparkles className="text-yellow-500" />
-        Natural Language Workflow Builder
+        Describe Your Workflow
       </h2>
       
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Describe your workflow in plain English
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Example: Create a customer support workflow that classifies incoming requests and routes them to billing or technical support agents based on the content..."
-            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-            rows={4}
-          />
-        </div>
-        
-        <button
-          onClick={buildWorkflow}
-          disabled={isBuilding || !description.trim()}
-          className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-        >
-          {isBuilding ? (
+          {builderMode === 'both' && enableStructuredBuilder && (
+            <div className="flex gap-2 mb-4">
+              <button
+                onClick={() => setActiveBuilder('natural-language')}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  activeBuilder === 'natural-language'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-secondary text-muted-foreground hover:bg-white/[0.08]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <MessageSquare size={16} />
+                  Natural Language
+                </div>
+              </button>
+              <button
+                onClick={() => setActiveBuilder('structured')}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  activeBuilder === 'structured'
+                    ? 'bg-blue-500 text-white'
+                    : 'bg-secondary text-muted-foreground hover:bg-white/[0.08]'
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                <Settings size={16} />
+                  Step-by-Step
+                </div>
+              </button>
+            </div>
+          )}
+          
+          {(!enableStructuredBuilder || builderMode === 'natural-language' || 
+            (builderMode === 'both' && activeBuilder === 'natural-language')) ? (
             <>
-              <Loader2 className="animate-spin" size={20} />
-              Building Workflow...
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Example: Create a customer support workflow that classifies incoming requests and routes them to billing or technical support agents based on the content..."
+                className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                rows={4}
+              />
+              
+              <button
+                onClick={buildWorkflow}
+                disabled={isBuilding || !description.trim()}
+                className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 mt-4"
+              >
+                {isBuilding ? (
+                  <>
+                    <Loader2 className="mr-2 animate-spin" size={20} />
+                    Building Workflow...
+                  </>
+                ) : (
+                  <>
+                    <Zap className="mr-2" size={20} />
+                    Build Workflow
+                  </>
+                )}
+              </button>
+
+              {buildProgress > 0 && buildProgress < 100 && (
+                <div className="w-full h-2 bg-muted rounded-full overflow-hidden mt-4">
+                  <div 
+                    className="h-full bg-primary transition-all duration-300"
+                    style={{ width: `${buildProgress}%` }}
+                  />
+                </div>
+              )}
+
+              {streamEvents.length > 0 && (
+                <div className="mt-4 bg-muted rounded-lg p-4 max-h-40 overflow-y-auto scrollbar-thin">
+                  <h4 className="font-semibold mb-2 flex items-center gap-2">
+                    <Activity size={16} />
+                    Build Events
+                  </h4>
+                  <div className="space-y-1 text-sm">
+                    {streamEvents.map((event, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <span className="text-muted-foreground text-xs">
+                          {event.timestamp ? new Date(event.timestamp).toLocaleTimeString() : ''}
+                        </span>
+                        <div className="flex-1">
+                          {event.type === 'progress' && (
+                            <span className="text-blue-400">
+                              {event.data.message}
+                            </span>
+                          )}
+                          {event.type === 'agent' && (
+                            <span className="text-green-400">
+                              Created agent: <strong>{event.data.name}</strong> ({event.data.role})
+                            </span>
+                          )}
+                          {event.type === 'tool' && (
+                            <span className="text-purple-400">
+                              Added tool: {event.data.name} to {event.data.agent}
+                            </span>
+                          )}
+                          {event.type === 'edge' && (
+                            <span className="text-orange-400">
+                              Connected: {event.data.from_agent} → {event.data.to_agent}
+                            </span>
+                          )}
+                          {event.type === 'complete' && (
+                            <span className="text-green-400 font-semibold">
+                              Workflow created successfully!
+                            </span>
+                          )}
+                          {event.type === 'error' && (
+                            <span className="text-red-400">
+                              Error: {event.data.error}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
-            <>
-              <Zap size={20} />
-              Build Workflow
-            </>
+            <div className="bg-background rounded-lg p-6">
+              <StructuredWorkflowBuilder
+                onComplete={handleStructuredWorkflowComplete}
+                onCancel={() => setActiveBuilder('natural-language')}
+                copilotApi={copilotApi}
+                defaultModel="gpt-4o"
+              />
+            </div>
           )}
-        </button>
-
-        {/* Progress Bar */}
-        {buildProgress > 0 && buildProgress < 100 && (
-          <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-blue-500 transition-all duration-300"
-              style={{ width: `${buildProgress}%` }}
-            />
-          </div>
-        )}
-
-        {/* Stream Events Display */}
-        {streamEvents.length > 0 && (
-          <div className="mt-4 bg-gray-100 rounded-lg p-4 max-h-40 overflow-y-auto">
-            <h4 className="font-semibold mb-2 flex items-center gap-2">
-              <Activity size={16} />
-              Build Events
-            </h4>
-            <div className="space-y-1 text-sm">
-              {streamEvents.map((event, i) => (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="text-gray-500 text-xs">
-                    {event.timestamp ? new Date(event.timestamp).toLocaleTimeString() : ''}
-                  </span>
-                  <div className="flex-1">
-                    {event.type === 'progress' && (
-                      <span className="text-blue-600">
-                        {event.data.message}
-                      </span>
-                    )}
-                    {event.type === 'agent' && (
-                      <span className="text-green-600">
-                        Created agent: <strong>{event.data.name}</strong> ({event.data.role})
-                      </span>
-                    )}
-                    {event.type === 'tool' && (
-                      <span className="text-purple-600">
-                        Added tool: {event.data.name} to {event.data.agent}
-                      </span>
-                    )}
-                    {event.type === 'edge' && (
-                      <span className="text-orange-600">
-                        Connected: {event.data.from_agent} → {event.data.to_agent}
-                      </span>
-                    )}
-                    {event.type === 'complete' && (
-                      <span className="text-green-600 font-semibold">
-                        ✓ Workflow created successfully!
-                      </span>
-                    )}
-                    {event.type === 'error' && (
-                      <span className="text-red-600">
-                        Error: {event.data.error}
-                      </span>
-                    )}
-                  </div>
+        </div>
+        
+        {createdWorkflow && (
+          <div className="mt-6 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+            <h3 className="font-semibold mb-2 text-green-800 dark:text-green-400">
+              ✓ Created Workflow: {createdWorkflow.name}
+            </h3>
+            <p className="text-muted-foreground mb-4">{createdWorkflow.description}</p>
+            <div className="space-y-2">
+              <h4 className="font-medium">Agents ({createdWorkflow.agents.length}):</h4>
+              {createdWorkflow.agents.map((agent, index) => (
+                <div key={index} className="pl-4 text-sm flex items-center gap-2">
+                  <Brain size={14} className="text-blue-500" />
+                  <span className="font-medium">{agent.name}</span> - {agent.role}
+                  {agent.tools && agent.tools.length > 0 && (
+                    <span className="text-muted-foreground">({agent.tools.length} tools)</span>
+                  )}
                 </div>
               ))}
             </div>
           </div>
         )}
       </div>
-      
-      {createdWorkflow && (
-        <div className="mt-6 p-4 bg-green-50 rounded-lg">
-          <h3 className="font-semibold mb-2 text-green-800">
-            ✓ Created Workflow: {createdWorkflow.name}
-          </h3>
-          <p className="text-gray-600 mb-4">{createdWorkflow.description}</p>
-          <div className="space-y-2">
-            <h4 className="font-medium">Agents ({createdWorkflow.agents.length}):</h4>
-            {createdWorkflow.agents.map((agent, index) => (
-              <div key={index} className="pl-4 text-sm flex items-center gap-2">
-                <Brain size={14} className="text-blue-500" />
-                <span className="font-medium">{agent.name}</span> - {agent.role}
-                {agent.tools && agent.tools.length > 0 && (
-                  <span className="text-gray-500">({agent.tools.length} tools)</span>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 };
-
 // ===== Error Boundary for ReactFlow =====
 class ReactFlowErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -1747,13 +1936,13 @@ class ReactFlowErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex items-center justify-center h-96 bg-gray-50 rounded-lg">
+        <div className="flex items-center justify-center h-96 bg-muted rounded-lg">
           <div className="text-center">
             <AlertCircle className="mx-auto text-red-500 mb-4" size={48} />
-            <p className="text-gray-600">Failed to load workflow editor</p>
+            <p className="text-muted-foreground">Failed to load workflow editor</p>
             <button
               onClick={() => this.setState({ hasError: false })}
-              className="mt-4 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
+              className="mt-4 inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
             >
               Try Again
             </button>
@@ -1766,38 +1955,7 @@ class ReactFlowErrorBoundary extends React.Component<
   }
 }
 
-  // Memoize node types
-const nodeTypes = {
-  agent: EnhancedAgentNode,
-};
-
-// Add custom edge type for n8n-style connections
-const customEdgeTypes = {
-  smoothstep: (props: any) => {
-    const { sourceX, sourceY, targetX, targetY, markerEnd } = props;
-    const [edgePath] = getSmoothStepPath({
-      sourceX,
-      sourceY,
-      targetX,
-      targetY,
-    });
-
-    return (
-      <>
-        <path
-          id={props.id}
-          style={props.style}
-          className="react-flow__edge-path"
-          d={edgePath}
-          markerEnd={markerEnd}
-        />
-      </>
-    );
-  },
-};
-
-
-// ===== Part 1: Complete EnhancedWorkflowVisualEditor =====
+// ===== Enhanced Workflow Visual Editor Component =====
 const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workflowId }) => {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -1809,9 +1967,17 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
   const [isLoading, setIsLoading] = useState(true);
   const api = useMemo(() => new EnhancedROWBOATApiService(), []);
 
+  // Memoize nodeTypes and edgeTypes to prevent React Flow warnings
+  const nodeTypes = useMemo(() => ({
+    agent: EnhancedAgentNode,
+  }), []);
 
+  const edgeTypes = useMemo(() => ({
+    custom: CustomEdge,
+    smoothstep: CustomEdge,
+    default: CustomEdge,
+  }), []);
 
-  // Initialize with default nodes if no workflow
   useEffect(() => {
     const initializeEditor = async () => {
       setIsLoading(true);
@@ -1819,7 +1985,6 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
       if (workflowId) {
         await loadWorkflowVisualization();
       } else if (nodes.length === 0) {
-        // Create default nodes for new workflow
         const defaultNodes: ROWBOATNode[] = [
           {
             id: '1',
@@ -1889,9 +2054,36 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
       
       console.log('Visualization response:', viz);
       
+      // If empty visualization, create a default workflow first
       if (!viz.nodes || viz.nodes.length === 0) {
-        console.warn('Empty visualization received');
-        // Create default nodes
+        console.warn('Empty visualization received, creating default workflow');
+        
+        // Create a basic workflow structure
+        const defaultWorkflow: WorkflowDefinition = {
+          id: workflowId,
+          name: workflowId,
+          description: 'New workflow',
+          agents: [{
+            name: 'coordinator',
+            role: 'coordinator',
+            instructions: 'Coordinate workflow tasks',
+            tools: [],
+            model: 'claude-3-opus-20240229',
+            outputVisibility: 'user_facing'
+          }],
+          edges: [],
+          entry_point: 'coordinator',
+          metadata: {}
+        };
+        
+        // Save the default workflow
+        try {
+          await api.updateWorkflow(workflowId, defaultWorkflow);
+        } catch (saveError) {
+          console.error('Failed to save default workflow:', saveError);
+        }
+        
+        // Set default nodes
         const defaultNodes: ROWBOATNode[] = [
           {
             id: '1',
@@ -1915,7 +2107,6 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
         return;
       }
       
-      // Get the full workflow details to enrich the visualization
       let agentDetails: Record<string, AgentConfig> = {};
       try {
         const workflow = await api.getWorkflow(workflowId);
@@ -1927,45 +2118,33 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
         console.error('Failed to get workflow details, using visualization data only:', workflowError);
       }
       
-      // Process nodes with enriched data
       const processedNodes = viz.nodes.map((n, index) => {
-        // Get the full agent details from the workflow
-        const agentDetail = agentDetails[n.data.label] || {};
+        const agentDetail = agentDetails[n.data.label] || agentDetails[n.data.name || ''] || {};
         
         const processedNode: ROWBOATNode = {
           id: n.id,
-          type: 'agent', // Force type to 'agent' instead of 'default'
+          type: 'agent',
           position: n.position,
-          style: n.style, // Now TypeScript knows about this property
+          style: n.style,
           data: {
-            // Basic fields from visualization
-            name: n.data.label,
-            label: n.data.label,
-            role: n.data.role || 'custom',
-            hasInstructions: n.data.hasInstructions || false,
+            name: n.data.name || n.data.label || `agent_${index}`,
+            label: n.data.label || n.data.name,
+            role: n.data.role || agentDetail.role || 'custom',
+            hasInstructions: n.data.hasInstructions || !!agentDetail.instructions,
             connectedAgents: n.data.connectedAgents || [],
-            
-            // Enrich with data from workflow details
-            instructions: agentDetail.instructions || '',
-            tools: agentDetail.tools || [],
-            model: agentDetail.model || 'claude-3-opus-20240229',
-            // Fixed: use visibility from node data, outputVisibility from agent details
-            outputVisibility: n.data.visibility || agentDetail.outputVisibility || 'user_facing',
+            instructions: agentDetail.instructions || n.data.instructions || '',
+            tools: agentDetail.tools || n.data.tools || [],
+            model: agentDetail.model || n.data.model || 'claude-3-opus-20240229',
+            outputVisibility: n.data.outputVisibility || n.data.visibility || agentDetail.outputVisibility || 'user_facing',
             description: agentDetail.description || '',
             temperature: agentDetail.temperature,
             max_tokens: agentDetail.max_tokens,
-            
-            // Control type from visualization
-            controlType: n.data.controlType,
-            
-            // Default values
+            controlType: n.data.controlType || agentDetail.controlType,
             status: 'idle',
             metrics: undefined,
-            
-            // Include any metadata
             metadata: {
               ...agentDetail.metadata,
-              style: n.style // Preserve the color styling
+              style: n.style
             }
           }
         };
@@ -1979,7 +2158,6 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
     } catch (error) {
       console.error('Failed to load visualization:', error);
       
-      // Set some default nodes on complete failure
       const errorNodes: ROWBOATNode[] = [
         {
           id: 'error',
@@ -2012,6 +2190,59 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
     }
   };
 
+  // Add auto-save effect
+  useEffect(() => {
+    // Don't auto-save if loading or if no nodes
+    if (isLoading || nodes.length === 0 || !workflowId) return;
+    
+    // Debounce the save
+    const timeoutId = setTimeout(async () => {
+      try {
+        const workflow: WorkflowDefinition = {
+          id: workflowId,
+          name: workflowId,
+          description: 'Visual workflow created with TCS BaNCS Swarm Studio',
+          agents: nodes.filter(n => n.type === 'agent').map(node => ({
+            name: node.data.name,
+            role: node.data.role,
+            instructions: node.data.instructions || '',
+            tools: node.data.tools || [],
+            model: node.data.model,
+            outputVisibility: node.data.outputVisibility,
+            mcp_servers: node.data.mcpServers,
+            description: node.data.description
+          })),
+          edges: edges.map(edge => ({
+            from_agent: nodes.find(n => n.id === edge.source)?.data.name || '',
+            to_agent: nodes.find(n => n.id === edge.target)?.data.name || '',
+            condition: edge.data?.condition,
+            isMentionBased: edge.data?.isMentionBased
+          })),
+          entry_point: nodes[0]?.data.name || 'coordinator',
+          metadata: {
+            visualization: { 
+              nodes: nodes.map(n => ({
+                id: n.id,
+                type: n.type,
+                position: n.position,
+                data: n.data,
+                style: n.style
+              })),
+              edges 
+            }
+          }
+        };
+        
+        await api.updateWorkflow(workflowId, workflow);
+        console.log('Workflow auto-saved successfully');
+      } catch (error) {
+        console.error('Failed to auto-save workflow:', error);
+      }
+    }, 2000); // Save after 2 seconds of no changes
+    
+    return () => clearTimeout(timeoutId);
+  }, [nodes, edges, workflowId, isLoading, api]);
+
   const addNewAgent = () => {
     const newNode: ROWBOATNode = {
       id: `agent-${Date.now()}`,
@@ -2035,43 +2266,42 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
 
   const detectMentionsAndCreateEdges = useCallback(() => {
     const mentionRegex = /@(\w+)/g;
-    const newEdges: Edge[] = [];
-    
+    const newMentionEdges: Edge[] = [];
+    const seenEdgeIds = new Set<string>();
+
     nodes.forEach(node => {
       const matches = (node.data.instructions || '').matchAll(mentionRegex);
       for (const match of matches) {
         const targetAgentName = match[1];
         const targetNode = nodes.find(n => n.data.name === targetAgentName);
-        
-        if (targetNode && !edges.some(e => 
-          e.source === node.id && 
-          e.target === targetNode.id && 
-          e.data?.isMentionBased
-        )) {
-          newEdges.push({
-            id: `mention-${node.id}-${targetNode.id}`,
+
+        if (targetNode) {
+          const edgeId = `mention-${node.id}-${targetNode.id}`;
+          if (seenEdgeIds.has(edgeId)) continue;
+          seenEdgeIds.add(edgeId);
+          newMentionEdges.push({
+            id: edgeId,
             source: node.id,
             target: targetNode.id,
-            type: 'smoothstep',
+            type: 'custom',
             animated: true,
             style: { stroke: '#00a67e', strokeWidth: 2 },
             markerEnd: {
               type: MarkerType.ArrowClosed,
               color: '#00a67e',
             },
-            data: { isMentionBased: true }
+            data: { isMentionBased: true, label: '@mention' }
           });
         }
       }
     });
-    
-    if (newEdges.length > 0) {
-      setEdges((eds) => {
-        const nonMentionEdges = eds.filter(e => !e.data?.isMentionBased);
-        return [...nonMentionEdges, ...newEdges];
-      });
-    }
-  }, [nodes, edges, setEdges]);
+
+    // Use setEdges callback to get current edges (avoids stale closure + dependency cycle)
+    setEdges((eds) => {
+      const nonMentionEdges = eds.filter(e => !e.data?.isMentionBased);
+      return [...nonMentionEdges, ...newMentionEdges];
+    });
+  }, [nodes, setEdges]);
 
   useEffect(() => {
     detectMentionsAndCreateEdges();
@@ -2083,10 +2313,15 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
         addEdge(
           {
             ...params,
-            type: 'smoothstep',
-            animated: true,
+            type: 'custom',  // Use custom type
+            animated: false,
+            style: {
+              stroke: '#9ca3af',
+              strokeWidth: 2,
+            },
             markerEnd: {
               type: MarkerType.ArrowClosed,
+              color: '#9ca3af',
             },
           },
           eds
@@ -2120,7 +2355,7 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
   const saveWorkflow = async () => {
     const workflow: WorkflowDefinition = {
       name: workflowId || `workflow-${Date.now()}`,
-      description: 'Visual workflow created with ROWBOAT',
+      description: 'Visual workflow created with TCS BaNCS Swarm Studio',
       agents: nodes.map(node => ({
         name: node.data.name,
         role: node.data.role,
@@ -2146,23 +2381,143 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
     // TODO: Implement actual save API call
   };
 
+  const [isLayouting, setIsLayouting] = useState(false);
+  const handleAutoLayout = useCallback(() => {
+    setIsLayouting(true);
+    
+    const layoutedNodes = autoLayoutAgents(nodes, edges, {
+      horizontalSpacing: 450,  // Increased spacing
+      verticalSpacing: 200,
+      startX: 300,
+      startY: 200
+    });
+    
+    // Enhance edges with better routing
+    const enhancedEdges = edges.map((edge) => ({
+      ...edge,
+      type: 'custom',  // Use custom edge type
+      animated: edge.data?.isMentionBased || false,
+      style: {
+        stroke: edge.data?.isMentionBased ? '#10b981' : '#6b7280',
+        strokeWidth: 2,
+      },
+      data: {
+        ...edge.data,
+        label: edge.data?.isMentionBased ? '@mention' : edge.data?.condition ? `if: ${edge.data.condition}` : null,
+      },
+    }));
+    
+    // Apply with animation
+    const animatedNodes = layoutedNodes.map(node => ({
+      ...node,
+      style: {
+        ...node.style,
+        transition: 'all 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
+      }
+    }));
+    
+    setNodes(animatedNodes);
+    setEdges(enhancedEdges);  // Update edges too
+    
+    setTimeout(() => {
+      setIsLayouting(false);
+    }, 600);
+  }, [nodes, edges, setNodes, setEdges]);
+
+  const handleSmartLayout = useCallback(() => {
+    setIsLayouting(true);
+    
+    // Group nodes by type
+    const hubNodes = nodes.filter(n => 
+      n.data.label?.toLowerCase().includes('hub') || 
+      n.data.role === 'coordinator'
+    );
+    const primaryNodes = nodes.filter(n => 
+      n.data.outputVisibility === 'user_facing' && 
+      !hubNodes.includes(n)
+    );
+    const internalNodes = nodes.filter(n => 
+      n.data.outputVisibility === 'internal' || 
+      (!hubNodes.includes(n) && !primaryNodes.includes(n))
+    );
+    
+    const layoutedNodes: Node[] = [];
+    
+    // Position hub nodes at top
+    hubNodes.forEach((node, i) => {
+      layoutedNodes.push({
+        ...node,
+        position: { x: 600 + (i * 300), y: 100 }
+      });
+    });
+    
+    // Position primary nodes in middle
+    primaryNodes.forEach((node, i) => {
+      layoutedNodes.push({
+        ...node,
+        position: { x: 300 + (i * 350), y: 300 }
+      });
+    });
+    
+    // Position internal nodes at bottom
+    internalNodes.forEach((node, i) => {
+      layoutedNodes.push({
+        ...node,
+        position: { x: 200 + (i * 300), y: 500 }
+      });
+    });
+    
+    setNodes(layoutedNodes);
+    
+    setTimeout(() => {
+      setIsLayouting(false);
+    }, 600);
+  }, [nodes, setNodes]);
+
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="bg-gray-900 rounded-lg shadow-lg overflow-hidden" style={{ minHeight: '600px', height: '600px' }}>
-      <div className="p-4 border-b border-gray-700 bg-gray-800 flex items-center justify-between">
+    <div className="h-full flex flex-col bg-background rounded-lg shadow-lg overflow-hidden">
+      {/* Header Bar - Fixed height */}
+      <div className="flex-shrink-0 p-4 border-b border-white/[0.06] bg-secondary flex items-center justify-between">
         <h3 className="text-lg font-semibold flex items-center gap-2 text-white">
           <GitBranch className="text-blue-400" />
-          Visual Workflow Editor
+          TCS BaNCS SWARM Visual Editor
         </h3>
         <div className="flex items-center gap-2">
           <MCPStatusIndicator />
+          <button
+            onClick={handleAutoLayout}
+            disabled={isLayouting || nodes.length === 0}
+            className="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            title="Auto-arrange nodes based on dependencies"
+          >
+            <GitBranch className="w-4 h-4" />
+            Auto Layout
+          </button>
+          
+          <button
+            onClick={handleSmartLayout}
+            disabled={isLayouting || nodes.length === 0}
+            className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            title="Smart layout based on node types"
+          >
+            <Layers className="w-4 h-4" />
+            Smart Layout
+          </button>
+          
+          {isLayouting && (
+            <span className="flex items-center gap-2 text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              Arranging...
+            </span>
+          )}
           <button
             onClick={addNewAgent}
             className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
@@ -2172,7 +2527,7 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
           </button>
           <button
             onClick={() => setShowTestPanel(!showTestPanel)}
-            className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors flex items-center gap-2"
+            className="px-3 py-1.5 bg-secondary hover:bg-white/[0.08] text-white rounded-lg transition-colors flex items-center gap-2"
           >
             <Play className="w-4 h-4" />
             Test
@@ -2187,14 +2542,11 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
         </div>
       </div>
 
-      <div className="flex h-full" style={{ height: 'calc(100% - 64px)' }}>
-        {/* <div className="flex-1 relative bg-white" style={{ 
-          backgroundImage: 'radial-gradient(circle at 1px 1px, rgb(50, 50, 50) 1px, transparent 1px)',
-          backgroundSize: '20px 20px'
-        }}> */}
-        <div className="flex-1 relative" style={{ minHeight: '500px', height: '100%' }}>
+      {/* Main Content Area - Takes remaining space */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* ReactFlow Canvas */}
+        <div className={`${selectedNode ? 'flex-1' : 'w-full'} relative overflow-hidden`}>
           <ReactFlowErrorBoundary>
-            <div style={{ width: '100%', height: '100%' }}> {/* Add this wrapper */}
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -2203,35 +2555,37 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
               onConnect={onConnect}
               onNodeClick={onNodeClick}
               nodeTypes={nodeTypes}
-              edgeTypes={customEdgeTypes}  // Add this line
-              fitView={false}
+              edgeTypes={edgeTypes}
+              fitView={true}
               fitViewOptions={{ 
-                padding: 0.2,
+                padding: 0.3,
                 includeHiddenNodes: false,
-                minZoom: 0.5,
-                maxZoom: 1.5
+                minZoom: 0.3,
+                maxZoom: 2
               }}
-              defaultViewport={{ x: 100, y: 100, zoom: 0.8 }}
+              defaultViewport={{ x: 0, y: 0, zoom: 0.6 }}
               minZoom={0.1}
               maxZoom={2}
-              // style={{ background: 'grey' }}
               defaultEdgeOptions={{
-                type: 'smoothstep',
-                animated: true,
+                type: 'custom',
+                animated: false,
                 style: {
-                  stroke: '#4b5563',
+                  stroke: '#9ca3af',
                   strokeWidth: 2,
+                  opacity: 1,
                 },
                 markerEnd: {
                   type: MarkerType.ArrowClosed,
-                  color: '#4b5563',
+                  color: '#9ca3af',
                   width: 20,
                   height: 20,
                 },
               }}
+              elevateEdgesOnSelect={true}
               connectionLineStyle={{
-                stroke: '#4b5563',
+                stroke: '#6b7280',
                 strokeWidth: 2,
+                strokeDasharray: '5,5',
               }}
               proOptions={{ hideAttribution: true }}
               className="react-flow-n8n-style"
@@ -2248,51 +2602,58 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
                 showFitView={true}
                 showInteractive={false}
               />
-              {/* Use Panel for better positioning */}
-              <Panel position="top-right" style={{ margin: '10px' }}>
-                <MiniMap 
-                  style={{
-                    width: 150,
-                    height: 100,
-                    backgroundColor: '#f8f8f8',
-                    border: '1px solid #ddd',
-                    borderRadius: '4px',
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                  }}
-                  nodeColor={(node) => {
-                    const roleColors: Record<string, string> = {
-                      coordinator: '#3b82f6',
-                      researcher: '#10b981',
-                      analyzer: '#f59e0b',
-                      writer: '#8b5cf6',
-                      specialist: '#ef4444',
-                      reviewer: '#6366f1',
-                      customer_support: '#ec4899',
-                      custom: '#9333ea',
-                      generic: '#6b7280',
-                    };
-                    return roleColors[node.data?.role] || '#6b7280';
-                  }}
-                  nodeStrokeWidth={3}
-                  zoomable
-                  pannable
-                />
-              </Panel>
+
+              <MiniMap 
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: 10,
+                  width: 150,
+                  height: 100,
+                  backgroundColor: '#f8f8f8',  // Light background
+                  border: '2px solid #4b5563',  // Gray border
+                  borderRadius: '8px',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+                }}
+                nodeColor={(node) => {
+                  // Return colors that will be visible on light background
+                  const roleColors: Record<string, string> = {
+                    coordinator: '#2563eb',    // Darker blue
+                    researcher: '#059669',      // Darker green
+                    analyzer: '#d97706',        // Darker orange
+                    writer: '#7c3aed',          // Darker purple
+                    specialist: '#dc2626',      // Darker red
+                    reviewer: '#4f46e5',        // Darker indigo
+                    customer_support: '#db2777', // Darker pink
+                    custom: '#6b21a8',          // Dark purple
+                    generic: '#374151',         // Dark gray
+                  };
+                  return roleColors[node.data?.role] || '#374151';
+                }}
+                nodeStrokeColor={() => '#1f2937'}  // Dark gray stroke
+                nodeStrokeWidth={2}
+                maskColor="rgba(0, 0, 0, 0.15)"    // Semi-transparent dark mask
+                pannable
+                zoomable
+              />
             </ReactFlow>
-            </div>
           </ReactFlowErrorBoundary>
         </div>
 
+        {/* Agent Properties Panel */}
         {selectedNode && (
-          <AgentPropertyPanel
-            node={nodes.find(n => n.id === selectedNode)!}
-            onUpdate={(data) => updateNodeData(selectedNode, data)}
-            onClose={() => setSelectedNode(null)}
-            mcpServers={mcpServers}
-          />
+          <div className="w-96 bg-card border-l border-border shadow-lg flex flex-col h-full">
+            <AgentPropertyPanel
+              node={nodes.find(n => n.id === selectedNode)!}
+              onUpdate={(data: Partial<ROWBOATNodeData>) => updateNodeData(selectedNode, data)}
+              onClose={() => setSelectedNode(null)}
+              mcpServers={mcpServers}
+            />
+          </div>
         )}
       </div>
 
+      {/* Test Panel - Floating overlay */}
       {showTestPanel && workflowId && (
         <div className="absolute bottom-4 right-4 w-96 z-50">
           <WorkflowTestPanel workflowId={workflowId} />
@@ -2302,14 +2663,7 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
   );
 };
 
-// ===== Part 2: Agent Property Panel =====
-interface AgentPropertyPanelProps {
-  node: ROWBOATNode;
-  onUpdate: (data: Partial<ROWBOATNodeData>) => void;
-  onClose: () => void;
-  mcpServers: MCPServer[];
-}
-
+// Fixed AgentPropertyPanel with collapsible sections and proper scrolling
 const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({ 
   node, 
   onUpdate, 
@@ -2318,6 +2672,12 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
 }) => {
   const [localData, setLocalData] = useState(node.data);
   const [showToolSelector, setShowToolSelector] = useState(false);
+  const [expandedSections, setExpandedSections] = useState({
+    basic: true,
+    model: true,
+    tools: true,
+    advanced: false
+  });
   const api = useMemo(() => new EnhancedROWBOATApiService(), []);
 
   useEffect(() => {
@@ -2337,7 +2697,16 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
     handleChange('tools', newTools);
   };
 
-    // Common model options
+  // For the expanded sections, define a proper type:
+  type SectionKey = 'basic' | 'model' | 'tools' | 'advanced';
+
+  const toggleSection = (section: SectionKey) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
+  };
+
   const modelOptions = [
     { value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' },
     { value: 'claude-3-sonnet-20240229', label: 'Claude 3 Sonnet' },
@@ -2347,217 +2716,284 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
     { value: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo' },
   ];
   
-  // Check if current model is in the list, if not add it
   const currentModel = localData.model || '';
   const isCustomModel = !modelOptions.find(opt => opt.value === currentModel);
   
   return (
-    <div className="w-96 bg-white border-l shadow-lg p-4 overflow-y-auto" style={{ maxHeight: 'calc(100% - 64px)' }}>
-      <div className="flex items-center justify-between mb-4">
+    <>
+      {/* Fixed Header */}
+      <div className="flex-shrink-0 flex items-center justify-between p-4 border-b border-border bg-card">
         <h3 className="text-lg font-semibold">Agent Properties</h3>
         <button
           onClick={onClose}
-          className="p-1 hover:bg-gray-100 rounded transition-colors"
+          className="p-1 hover:bg-muted rounded transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Agent Name</label>
-          <input
-            type="text"
-            value={localData.name}
-            onChange={(e) => handleChange('name', e.target.value)}
-            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
-          <select
-            value={localData.role}
-            onChange={(e) => handleChange('role', e.target.value)}
-            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+      {/* Scrollable Content */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
+        {/* Basic Information Section */}
+        <div className="border border-border rounded-lg bg-background">
+          <button
+            onClick={() => toggleSection('basic')}
+            className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
           >
-            <option value="coordinator">Coordinator</option>
-            <option value="researcher">Researcher</option>
-            <option value="analyzer">Analyzer</option>
-            <option value="writer">Writer</option>
-            <option value="specialist">Specialist</option>
-            <option value="reviewer">Reviewer</option>
-            <option value="custom">Custom</option>
-          </select>
-        </div>
+            <span className="font-medium flex items-center gap-2">
+              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.basic ? '' : '-rotate-90'}`} />
+              Basic Information
+            </span>
+          </button>
+          {expandedSections.basic && (
+            <div className="p-3 space-y-3 border-t border-border">
+              <div>
+                <label className="block text-sm font-medium mb-1">Agent Name</label>
+                <input
+                  type="text"
+                  value={localData.name}
+                  onChange={(e) => handleChange('name', e.target.value)}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                />
+              </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Model</label>
-          <select
-            value={localData.model || 'claude-3-opus-20240229'}
-            onChange={(e) => handleChange('model', e.target.value)}
-            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            {/* Add custom model if it's not in the standard list */}
-            {isCustomModel && currentModel && (
-              <option value={currentModel}>{currentModel}</option>
-            )}
-            
-            {/* Standard model options */}
-            {modelOptions.map(opt => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-            
-            {/* Option to enter custom model */}
-            <option value="custom">Custom Model...</option>
-          </select>
-          
-          {/* Show input for custom model */}
-          {localData.model === 'custom' && (
-            <input
-              type="text"
-              placeholder="Enter custom model name"
-              className="w-full mt-2 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              onChange={(e) => handleChange('model', e.target.value)}
-            />
+              <div>
+                <label className="block text-sm font-medium mb-1">Role</label>
+                <select
+                  value={localData.role}
+                  onChange={(e) => handleChange('role', e.target.value)}
+                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                >
+                  <option value="coordinator">Coordinator</option>
+                  <option value="researcher">Researcher</option>
+                  <option value="analyzer">Analyzer</option>
+                  <option value="writer">Writer</option>
+                  <option value="specialist">Specialist</option>
+                  <option value="reviewer">Reviewer</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium mb-1">Instructions</label>
+                <textarea
+                  value={localData.instructions || ''}
+                  onChange={(e) => handleChange('instructions', e.target.value)}
+                  rows={4}
+                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                  placeholder="Enter agent instructions... Use @agentname to mention other agents"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Tip: Use @agentname to create connections to other agents
+                </p>
+              </div>
+            </div>
           )}
         </div>
 
-        {/* Temperature and Max Tokens */}
-        {(localData.temperature !== undefined || localData.max_tokens !== undefined) && (
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Temperature</label>
-              <input
-                type="number"
-                value={localData.temperature || 0.7}
-                onChange={(e) => handleChange('temperature', parseFloat(e.target.value))}
-                min="0"
-                max="2"
-                step="0.1"
-                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Max Tokens</label>
-              <input
-                type="number"
-                value={localData.max_tokens || 4096}
-                onChange={(e) => handleChange('max_tokens', parseInt(e.target.value))}
-                min="1"
-                max="32000"
-                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              />
-            </div>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Output Visibility</label>
-          <select
-            value={localData.outputVisibility || 'user_facing'}
-            onChange={(e) => handleChange('outputVisibility', e.target.value as 'user_facing' | 'internal')}
-            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        {/* Model Configuration Section */}
+        <div className="border border-border rounded-lg bg-background">
+          <button
+            onClick={() => toggleSection('model')}
+            className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
           >
-            <option value="user_facing">User Facing</option>
-            <option value="internal">Internal Only</option>
-          </select>
-        </div>
-
-        {/* Control Type */}
-        {localData.controlType && (
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Control Type</label>
-            <select
-              value={localData.controlType || 'retain'}
-              onChange={(e) => handleChange('controlType', e.target.value)}
-              className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="retain">Retain</option>
-              <option value="relinquish_to_parent">Relinquish to Parent</option>
-              <option value="start_agent">Start Agent</option>
-            </select>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Instructions</label>
-          <textarea
-            value={localData.instructions || ''}
-            onChange={(e) => handleChange('instructions', e.target.value)}
-            rows={4}
-            className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-            placeholder="Enter agent instructions... Use @agentname to mention other agents"
-          />
-          <p className="text-xs text-gray-500 mt-1">
-            Tip: Use @agentname to create connections to other agents
-          </p>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="block text-sm font-medium text-gray-700">Tools</label>
-            <div className="flex gap-2">
-              <button
-                onClick={suggestTools}
-                className="text-xs px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded transition-colors flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3" />
-                Suggest
-              </button>
-              <button
-                onClick={() => setShowToolSelector(!showToolSelector)}
-                className="text-xs px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded transition-colors"
-              >
-                {showToolSelector ? 'Hide' : 'Add'} Tools
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {(localData.tools || []).map((tool, index) => {
-              const isMCPTool = tool.startsWith('mcp:');
-              return (
-                <div
-                  key={index}
-                  className="flex items-center justify-between p-2 bg-gray-50 rounded border"
+            <span className="font-medium flex items-center gap-2">
+              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.model ? '' : '-rotate-90'}`} />
+              Model Configuration
+            </span>
+          </button>
+          {expandedSections.model && (
+            <div className="p-3 space-y-3 border-t border-border">
+              <div>
+                <label className="block text-sm font-medium mb-1">Model</label>
+                <select
+                  value={localData.model || 'claude-3-opus-20240229'}
+                  onChange={(e) => handleChange('model', e.target.value)}
+                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 >
-                  <div className="flex items-center gap-2">
-                    {isMCPTool && <Server className="w-3 h-3 text-green-600" />}
-                    <span className="text-sm">{tool}</span>
+                  {isCustomModel && currentModel && (
+                    <option value={currentModel}>{currentModel}</option>
+                  )}
+                  
+                  {modelOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  
+                  <option value="custom">Custom Model...</option>
+                </select>
+                
+                {localData.model === 'custom' && (
+                  <input
+                    type="text"
+                    placeholder="Enter custom model name"
+                    className="w-full mt-2 flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    onChange={(e) => handleChange('model', e.target.value)}
+                  />
+                )}
+              </div>
+
+              {(localData.temperature !== undefined || localData.max_tokens !== undefined) && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Temperature</label>
+                    <input
+                      type="number"
+                      value={localData.temperature || 0.7}
+                      onChange={(e) => handleChange('temperature', parseFloat(e.target.value))}
+                      min="0"
+                      max="2"
+                      step="0.1"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    />
                   </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">Max Tokens</label>
+                    <input
+                      type="number"
+                      value={localData.max_tokens || 4096}
+                      onChange={(e) => handleChange('max_tokens', parseInt(e.target.value))}
+                      min="1"
+                      max="32000"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium mb-1">Output Visibility</label>
+                <select
+                  value={localData.outputVisibility || 'user_facing'}
+                  onChange={(e) => handleChange('outputVisibility', e.target.value as 'user_facing' | 'internal')}
+                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="user_facing">User Facing</option>
+                  <option value="internal">Internal Only</option>
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Tools Section */}
+        <div className="border border-border rounded-lg bg-background">
+          <button
+            onClick={() => toggleSection('tools')}
+            className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
+          >
+            <span className="font-medium flex items-center gap-2">
+              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.tools ? '' : '-rotate-90'}`} />
+              Tools ({localData.tools?.length || 0})
+            </span>
+          </button>
+          {expandedSections.tools && (
+            <div className="p-3 space-y-3 border-t border-border">
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium">Available Tools</label>
+                <div className="flex gap-2">
                   <button
-                    onClick={() => {
-                      const newTools = [...(localData.tools || [])];
-                      newTools.splice(index, 1);
-                      handleChange('tools', newTools);
-                    }}
-                    className="text-red-500 hover:text-red-700"
+                    onClick={suggestTools}
+                    className="text-xs px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded transition-colors flex items-center gap-1"
                   >
-                    <X className="w-4 h-4" />
+                    <Sparkles className="w-3 h-3" />
+                    Suggest
+                  </button>
+                  <button
+                    onClick={() => setShowToolSelector(!showToolSelector)}
+                    className="text-xs px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded transition-colors"
+                  >
+                    {showToolSelector ? 'Hide' : 'Add'} Tools
                   </button>
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          {showToolSelector && (
-            <div className="mt-3 p-3 border rounded-lg bg-gray-50">
-              <MCPToolSelector
-                selectedTools={localData.tools || []}
-                onToolsChange={(tools) => handleChange('tools', tools)}
-              />
+              {/* Scrollable Tools List */}
+              {(localData.tools || []).length > 0 && (
+                <div className="max-h-48 overflow-y-auto space-y-2 border border-border rounded-md p-2 bg-muted/20">
+                  {(localData.tools || []).map((tool, index) => {
+                    const isMCPTool = tool.startsWith('mcp:');
+                    return (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between p-2 bg-background rounded hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          {isMCPTool && <Server className="w-3 h-3 text-green-600" />}
+                          <span className="text-sm">{tool}</span>
+                        </div>
+                        <button
+                          onClick={() => {
+                            const newTools = [...(localData.tools || [])];
+                            newTools.splice(index, 1);
+                            handleChange('tools', newTools);
+                          }}
+                          className="text-red-500 hover:text-red-700 p-1"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {(localData.tools || []).length === 0 && (
+                <div className="text-sm text-muted-foreground text-center py-4 border border-dashed border-border rounded-md">
+                  No tools selected. Click "Add Tools" to add tools.
+                </div>
+              )}
+
+              {showToolSelector && (
+                <div className="p-3 border border-border rounded-lg bg-muted/30">
+                  <MCPToolSelector
+                    selectedTools={localData.tools || []}
+                    onToolsChange={(tools) => handleChange('tools', tools)}
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>
+
+        {/* Advanced Settings Section */}
+        {localData.controlType && (
+          <div className="border border-border rounded-lg bg-background">
+            <button
+              onClick={() => toggleSection('advanced')}
+              className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
+            >
+              <span className="font-medium flex items-center gap-2">
+                <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.advanced ? '' : '-rotate-90'}`} />
+                Advanced Settings
+              </span>
+            </button>
+            {expandedSections.advanced && (
+              <div className="p-3 space-y-3 border-t border-border">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Control Type</label>
+                  <select
+                    value={localData.controlType || 'retain'}
+                    onChange={(e) => handleChange('controlType', e.target.value)}
+                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="retain">Retain</option>
+                    <option value="relinquish_to_parent">Relinquish to Parent</option>
+                    <option value="relinquish_to_start">Start Agent</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 };
 
-// ===== Part 3: Workflow Execution Panel =====
+
+// ===== Workflow Execution Panel Component =====
 interface WorkflowExecutionPanelProps {
   workflowId: string;
   onClose?: () => void;
@@ -2578,7 +3014,6 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
   const isConnectedRef = useRef(false);
   const messageIdCounter = useRef(0);
   
-  // Generate unique message IDs
   const generateMessageId = (prefix: string) => {
     messageIdCounter.current += 1;
     return `${prefix}-${Date.now()}-${messageIdCounter.current}-${Math.random().toString(36).substr(2, 9)}`;
@@ -2587,7 +3022,6 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
   useEffect(() => {
     let cleanup = false;
     
-    // Initialize services only once
     if (!apiRef.current) {
       apiRef.current = new EnhancedROWBOATApiService();
     }
@@ -2602,19 +3036,15 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
       }
     }
     
-    // Prevent double connection
     if (isConnectedRef.current || cleanup) return;
     
     const ws = wsRef.current;
     
-    // Remove any existing listeners before adding new ones
     ws.removeAllListeners();
     
-    // Connect WebSocket
     ws.connect(workflowId);
-    isConnectedRef.current = true; // ADD THIS LINE
+    isConnectedRef.current = true;
     
-    // Set up event listeners
     ws.on('execution_started', (data: any) => {
       if (cleanup) return;
       console.log('Workflow execution started:', data);
@@ -2624,51 +3054,68 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
     ws.on('execution_result', (data: any) => {
       if (cleanup) return;
       console.log('Workflow execution result:', data);
-      
+
       const responseData = data.data;
       if (!responseData) return;
-      
+
+      // Handle failed executions — show error to the user
+      if (!responseData.success) {
+        const errorContent = responseData.error || responseData.response || 'Workflow execution failed (unknown error)';
+        const errorMessage: ExecutionMessage = {
+          id: generateMessageId('error'),
+          agent: 'System',
+          content: `Error: ${errorContent}`,
+          timestamp: new Date().toISOString(),
+          type: 'error',
+          visibility: 'external'
+        };
+        setMessages(prev => [...prev, errorMessage]);
+        setIsExecuting(false);
+        return;
+      }
+
       const response = responseData.response || '';
       const agentsUsed = responseData.agents_used || [];
       const messageContent = response || responseData.result?.last_external_message || '';
-      
-      // Fix: Consistent agent name assignment
+
+      // Skip if there's genuinely no content
+      if (!messageContent) {
+        console.warn('Empty response content, skipping message');
+        return;
+      }
+
       let agentName = 'System';
       if (agentsUsed.length > 0) {
         agentName = agentsUsed[agentsUsed.length - 1];
       } else if (responseData.result?.current_agent) {
         agentName = responseData.result.current_agent;
       }
-      
-      // Add message to the UI with unique ID
+
       const message: ExecutionMessage = {
         id: generateMessageId('msg'),
-        agent: agentName, // Use the consistently assigned agent name
-        content: messageContent, // Use the properly extracted content
+        agent: agentName,
+        content: messageContent,
         timestamp: new Date().toISOString(),
         type: 'response',
         visibility: 'external',
         metadata: responseData.metadata
       };
-      
-    // Prevent duplicate messages
-    setMessages(prev => {
-      // Check if a similar message was just added (within 100ms)
-      const recentMessage = prev[prev.length - 1];
-      if (recentMessage && 
-          recentMessage.content === messageContent &&
-          recentMessage.agent === agentName) {
-        // Parse timestamp from the message timestamp, not the ID
-        const recentTime = new Date(recentMessage.timestamp).getTime();
-        const currentTime = new Date().getTime();
-        
-        if (currentTime - recentTime < 100) {
-          console.warn('Duplicate message detected, skipping');
-          return prev;
+
+      setMessages(prev => {
+        const recentMessage = prev[prev.length - 1];
+        if (recentMessage &&
+            recentMessage.content === messageContent &&
+            recentMessage.agent === agentName) {
+          const recentTime = new Date(recentMessage.timestamp).getTime();
+          const currentTime = new Date().getTime();
+
+          if (currentTime - recentTime < 100) {
+            console.warn('Duplicate message detected, skipping');
+            return prev;
+          }
         }
-      }
-      return [...prev, message];
-    });
+        return [...prev, message];
+      });
     });
 
     ws.on('complete', (data: any) => {
@@ -2695,7 +3142,6 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
       setMessages(prev => [...prev, errorMessage]);
     });
     
-    // Cleanup function
     return () => {
       cleanup = true;
       if (wsRef.current && isConnectedRef.current) {
@@ -2713,7 +3159,6 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
   const executeWorkflow = async () => {
     if (!input.trim() || isExecuting || !wsRef.current) return;
 
-    // Add user message to the UI with unique ID
     const userMessage: ExecutionMessage = {
       id: generateMessageId('user'),
       agent: 'User',
@@ -2724,7 +3169,6 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
     };
     setMessages(prev => [...prev, userMessage]);
 
-    // Send message via WebSocket
     wsRef.current.send({
       message: input,
       context: {},
@@ -2749,10 +3193,10 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg flex flex-col h-full">
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm flex flex-col h-full">
       <div className="p-4 border-b flex items-center justify-between">
         <h3 className="text-lg font-semibold flex items-center gap-2">
-          <Activity className="text-blue-500" />
+          <Activity className="text-primary" />
           Workflow Execution
         </h3>
         <div className="flex items-center gap-2">
@@ -2763,12 +3207,12 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
               onChange={(e) => setShowInternalMessages(e.target.checked)}
               className="rounded"
             />
-            <span className="text-sm text-gray-600">Show Internal</span>
+            <span className="text-sm text-muted-foreground">Show Internal</span>
           </label>
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1 hover:bg-gray-100 rounded transition-colors"
+              className="p-1 hover:bg-muted rounded transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -2776,7 +3220,7 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent">
         {filteredMessages.map((message) => (
           <div
             key={message.id}
@@ -2790,19 +3234,19 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-medium text-sm">{message.agent}</span>
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-muted-foreground">
                   {new Date(message.timestamp).toLocaleTimeString()}
                 </span>
                 {message.visibility === 'internal' && (
-                  <span className="text-xs px-2 py-0.5 bg-gray-100 rounded">Internal</span>
+                  <span className="text-xs px-2 py-0.5 bg-muted rounded">Internal</span>
                 )}
               </div>
-              <div className="text-gray-700 whitespace-pre-wrap">{message.content}</div>
+              <div className="whitespace-pre-wrap">{message.content}</div>
             </div>
           </div>
         ))}
         {currentAgent && isExecuting && (
-          <div className="flex items-center gap-2 text-blue-600 animate-pulse">
+          <div className="flex items-center gap-2 text-primary animate-pulse">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span className="text-sm">{currentAgent} is processing...</span>
           </div>
@@ -2818,20 +3262,20 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && executeWorkflow()}
             placeholder="Enter your message..."
-            className="flex-1 p-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="flex-1 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             disabled={isExecuting}
           />
           <button
             onClick={executeWorkflow}
             disabled={isExecuting || !input.trim()}
-            className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+            className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4"
           >
             {isExecuting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <Send className="w-4 h-4" />
             )}
-            Send
+            <span className="ml-2">Send</span>
           </button>
         </div>
       </div>
@@ -2839,13 +3283,15 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
   );
 };
 
-// ===== Part 4: Main ROWBOAT Component =====
+// ===== Main ROWBOAT Component =====
 export interface ROWBOATProps {
   workflowId?: string;
   mode?: 'builder' | 'editor' | 'execution' | 'full';
   onWorkflowCreated?: (workflow: WorkflowDefinition) => void;
   apiUrl?: string;
   apiKey?: string;
+  builderMode?: 'natural-language' | 'structured' | 'both'; // Add this
+  enableStructuredBuilder?: boolean; // Add this
 }
 
 export const ROWBOAT: React.FC<ROWBOATProps> = ({ 
@@ -2853,7 +3299,9 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
   mode = 'full',
   onWorkflowCreated,
   apiUrl,
-  apiKey
+  apiKey,
+  builderMode = 'both',              // Add this
+  enableStructuredBuilder = true      // Add this
 }) => {
   const [activeTab, setActiveTab] = useState<'builder' | 'editor' | 'execution'>('builder');
   const [currentWorkflowId, setCurrentWorkflowId] = useState(workflowId);
@@ -2882,45 +3330,48 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
   };
 
   if (mode !== 'full') {
-    // Single mode rendering
     switch (mode) {
       case 'builder':
-        return <StreamingWorkflowBuilder onWorkflowCreated={handleWorkflowCreated} />;
+          return <StreamingWorkflowBuilder 
+              onWorkflowCreated={handleWorkflowCreated}
+              builderMode={builderMode}
+              enableStructuredBuilder={enableStructuredBuilder} 
+              />;
       case 'editor':
         return <EnhancedWorkflowVisualEditor workflowId={currentWorkflowId} />;
       case 'execution':
         return currentWorkflowId ? (
           <WorkflowExecutionPanel workflowId={currentWorkflowId} />
-        ) : (
-          <div className="text-center p-8 text-gray-500">
+          ) : (
+          <div className="text-center p-8 text-muted-foreground">
             No workflow selected for execution
           </div>
         );
     }
   }
 
-  // Full mode with tabs
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto p-4">
-        <div className="mb-6">
+    <div className="fixed inset-0 bg-background overflow-hidden flex flex-col">
+      <div className="w-full h-full flex flex-col p-6">
+        {/* Header - flex-shrink-0 to prevent compression */}
+        <div className="flex-shrink-0 mb-4">
           <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Network className="text-blue-500" />
-            ROWBOAT Workflow System
+            <Network className="text-primary" />
+            TCS BaNCS SWARM Studio
           </h1>
-          <p className="text-gray-600 mt-2">
-            Build, visualize, and execute AI agent workflows
+          <p className="text-muted-foreground mt-2">
+            AI Workflow System - Build, visualize, and execute AI agent workflows
           </p>
         </div>
 
-        {/* Workflow Selector */}
+        {/* Workflow Selector - flex-shrink-0 */}
         {workflows.length > 0 && (
-          <div className="mb-4 flex items-center gap-4">
-            <label className="text-sm font-medium text-gray-700">Active Workflow:</label>
+          <div className="flex-shrink-0 mb-4 flex items-center gap-4">
+            <label className="text-sm font-medium">Active Workflow:</label>
             <select
               value={currentWorkflowId || ''}
               onChange={(e) => setCurrentWorkflowId(e.target.value)}
-              className="px-3 py-1.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="flex h-10 items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             >
               <option value="">Select a workflow...</option>
               {workflows.map((wf) => (
@@ -2932,15 +3383,15 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
           </div>
         )}
 
-        {/* Tab Navigation */}
-        <div className="border-b border-gray-200 mb-6">
+        {/* Tabs - flex-shrink-0 */}
+        <div className="flex-shrink-0 border-b border-border mb-4">
           <nav className="-mb-px flex space-x-8">
             <button
               onClick={() => setActiveTab('builder')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${
                 activeTab === 'builder'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -2952,8 +3403,8 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
               onClick={() => setActiveTab('editor')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${
                 activeTab === 'editor'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -2965,8 +3416,8 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
               onClick={() => setActiveTab('execution')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${
                 activeTab === 'execution'
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  ? 'border-primary text-primary'
+                  : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
               }`}
               disabled={!currentWorkflowId}
             >
@@ -2978,16 +3429,26 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
           </nav>
         </div>
 
-        {/* Tab Content */}
-        <div>
+        {/* Content Area - flex-1 to take remaining space */}
+        <div className="flex-1 min-h-0 overflow-hidden">
           {activeTab === 'builder' && (
-            <StreamingWorkflowBuilder onWorkflowCreated={handleWorkflowCreated} />
+            <div className="h-full overflow-auto">
+                <StreamingWorkflowBuilder 
+                  onWorkflowCreated={handleWorkflowCreated}
+                  builderMode={builderMode}
+                  enableStructuredBuilder={enableStructuredBuilder}
+                />
+            </div>
           )}
           {activeTab === 'editor' && (
-            <EnhancedWorkflowVisualEditor workflowId={currentWorkflowId} />
+            <div className="h-full">
+              <EnhancedWorkflowVisualEditor workflowId={currentWorkflowId} />
+            </div>
           )}
           {activeTab === 'execution' && currentWorkflowId && (
-            <WorkflowExecutionPanel workflowId={currentWorkflowId} />
+            <div className="h-full">
+              <WorkflowExecutionPanel workflowId={currentWorkflowId} />
+            </div>
           )}
         </div>
       </div>
@@ -2995,9 +3456,8 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
   );
 };
 
-// ===== Part 5: Exports and Provider =====
+// ===== Exports and Integration Components =====
 
-// Export all components for individual use
 export {
   StreamingWorkflowBuilder,
   EnhancedWorkflowVisualEditor,
@@ -3010,7 +3470,6 @@ export {
   ReactFlowErrorBoundary
 };
 
-// Export types
 export type {
   WorkflowDefinition,
   AgentConfig,
@@ -3027,7 +3486,6 @@ export type {
   ROWBOATEdge
 };
 
-// Provider component for ReactFlow
 export const ROWBOATProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
     <ReactFlowProvider>
@@ -3036,7 +3494,6 @@ export const ROWBOATProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 };
 
-// Default export with provider
 export default function ROWBOATWithProvider(props: ROWBOATProps) {
   return (
     <ROWBOATProvider>
@@ -3045,25 +3502,11 @@ export default function ROWBOATWithProvider(props: ROWBOATProps) {
   );
 }
 
-// ===== Part 6: ROWBOAT Integration Components =====
-// File: components/rowboat/rowboat-integration.tsx
-
-// import React from 'react';
-// import ROWBOATWithProvider, { 
-//   ROWBOAT,
-//   StreamingWorkflowBuilder,
-//   EnhancedWorkflowVisualEditor,
-//   WorkflowExecutionPanel,
-//   WorkflowDefinition,
-//   EnhancedROWBOATApiService
-// } from './rowboat'; // The main file we just created
-
-
-// Streaming Workflow Executor (wrapper around execution panel)
+// Streaming Workflow Executor
 export const StreamingWorkflowExecutor: React.FC<{ workflowId?: string }> = ({ workflowId }) => {
   if (!workflowId) {
     return (
-      <div className="p-8 text-center text-gray-500">
+      <div className="p-8 text-center text-muted-foreground">
         Please select a workflow to execute
       </div>
     );
@@ -3083,12 +3526,24 @@ export const EnhancedWorkflowList: React.FC = () => {
     loadWorkflows();
   }, []);
 
-  
-
   const loadWorkflows = async () => {
     try {
       const list = await api.listWorkflows();
       setWorkflows(list);
+      
+      console.log('=== WORKFLOWS LIST OUTPUT ===');
+      console.log('Total workflows:', list.length);
+      console.log('Full workflow list:', list);
+      
+      list.forEach((workflow, index) => {
+        console.log(`Workflow ${index + 1}:`, {
+          name: workflow.name,
+          description: workflow.description,
+          agentCount: workflow.agents?.length,
+          edgeCount: workflow.edges?.length,
+          metadata: workflow.metadata
+        });
+      });
     } catch (error) {
       console.error('Failed to load workflows:', error);
     } finally {
@@ -3099,47 +3554,17 @@ export const EnhancedWorkflowList: React.FC = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
-  // const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
-
-  useEffect(() => {
-    const loadWorkflows = async () => {
-      try {
-        const api = new EnhancedROWBOATApiService();
-        const workflowList = await api.listWorkflows();
-        
-        console.log('=== WORKFLOWS LIST OUTPUT ===');
-        console.log('Total workflows:', workflowList.length);
-        console.log('Full workflow list:', workflowList);
-        
-        workflowList.forEach((workflow, index) => {
-          console.log(`Workflow ${index + 1}:`, {
-            name: workflow.name,
-            description: workflow.description,
-            agentCount: workflow.agents?.length,
-            edgeCount: workflow.edges?.length,
-            metadata: workflow.metadata
-          });
-        });
-        
-        setWorkflows(workflowList);
-      } catch (error) {
-        console.error('Failed to load workflows:', error);
-      }
-    };
-    
-    loadWorkflows();
-  }, []);
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-6">
+    <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
       <h2 className="text-2xl font-bold mb-4">Workflows</h2>
       
       {workflows.length === 0 ? (
-        <p className="text-gray-500 text-center py-8">
+        <p className="text-muted-foreground text-center py-8">
           No workflows found. Create your first workflow!
         </p>
       ) : (
@@ -3149,15 +3574,15 @@ export const EnhancedWorkflowList: React.FC = () => {
               key={workflow.id || workflow.name}
               className={`p-4 border rounded-lg cursor-pointer transition-colors ${
                 selectedWorkflow === (workflow.id || workflow.name)
-                  ? 'border-blue-500 bg-blue-50'
-                  : 'border-gray-200 hover:border-gray-300'
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-muted-foreground'
               }`}
               onClick={() => setSelectedWorkflow(workflow.id || workflow.name)}
             >
               <h3 className="font-semibold">{workflow.name}</h3>
-              <p className="text-sm text-gray-600 mt-1">{workflow.description}</p>
-              <div className="mt-2 flex items-center gap-4 text-xs text-gray-500">
-                <span>ID: {workflow.id}</span> {/* Show the actual UUID */}
+              <p className="text-sm text-muted-foreground mt-1">{workflow.description}</p>
+              <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
+                <span>ID: {workflow.id}</span>
                 <span>{workflow.agents.length} agents</span>
                 <span>{workflow.edges.length} connections</span>
                 {workflow.created_at && (
@@ -3172,14 +3597,42 @@ export const EnhancedWorkflowList: React.FC = () => {
   );
 };
 
-
-// Enhanced ROWBOAT Dashboard
+// Enhanced ROWBOAT Dashboard - Full screen wrapper
 export const EnhancedROWBOATDashboard: React.FC = () => {
+  // Add styles to ensure full viewport usage
+  React.useEffect(() => {
+    // Store original body styles
+    const originalStyles = {
+      margin: document.body.style.margin,
+      padding: document.body.style.padding,
+      overflow: document.body.style.overflow,
+      height: document.body.style.height
+    };
+
+    // Apply full screen styles
+    document.body.style.margin = '0';
+    document.body.style.padding = '0';
+    document.body.style.overflow = 'hidden';
+    document.body.style.height = '100vh';
+    
+    // Also ensure html element is full height
+    document.documentElement.style.height = '100%';
+    document.documentElement.style.overflow = 'hidden';
+
+    // Cleanup on unmount
+    return () => {
+      document.body.style.margin = originalStyles.margin;
+      document.body.style.padding = originalStyles.padding;
+      document.body.style.overflow = originalStyles.overflow;
+      document.body.style.height = originalStyles.height;
+      document.documentElement.style.height = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, []);
+
   return (
-    <ROWBOATWithProvider mode="full" />
+    <div className="w-screen h-screen overflow-hidden">
+      <ROWBOATWithProvider mode="full" />
+    </div>
   );
 };
-
-// Re-export the other components with their expected names
-// export { StreamingWorkflowBuilder, EnhancedWorkflowVisualEditor };
-
