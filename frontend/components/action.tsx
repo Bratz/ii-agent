@@ -3,6 +3,7 @@
 import { ActionStep, TOOL } from "@/typings/agent";
 import {
   AudioLines,
+  Check,
   ChevronDown,
   ChevronUp,
   Code,
@@ -21,8 +22,28 @@ import {
   Video,
   Presentation,
   Building,
+  BookOpen,
+  FolderSearch,
+  GitBranch,
+  Users,
+  MessageSquare,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
+
+/* ── Constants (matching OpenClaw) ──────────────────────────────────── */
+const TOOL_INLINE_THRESHOLD = 80;
+const PREVIEW_MAX_LINES = 2;
+const PREVIEW_MAX_CHARS = 100;
+
+function getTruncatedPreview(text: string): string {
+  const allLines = text.split("\n");
+  const lines = allLines.slice(0, PREVIEW_MAX_LINES);
+  const preview = lines.join("\n");
+  if (preview.length > PREVIEW_MAX_CHARS) {
+    return preview.slice(0, PREVIEW_MAX_CHARS) + "\u2026";
+  }
+  return lines.length < allLines.length ? preview + "\u2026" : preview;
+}
 
 interface ActionProps {
   workspaceInfo: string;
@@ -32,246 +53,211 @@ interface ActionProps {
 }
 
 const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
-  // Use a ref to track if this component has already been animated
   const hasAnimated = useRef(false);
-
-  // Set hasAnimated to true after first render
   useEffect(() => {
     hasAnimated.current = true;
   }, []);
 
-  const step_icon = useMemo(() => {
-    const className = "h-4 w-4 text-foreground/70 flex-shrink-0 mt-[2px]";
+  const isCompleted = !!value?.isResult;
+  const resultText = typeof value?.result === "string" ? value.result.trim() : "";
+  const hasText = resultText.length > 0;
+  const isShort = hasText && resultText.length <= TOOL_INLINE_THRESHOLD;
+  const showCollapsed = hasText && !isShort;
+  const isEmpty = isCompleted && !hasText;
+
+  /* ── Icon ──────────────────────────────────────────────────────────── */
+  const icon = useMemo(() => {
+    const cn = "w-[14px] h-[14px] flex-shrink-0 stroke-current fill-none";
     switch (type) {
       case TOOL.SEQUENTIAL_THINKING:
       case TOOL.MESSAGE_USER:
-        return <Lightbulb className={className} />;
+        return <Lightbulb className={cn} />;
       case TOOL.WEB_SEARCH:
-        return <Search className={className} />;
+        return <Search className={cn} />;
       case TOOL.IMAGE_SEARCH:
-        return <ImageIcon className={className} />;
+        return <ImageIcon className={cn} />;
       case TOOL.VISIT:
       case TOOL.BROWSER_USE:
-        return <Globe className={className} />;
+        return <Globe className={cn} />;
       case TOOL.BASH:
-        return <Terminal className={className} />;
+        return <Terminal className={cn} />;
       case TOOL.STR_REPLACE_EDITOR:
-        return <Code className={className} />;
+        return <Code className={cn} />;
       case TOOL.STATIC_DEPLOY:
-        return <Rocket className={className} />;
+        return <Rocket className={cn} />;
       case TOOL.PDF_TEXT_EXTRACT:
-        return <FileText className={className} />;
+        return <FileText className={cn} />;
       case TOOL.AUDIO_TRANSCRIBE:
-        return <FileAudio className={className} />;
+        return <FileAudio className={cn} />;
       case TOOL.GENERATE_AUDIO_RESPONSE:
-        return <AudioLines className={className} />;
+        return <AudioLines className={cn} />;
       case TOOL.VIDEO_GENERATE:
-        return <Video className={className} />;
+        return <Video className={cn} />;
       case TOOL.IMAGE_GENERATE:
-        return <ImageIcon className={className} />;
+        return <ImageIcon className={cn} />;
       case TOOL.DEEP_RESEARCH:
-        return <Sparkle className={className} />;
+        return <Sparkle className={cn} />;
       case TOOL.PRESENTATION:
-        return <Presentation className={className} />;
-
+        return <Presentation className={cn} />;
       case TOOL.BROWSER_WAIT:
-        return <LoaderCircle className={className} />;
+        return <LoaderCircle className={cn} />;
       case TOOL.BROWSER_VIEW:
-        return <Globe className={className} />;
       case TOOL.BROWSER_NAVIGATION:
-        return <Globe className={className} />;
-      case TOOL.BROWSER_RESTART:
-        return <RotateCcw className={className} />;
-      case TOOL.BROWSER_SCROLL_DOWN:
-        return <ChevronDown className={className} />;
-      case TOOL.BROWSER_SCROLL_UP:
-        return <ChevronUp className={className} />;
-      case TOOL.BROWSER_CLICK:
-        return <MousePointerClick className={className} />;
       case TOOL.BROWSER_ENTER_TEXT:
-        return <Globe className={className} />;
       case TOOL.BROWSER_PRESS_KEY:
-        return <Globe className={className} />;
       case TOOL.BROWSER_GET_SELECT_OPTIONS:
-        return <Globe className={className} />;
       case TOOL.BROWSER_SELECT_DROPDOWN_OPTION:
-        return <Globe className={className} />;
       case TOOL.BROWSER_SWITCH_TAB:
-        return <Globe className={className} />;
       case TOOL.BROWSER_OPEN_NEW_TAB:
-        return <Globe className={className} />;
+        return <Globe className={cn} />;
+      case TOOL.BROWSER_RESTART:
+        return <RotateCcw className={cn} />;
+      case TOOL.BROWSER_SCROLL_DOWN:
+        return <ChevronDown className={cn} />;
+      case TOOL.BROWSER_SCROLL_UP:
+        return <ChevronUp className={cn} />;
+      case TOOL.BROWSER_CLICK:
+        return <MousePointerClick className={cn} />;
       case TOOL.LIST_BANKING_APIS:
       case TOOL.GET_API_STRUCTURE:
       case TOOL.INVOKE_BANKING_API:
-        return <Building className={className} />;
-
+        return <Building className={cn} />;
+      case TOOL.SPAWN_SUBAGENT:
+        return <GitBranch className={cn} />;
+      case TOOL.MANAGE_SUBAGENTS:
+        return <Users className={cn} />;
+      case TOOL.SESSIONS_SEND:
+        return <MessageSquare className={cn} />;
+      case TOOL.SESSIONS_HISTORY:
+        return <BookOpen className={cn} />;
       default:
-        return <></>;
+        if (typeof type === "string") {
+          if (type === "pi:Read") return <BookOpen className={cn} />;
+          if (type === "pi:Grep") return <Search className={cn} />;
+          if (type === "pi:Find") return <FolderSearch className={cn} />;
+        }
+        return <Code className={cn} />;
     }
   }, [type]);
 
-  const step_title = useMemo(() => {
+  /* ── Label ─────────────────────────────────────────────────────────── */
+  const label = useMemo(() => {
     switch (type) {
       case TOOL.SEQUENTIAL_THINKING:
       case TOOL.MESSAGE_USER:
         return "Thinking";
       case TOOL.WEB_SEARCH:
-        return "Searching";
+        return "Search";
       case TOOL.IMAGE_SEARCH:
-        return "Searching for Images";
+        return "Image Search";
       case TOOL.VISIT:
       case TOOL.BROWSER_USE:
-        return "Browsing";
+        return "Browse";
       case TOOL.BASH:
-        return "Executing Command";
+        return "Bash";
       case TOOL.STR_REPLACE_EDITOR:
         return value?.tool_input?.command === "create"
-          ? "Creating File"
+          ? "Write"
           : value?.tool_input?.command === "view"
-          ? "Viewing File"
-          : "Editing File";
+          ? "Read"
+          : "Edit";
       case TOOL.STATIC_DEPLOY:
-        return "Deploying";
+        return "Deploy";
       case TOOL.PDF_TEXT_EXTRACT:
-        return "Extracting Text";
+        return "Extract PDF";
       case TOOL.AUDIO_TRANSCRIBE:
-        return "Transcribing Audio";
+        return "Transcribe";
       case TOOL.GENERATE_AUDIO_RESPONSE:
-        return "Generating Audio";
+        return "Audio";
       case TOOL.VIDEO_GENERATE:
-        return "Generating Video";
+        return "Video";
       case TOOL.IMAGE_GENERATE:
-        return "Generating Image";
+        return "Image";
       case TOOL.DEEP_RESEARCH:
-        return "Deep Researching";
+        return "Research";
       case TOOL.PRESENTATION:
-        return "Using presentation agent";
-
-      case TOOL.BROWSER_WAIT:
-        return "Waiting for Page to Load";
-      case TOOL.BROWSER_VIEW:
-        return "Viewing Page";
-      case TOOL.BROWSER_NAVIGATION:
-        return "Navigating to URL";
-      case TOOL.BROWSER_RESTART:
-        return "Restarting Browser";
-      case TOOL.BROWSER_SCROLL_DOWN:
-        return "Scrolling Down";
-      case TOOL.BROWSER_SCROLL_UP:
-        return "Scrolling Up";
-      case TOOL.BROWSER_CLICK:
-        return "Clicking Element";
-      case TOOL.BROWSER_ENTER_TEXT:
-        return "Entering Text";
-      case TOOL.BROWSER_PRESS_KEY:
-        return "Pressing Key";
-      case TOOL.BROWSER_GET_SELECT_OPTIONS:
-        return "Getting Select Options";
-      case TOOL.BROWSER_SELECT_DROPDOWN_OPTION:
-        return "Selecting Dropdown Option";
-      case TOOL.BROWSER_SWITCH_TAB:
-        return "Switching Tab";
-      case TOOL.BROWSER_OPEN_NEW_TAB:
-        return "Opening New Tab";
-      case TOOL.LIST_BANKING_APIS:
-        return "Listing Banking APIs";
-      case TOOL.GET_API_STRUCTURE:
-        return "Getting API Structure";
-      case TOOL.INVOKE_BANKING_API:
-        return "Invoking Banking API";
+        return "Presentation";
+      case TOOL.BROWSER_WAIT:        return "Wait";
+      case TOOL.BROWSER_VIEW:        return "View";
+      case TOOL.BROWSER_NAVIGATION:  return "Navigate";
+      case TOOL.BROWSER_RESTART:     return "Restart";
+      case TOOL.BROWSER_SCROLL_DOWN: return "Scroll Down";
+      case TOOL.BROWSER_SCROLL_UP:   return "Scroll Up";
+      case TOOL.BROWSER_CLICK:       return "Click";
+      case TOOL.BROWSER_ENTER_TEXT:   return "Type";
+      case TOOL.BROWSER_PRESS_KEY:   return "Key Press";
+      case TOOL.BROWSER_GET_SELECT_OPTIONS: return "Get Options";
+      case TOOL.BROWSER_SELECT_DROPDOWN_OPTION: return "Select";
+      case TOOL.BROWSER_SWITCH_TAB:  return "Switch Tab";
+      case TOOL.BROWSER_OPEN_NEW_TAB: return "New Tab";
+      case TOOL.LIST_BANKING_APIS:   return "List APIs";
+      case TOOL.GET_API_STRUCTURE:   return "API Schema";
+      case TOOL.INVOKE_BANKING_API:  return "Invoke API";
+      case TOOL.SPAWN_SUBAGENT:      return "Sub-Agent";
+      case TOOL.MANAGE_SUBAGENTS:    return "Manage Agents";
+      case TOOL.SESSIONS_SEND:       return "Send Message";
+      case TOOL.SESSIONS_HISTORY:    return "View History";
       default:
-        return type;
+        if (typeof type === "string" && type.startsWith("pi:"))
+          return type.slice(3);
+        return String(type);
     }
   }, [type, value?.tool_input?.command]);
 
-  const step_value = useMemo(() => {
+  /* ── Detail (file path, command, query — below header) ────────────── */
+  const detail = useMemo(() => {
+    const shorten = (p: string | undefined) =>
+      p ? p.replace(workspaceInfo, "~").replace(/^~\//, "~/") : undefined;
+
+    const ti = value?.tool_input as Record<string, any> | undefined;
+    if (!ti) return undefined;
+
     switch (type) {
-      case TOOL.SEQUENTIAL_THINKING:
-      case TOOL.MESSAGE_USER:
-        return value.tool_input?.thought;
-      case TOOL.WEB_SEARCH:
-        return value.tool_input?.query;
-      case TOOL.IMAGE_SEARCH:
-        return value.tool_input?.query;
-      case TOOL.VISIT:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_USE:
-        return value.tool_input?.url;
       case TOOL.BASH:
-        return value.tool_input?.command;
+        return ti.command;
       case TOOL.STR_REPLACE_EDITOR:
-        return value.tool_input?.path === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.path?.replace(workspaceInfo, "");
-      case TOOL.STATIC_DEPLOY:
-        return value.tool_input?.file_path === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.file_path?.replace(workspaceInfo, "");
-      case TOOL.PDF_TEXT_EXTRACT:
-        return value.tool_input?.file_path === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.file_path?.replace(workspaceInfo, "");
-      case TOOL.AUDIO_TRANSCRIBE:
-        return value.tool_input?.file_path === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.file_path?.replace(workspaceInfo, "");
-      case TOOL.GENERATE_AUDIO_RESPONSE:
-        return value.tool_input?.output_filename === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.output_filename?.replace(workspaceInfo, "");
-
-      case TOOL.VIDEO_GENERATE:
-        return value.tool_input?.output_filename === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.output_filename?.replace(workspaceInfo, "");
-      case TOOL.IMAGE_GENERATE:
-        return value.tool_input?.output_filename === workspaceInfo
-          ? workspaceInfo
-          : value.tool_input?.output_filename?.replace(workspaceInfo, "");
+        return shorten(ti.path || ti.file);
+      case TOOL.WEB_SEARCH:
+      case TOOL.IMAGE_SEARCH:
       case TOOL.DEEP_RESEARCH:
-        return value.tool_input?.query;
-      case TOOL.PRESENTATION:
-        return value.tool_input?.action + ": " + value.tool_input?.description;
-
-      case TOOL.BROWSER_WAIT:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_VIEW:
-        return value.tool_input?.url;
+        return ti.query;
+      case TOOL.VISIT:
+      case TOOL.BROWSER_USE:
       case TOOL.BROWSER_NAVIGATION:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_RESTART:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_SCROLL_DOWN:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_SCROLL_UP:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_CLICK:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_ENTER_TEXT:
-        return value.tool_input?.text;
-      case TOOL.BROWSER_PRESS_KEY:
-        return value.tool_input?.key;
-      case TOOL.BROWSER_GET_SELECT_OPTIONS:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_SELECT_DROPDOWN_OPTION:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_SWITCH_TAB:
-        return value.tool_input?.url;
-      case TOOL.BROWSER_OPEN_NEW_TAB:
-        return value.tool_input?.url;
-      
+        return ti.url;
+      case TOOL.STATIC_DEPLOY:
+      case TOOL.PDF_TEXT_EXTRACT:
+      case TOOL.AUDIO_TRANSCRIBE:
+        return shorten(ti.file_path);
+      case TOOL.GENERATE_AUDIO_RESPONSE:
+      case TOOL.VIDEO_GENERATE:
+      case TOOL.IMAGE_GENERATE:
+        return shorten(ti.output_filename);
       case TOOL.LIST_BANKING_APIS:
-        return value.tool_input?.category || "All APIs";
+        return ti.category || "All APIs";
       case TOOL.GET_API_STRUCTURE:
-        return value.tool_input?.api_name;
       case TOOL.INVOKE_BANKING_API:
-        return value.tool_input?.api_name;
-
+        return ti.api_name;
+      case TOOL.PRESENTATION:
+        return ti.action ? `${ti.action}: ${ti.description || ""}` : undefined;
+      case TOOL.SPAWN_SUBAGENT:
+        return ti.label ? `[${ti.label}] ${(ti.task || "").slice(0, 60)}` : (ti.task || "").slice(0, 80);
+      case TOOL.MANAGE_SUBAGENTS:
+        return ti.action ? `${ti.action}${ti.run_id ? ` ${ti.run_id.slice(0, 8)}...` : ""}` : undefined;
+      case TOOL.SESSIONS_SEND:
+        return ti.action === 'list' ? 'Listing active sessions' : `→ ${ti.agent_name || ti.target_session_id?.slice(0,8) || '?'}: ${(ti.message || '').slice(0, 60)}`;
+      case TOOL.SESSIONS_HISTORY:
+        return `Viewing: ${ti.agent_name || ti.target_session_id?.slice(0,8) || '?'}`;
       default:
-        break;
+        if (typeof type === "string" && type.startsWith("pi:")) {
+          const first = Object.values(ti).find((v) => typeof v === "string");
+          return typeof first === "string" ? shorten(first) : undefined;
+        }
+        return shorten(ti.path || ti.file_path || ti.command);
     }
   }, [type, value, workspaceInfo]);
 
+  /* ── Filter hidden tools ──────────────────────────────────────────── */
   if (
     !type ||
     type === TOOL.COMPLETE ||
@@ -283,30 +269,83 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   )
     return null;
 
+  /* ── Render (OpenClaw structure) ──────────────────────────────────── */
   return (
     <div
       onClick={onClick}
-      className={`group cursor-pointer flex items-start gap-2 px-3 py-2 
-      bg-secondary dark:bg-secondary/80 
-      rounded-xl backdrop-blur-sm 
-      shadow-sm dark:shadow-lg
-      border border-transparent
-      transition-all duration-200 ease-out
-      hover:bg-secondary/80 dark:hover:bg-secondary
-      hover:border-border
-      hover:shadow-md dark:hover:shadow-xl
-      active:scale-[0.98] overflow-hidden
-      ${hasAnimated.current ? "animate-none" : "animate-fadeIn"}`}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
+      }}
+      className={`
+        cursor-pointer rounded-lg border border-border/60
+        bg-card p-3 mt-2 first:mt-0
+        max-h-[120px] overflow-hidden
+        transition-[border-color,background] duration-150 ease-out
+        hover:border-border hover:bg-accent/10
+        focus:outline-2 focus:outline-offset-2 focus:outline-ring
+        ${hasAnimated.current ? "" : "animate-fadeIn"}
+      `}
     >
-      {step_icon}
-      <div className="flex flex-col gap-1.5 text-sm">
-        <span className="text-foreground font-medium group-hover:text-foreground">
-          {step_title}
-        </span>
-        <span className="text-muted-foreground font-medium truncate group-hover:text-foreground/80">
-          {step_value}
-        </span>
+      {/* ── Header: icon + label … action/status ──────────────────── */}
+      <div className="flex justify-between items-center gap-2">
+        {/* Title (icon + label) */}
+        <div className="inline-flex items-center gap-1.5 font-semibold text-[13px] leading-tight">
+          <span className="inline-flex items-center justify-center w-4 h-4 flex-shrink-0 text-foreground/70">
+            {icon}
+          </span>
+          <span>{label}</span>
+        </div>
+
+        {/* Right side: "View" + checkmark (OpenClaw style) */}
+        {isCompleted && (
+          <span className="inline-flex items-center gap-1 text-xs text-green-500 opacity-80 transition-opacity group-hover:opacity-100">
+            {hasText && <span>View</span>}
+            <Check className="w-3.5 h-3.5 stroke-current fill-none stroke-[2px]" />
+          </span>
+        )}
+
+        {/* Status when not yet completed — no checkmark (OpenClaw shows nothing) */}
       </div>
+
+      {/* ── Detail line (file path, command) ──────────────────────── */}
+      {detail && (
+        <div className="text-xs text-muted-foreground mt-1 truncate font-mono">
+          {detail}
+        </div>
+      )}
+
+      {/* ── "Completed" status text (no output) ──────────────────── */}
+      {isEmpty && (
+        <div className="text-[11px] text-muted-foreground mt-1">Completed</div>
+      )}
+
+      {/* ── Collapsed preview (long output) ──────────────────────── */}
+      {showCollapsed && (
+        <div
+          className="text-[11px] font-mono text-muted-foreground mt-2
+            px-2.5 py-2 bg-secondary rounded-md
+            border border-border/50
+            whitespace-pre-wrap overflow-hidden max-h-[44px] leading-[1.4]"
+        >
+          {getTruncatedPreview(resultText)}
+        </div>
+      )}
+
+      {/* ── Short inline output ──────────────────────────────────── */}
+      {isShort && (
+        <div
+          className="text-[11px] font-mono text-foreground mt-1.5
+            px-2 py-1.5 bg-secondary rounded-sm
+            whitespace-pre-wrap break-words"
+        >
+          {resultText}
+        </div>
+      )}
     </div>
   );
 };
