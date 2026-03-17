@@ -6,29 +6,31 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
-  // Avoid hydration mismatch
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  if (!mounted) {
-    return null;
-  }
-
+  // Always render the button — just suppress the icon until mounted
+  // to avoid hydration mismatch. This ensures the DOM element is always present.
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(theme === "light" ? "dark" : "light")}
-      className="h-9 w-9"
+      onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}
+      className="h-9 w-9 border border-border/50 hover:bg-muted/50"
+      aria-label="Toggle theme"
     >
-      {theme === "light" ? (
-        <Moon className="h-4 w-4" />
+      {mounted ? (
+        resolvedTheme === "light" ? (
+          <Moon className="h-4 w-4" />
+        ) : (
+          <Sun className="h-4 w-4" />
+        )
       ) : (
-        <Sun className="h-4 w-4" />
+        <Sun className="h-4 w-4 opacity-50" />
       )}
       <span className="sr-only">Toggle theme</span>
     </Button>
