@@ -50,7 +50,7 @@ export function DeviceAuthFlow() {
   // Simple email verification for new devices
   return (
     <div className="min-h-screen flex items-center justify-center">
-      <div className="bg-gray-900 p-8 rounded-lg">
+      <div className="glass-strong p-8 rounded-xl border border-white/[0.06]">
         <h2 className="text-2xl font-bold mb-4">Welcome to chatGBP</h2>
         <p className="mb-4">Enter your email to continue</p>
         {/* Simple email form */}

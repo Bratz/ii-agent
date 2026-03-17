@@ -1,7 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
-import { X, ChevronDown, RotateCcw,Brain, Zap } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { X, ChevronDown, RotateCcw, Brain, Zap, Bot, Info } from "lucide-react";
 import Cookies from "js-cookie";
-import { motion } from "framer-motion";
 
 import { Button } from "./ui/button";
 import { Switch } from "./ui/switch";
@@ -143,15 +142,12 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
   return (
     <>
       {isOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40" onClick={onClose} />
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55]" onClick={onClose} />
       )}
-      <motion.div
-        className={`fixed top-0 right-0 h-full ${
-          isOpen ? "w-[400px]" : "w-0"
-        } bg-card z-50 shadow-xl overflow-auto`}
-        initial={{ x: "100%" }}
-        animate={{ x: isOpen ? 0 : "100%" }}
-        transition={{ type: "spring", damping: 30, stiffness: 300 }}
+      <div
+        className={`fixed top-0 right-0 h-full w-[400px] bg-background border-l border-border z-[60] shadow-2xl overflow-auto transition-transform duration-300 ease-out ${
+          isOpen ? "translate-x-0" : "translate-x-full"
+        }`}
       >
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
@@ -162,7 +158,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="rounded-full hover:bg-gray-700/50"
+                    className="rounded-full hover:bg-muted/50"
                     onClick={resetSettings}
                   >
                     <RotateCcw className="size-5" />
@@ -173,7 +169,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="rounded-full hover:bg-gray-700/50"
+                className="rounded-full hover:bg-muted/50"
                 onClick={onClose}
               >
                 <X className="size-5" />
@@ -182,6 +178,36 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
           </div>
 
           <div className="space-y-6">
+            {/* Agent-aware badge — show when a saved agent is selected */}
+            {state.selectedAgentId ? (
+              <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-4 space-y-3">
+                <div className="flex items-center gap-2">
+                  <Bot className="size-5 text-blue-400" />
+                  <span className="text-sm font-medium text-blue-300">
+                    Using saved agent configuration
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Model, tools, and routing settings are managed by the selected agent definition.
+                  Deselect the agent to configure settings manually.
+                </p>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Info className="size-3.5" />
+                  <span>
+                    Model: <span className="text-foreground font-mono">{state.selectedModel || "agent-defined"}</span>
+                  </span>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full text-xs border-blue-500/30 hover:bg-blue-500/20"
+                  onClick={() => dispatch({ type: "SET_SELECTED_AGENT_ID", payload: null })}
+                >
+                  Deselect Agent &amp; Configure Manually
+                </Button>
+              </div>
+            ) : (
+            <>
             {/* Model selector */}
             <div className="space-y-2">
               <Select
@@ -190,10 +216,10 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                   dispatch({ type: "SET_SELECTED_MODEL", payload: model })
                 }
               >
-                <SelectTrigger className="w-full bg-secondary border-[#ffffff0f]">
+                <SelectTrigger className="w-full bg-secondary border-border">
                   <SelectValue placeholder="Select model" />
                 </SelectTrigger>
-                <SelectContent className="bg-secondary border-[#ffffff0f]">
+                <SelectContent className="bg-secondary border-border">
                   {AVAILABLE_MODELS.map((model) => (
                     <SelectItem key={model} value={model}>
                       {model}
@@ -203,7 +229,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
               </Select>
             </div>
             {/* Intelligent Routing Section */}
-            <div className="space-y-4 pt-4 border-t border-gray-700">
+            <div className="space-y-4 pt-4 border-t border-border">
               <div
                 className="flex justify-between items-center cursor-pointer"
                 onClick={() => setRoutingExpanded(!routingExpanded)}
@@ -223,7 +249,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <Label htmlFor="routing-enabled" className="text-gray-300">
+                      <Label htmlFor="routing-enabled" className="text-muted-foreground">
                         Enable Intelligent Routing
                       </Label>
                       <p className="text-xs text-muted-foreground">
@@ -241,7 +267,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                     <>
                       {/* Simple Model Selection */}
                       <div className="space-y-2">
-                        <Label className="text-gray-300 flex items-center gap-2">
+                        <Label className="text-muted-foreground flex items-center gap-2">
                           <Zap className="size-4 text-yellow-400" />
                           Simple Queries Model (Fast)
                         </Label>
@@ -252,10 +278,10 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                           value={state.toolSettings.simple_model || "NVIDIA/Nemotron-4-340B-Chat"}
                           onValueChange={handleSimpleModelChange}
                         >
-                          <SelectTrigger className="w-full bg-secondary border-[#ffffff0f]">
+                          <SelectTrigger className="w-full bg-secondary border-border">
                             <SelectValue placeholder="Select simple model" />
                           </SelectTrigger>
-                          <SelectContent className="bg-secondary border-[#ffffff0f]">
+                          <SelectContent className="bg-secondary border-border">
                             {AVAILABLE_MODELS.map((model) => (
                               <SelectItem key={model} value={model}>
                                 {model}
@@ -267,7 +293,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
 
                       {/* Complex Model Selection */}
                       <div className="space-y-2">
-                        <Label className="text-gray-300 flex items-center gap-2">
+                        <Label className="text-muted-foreground flex items-center gap-2">
                           <Brain className="size-4 text-purple-400" />
                           Complex Queries Model (Smart)
                         </Label>
@@ -278,10 +304,10 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                           value={state.toolSettings.complex_model || state.selectedModel}
                           onValueChange={handleComplexModelChange}
                         >
-                          <SelectTrigger className="w-full bg-secondary border-[#ffffff0f]">
+                          <SelectTrigger className="w-full bg-secondary border-border">
                             <SelectValue placeholder="Select complex model" />
                           </SelectTrigger>
-                          <SelectContent className="bg-secondary border-[#ffffff0f]">
+                          <SelectContent className="bg-secondary border-border">
                             {AVAILABLE_MODELS.map((model) => (
                               <SelectItem key={model} value={model}>
                                 {model}
@@ -293,7 +319,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
 
                       {/* Complexity Threshold */}
                       <div className="space-y-2">
-                        <Label className="text-gray-300">
+                        <Label className="text-muted-foreground">
                           Complexity Threshold
                         </Label>
                         <p className="text-xs text-muted-foreground mb-2">
@@ -324,7 +350,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
             </div>
             {/* Reasoning Effort section - only for Claude models */}
             {isClaudeModel && (
-              <div className="space-y-4 pt-4 border-t border-gray-700">
+              <div className="space-y-4 pt-4 border-t border-border">
                 <div
                   className="flex justify-between items-center cursor-pointer"
                   onClick={() => setReasoningExpanded(!reasoningExpanded)}
@@ -344,7 +370,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                     <div className="space-y-2">
                       <Label
                         htmlFor="reasoning-effort"
-                        className="text-gray-300"
+                        className="text-muted-foreground"
                       >
                         Effort Level
                       </Label>
@@ -360,10 +386,10 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                         }
                         onValueChange={handleReasoningEffortChange}
                       >
-                        <SelectTrigger className="w-full bg-secondary border-[#ffffff0f]">
+                        <SelectTrigger className="w-full bg-secondary border-border">
                           <SelectValue placeholder="Select effort level" />
                         </SelectTrigger>
-                        <SelectContent className="bg-secondary border-[#ffffff0f]">
+                        <SelectContent className="bg-secondary border-border">
                           <SelectItem value="standard">Standard</SelectItem>
                           <SelectItem value="high">High-effort</SelectItem>
                         </SelectContent>
@@ -375,7 +401,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
             )}
 
             {/* Tools section */}
-            <div className="space-y-4 pt-4 border-t border-gray-700">
+            <div className="space-y-4 pt-4 border-t border-border">
               <div
                 className="flex justify-between items-center cursor-pointer"
                 onClick={() => setToolsExpanded(!toolsExpanded)}
@@ -392,7 +418,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <Label htmlFor="deep-research" className="text-gray-300">
+                      <Label htmlFor="deep-research" className="text-muted-foreground">
                         Deep Research
                       </Label>
                       <p className="text-xs text-muted-foreground">
@@ -408,7 +434,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
 
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <Label htmlFor="pdf" className="text-gray-300">
+                      <Label htmlFor="pdf" className="text-muted-foreground">
                         PDF Processing
                       </Label>
                       <p className="text-xs text-muted-foreground">
@@ -426,7 +452,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                     <div className="space-y-1">
                       <Label
                         htmlFor="media-generation"
-                        className="text-gray-300"
+                        className="text-muted-foreground"
                       >
                         Media Generation
                       </Label>
@@ -444,7 +470,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <Label htmlFor="banking-mode" className="text-gray-300">
+                      <Label htmlFor="banking-mode" className="text-muted-foreground">
                         Banking Mode (TCS BaNCS)
                       </Label>
                       <p className="text-xs text-muted-foreground">
@@ -462,7 +488,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                     <div className="space-y-1">
                       <Label
                         htmlFor="audio-generation"
-                        className="text-gray-300"
+                        className="text-muted-foreground"
                       >
                         Audio Generation
                       </Label>
@@ -481,7 +507,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
 
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <Label htmlFor="browser" className="text-gray-300">
+                      <Label htmlFor="browser" className="text-muted-foreground">
                         Browser
                       </Label>
                       <p className="text-xs text-muted-foreground">
@@ -497,9 +523,11 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                 </div>
               )}
             </div>
+            </>
+            )}
           </div>
         </div>
-      </motion.div>
+      </div>
     </>
   );
 };

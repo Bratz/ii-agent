@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useReducer, ReactNode } from "react";
+import { createContext, useContext, useReducer, useEffect, ReactNode } from "react";
+import Cookies from "js-cookie";
 import {
   ActionStep,
   AgentEvent,
@@ -9,6 +10,8 @@ import {
   TAB,
   ToolSettings,
   WebSocketConnectionState,
+  A2UIMessage,
+  A2UISurfacePayload,
 } from "@/typings/agent";
 
 // Define the thinking message interface
@@ -33,17 +36,24 @@ interface AppState {
   uploadedFiles: string[];
   filesContent: { [key: string]: string };
   browserUrl: string;
+  pdfUrl: string;
   isGeneratingPrompt: boolean;
   editingMessage?: Message;
   toolSettings: ToolSettings;
   selectedModel?: string;
+  availableModels: string[];
   wsConnectionState: WebSocketConnectionState;
   thinkingMessages: ThinkingMessage[]; // Add this
+  // A2UI v0.9 surface state
+  a2uiMessages: A2UIMessage[];
+  a2uiSurfaceId: string;
   debuggerEnabled: boolean;
   monitoringEnabled: boolean;
   debugEvents: DebugEvent[];
   agentMetrics: AgentMetrics;
   agentInitialized: boolean;
+  // Agent definition system
+  selectedAgentId: string | null;
 }
 
 // Define action types
@@ -65,10 +75,12 @@ type AppAction =
   | { type: "SET_FILES_CONTENT"; payload: { [key: string]: string } }
   | { type: "ADD_FILE_CONTENT"; payload: { path: string; content: string } }
   | { type: "SET_BROWSER_URL"; payload: string }
+  | { type: "SET_PDF_URL"; payload: string }
   | { type: "SET_GENERATING_PROMPT"; payload: boolean }
   | { type: "SET_EDITING_MESSAGE"; payload: Message | undefined }
   | { type: "SET_TOOL_SETTINGS"; payload: AppState["toolSettings"] }
   | { type: "SET_SELECTED_MODEL"; payload: string | undefined }
+  | { type: "SET_AVAILABLE_MODELS"; payload: string[] }
   | { type: "SET_WS_CONNECTION_STATE"; payload: WebSocketConnectionState }
   | { type: "ADD_THINKING_MESSAGE"; payload: ThinkingMessage } // Add this
   | { type: "CLEAR_THINKING_MESSAGES" } // Add this
@@ -84,7 +96,10 @@ type AppAction =
   | { type: "ADD_DEBUG_EVENT"; payload: DebugEvent }
   | { type: "UPDATE_METRICS"; payload: Partial<AgentMetrics> }
   | { type: "CLEAR_DEBUG_EVENTS" }
-  | { type: "SET_AGENT_INITIALIZED"; payload: boolean };
+  | { type: "SET_AGENT_INITIALIZED"; payload: boolean }
+  | { type: "SET_A2UI_MESSAGES"; payload: A2UISurfacePayload }
+  | { type: "CLEAR_A2UI_MESSAGES" }
+  | { type: "SET_SELECTED_AGENT_ID"; payload: string | null };
     
 
 
@@ -130,6 +145,7 @@ const initialState: AppState = {
   uploadedFiles: [],
   filesContent: {},
   browserUrl: "",
+  pdfUrl: "",
   isGeneratingPrompt: false,
   toolSettings: {
     deep_research: false,
@@ -142,7 +158,10 @@ const initialState: AppState = {
   },
   wsConnectionState: WebSocketConnectionState.CONNECTING,
   selectedModel: AVAILABLE_MODELS[0],
+  availableModels: AVAILABLE_MODELS,
   thinkingMessages: [], // Add this
+  a2uiMessages: [],
+  a2uiSurfaceId: "",
   debuggerEnabled: false,
   monitoringEnabled: false,
   debugEvents: [],
@@ -155,6 +174,7 @@ const initialState: AppState = {
     successRate: 100,
   },
   agentInitialized: false,
+  selectedAgentId: null,
 };
 
 // Create the context
@@ -217,6 +237,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
       };
     case "SET_BROWSER_URL":
       return { ...state, browserUrl: action.payload };
+    case "SET_PDF_URL":
+      return { ...state, pdfUrl: action.payload };
     case "SET_GENERATING_PROMPT":
       return { ...state, isGeneratingPrompt: action.payload };
     case "SET_EDITING_MESSAGE":
@@ -225,6 +247,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, toolSettings: action.payload };
     case "SET_SELECTED_MODEL":
       return { ...state, selectedModel: action.payload };
+    case "SET_AVAILABLE_MODELS":
+      return { ...state, availableModels: action.payload };
     case "SET_WS_CONNECTION_STATE":
       return { ...state, wsConnectionState: action.payload };
     case "ADD_THINKING_MESSAGE":
@@ -252,6 +276,16 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, debugEvents: [] };
     case "SET_AGENT_INITIALIZED":
       return { ...state, agentInitialized: action.payload };
+    case "SET_A2UI_MESSAGES":
+      return {
+        ...state,
+        a2uiMessages: action.payload.messages,
+        a2uiSurfaceId: action.payload.surface_id,
+      };
+    case "CLEAR_A2UI_MESSAGES":
+      return { ...state, a2uiMessages: [], a2uiSurfaceId: "" };
+    case "SET_SELECTED_AGENT_ID":
+      return { ...state, selectedAgentId: action.payload };
     default:
       return state;
   }
@@ -260,6 +294,45 @@ function appReducer(state: AppState, action: AppAction): AppState {
 // Context provider component
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(appReducer, initialState);
+
+  // Fetch live model list from the backend on mount.
+  // Only updates the list when hot Chutes models are present so we never
+  // accidentally downgrade from the static fallback.  Retries once after 5 s
+  // in case Chutes discovery is still running in the background.
+  useEffect(() => {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+    if (!apiUrl) return;
+
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const fetchModels = (isRetry = false) => {
+      fetch(`${apiUrl}/api/models`)
+        .then((r) => r.json())
+        .then((data: { primary: string; hot_models: string[]; all_models: string[] }) => {
+          const hotModels = Array.isArray(data.hot_models) ? data.hot_models : [];
+          if (hotModels.length > 0) {
+            // Live Chutes models are ready — use the merged list
+            dispatch({ type: "SET_AVAILABLE_MODELS", payload: data.all_models });
+            const saved = Cookies.get("selected_model");
+            if (!saved && data.primary) {
+              dispatch({ type: "SET_SELECTED_MODEL", payload: data.primary });
+            }
+          } else if (!isRetry) {
+            // Discovery still in progress — retry once after 5 s
+            retryTimer = setTimeout(() => fetchModels(true), 5000);
+          }
+        })
+        .catch(() => {
+          if (!isRetry) {
+            retryTimer = setTimeout(() => fetchModels(true), 5000);
+          }
+        });
+    };
+
+    fetchModels();
+    return () => { if (retryTimer) clearTimeout(retryTimer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <AppContext.Provider value={{ state, dispatch }}>

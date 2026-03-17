@@ -1,33 +1,27 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Cookies from 'js-cookie';
 import { v4 as uuidv4 } from 'uuid';
 
 export function useDeviceId() {
-  const [deviceId, setDeviceId] = useState("");
+  // Initialise synchronously so the WebSocket gets the real device_id on the
+  // very first render (no empty-string flash that creates orphaned sessions).
+  const [deviceId] = useState<string>(() => {
+    if (typeof document === 'undefined') return ""; // SSR guard
 
-  useEffect(() => {
-    // Check if device ID exists in cookies
-    let existingDeviceId = Cookies.get("device_id");
-
-    // If no device ID exists, generate a new one and save it
-    if (!existingDeviceId) {
-      existingDeviceId = uuidv4();
-
-      // Set cookie with a long expiration (1 year)
-      Cookies.set("device_id", existingDeviceId, {
+    let id = Cookies.get("device_id");
+    if (!id) {
+      id = uuidv4();
+      Cookies.set("device_id", id, {
         expires: 365,
         sameSite: "strict",
         secure: window.location.protocol === "https:",
       });
-
-      console.log("Generated new device ID:", existingDeviceId);
+      console.log("Generated new device ID:", id);
     } else {
-      console.log("Using existing device ID:", existingDeviceId);
+      console.log("Using existing device ID:", id);
     }
-
-    // Set the device ID in state
-    setDeviceId(existingDeviceId);
-  }, []);
+    return id;
+  });
 
   return { deviceId };
 }

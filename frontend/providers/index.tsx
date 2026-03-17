@@ -9,16 +9,18 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { registerAllAgentComponents } from "@/agentic-ui/registry";
 import { getCurrentUIMode } from "@/utils/ui-mode";
+import { AGUIProvider } from "@/context/AGUIContext";
+
+// Import to initialize the enhanced client
+import '@/agentic-ui/ag-ui-client-enhanced';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   // Register components based on UI mode
   useEffect(() => {
-    // Detect if we're in copilot mode from URL or other context
     const isCopilot = typeof window !== 'undefined' && 
       (window.location.pathname.includes('copilot') || 
        window.location.search.includes('copilot=true'));
     
-    // Get the current UI mode
     const uiMode = getCurrentUIMode(isCopilot);
     
     console.log('=== UI Initialization ===');
@@ -58,16 +60,18 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       themes={["light", "dark"]}
       disableTransitionOnChange
     >
-      <TooltipProvider>
-        <ProgressBar
-          height="2px"
-          color="#BAE9F4"
-          options={{ showSpinner: false }}
-          shallowRouting
-        />
-        {children}
-      </TooltipProvider>
-      <Toaster richColors />
+      <AGUIProvider>
+        <TooltipProvider>
+          <ProgressBar
+            height="2px"
+            color="#BAE9F4"
+            options={{ showSpinner: false }}
+            shallowRouting
+          />
+          {children}
+        </TooltipProvider>
+      </AGUIProvider>
+      <Toaster />
     </ThemeProvider>
   );
 }
