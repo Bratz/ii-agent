@@ -44,6 +44,8 @@ import { ToastStack } from "./toast-stack"
 import { ModalPrompt } from "./modal-prompt"
 import { OrgChartViewer } from "./org-chart-viewer"
 import { AIPromptBuilder } from "./ai-prompt-builder"
+import { SuggestionsCard } from "./suggestions-card"  // ADD THIS LINE
+
 
 export {
   MetricCard,
@@ -91,4 +93,5 @@ export {
   ModalPrompt,
   OrgChartViewer,
   AIPromptBuilder,
+  SuggestionsCard
 }

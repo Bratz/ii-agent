@@ -45,6 +45,7 @@ import {
   ModalPrompt,
   OrgChartViewer,
   AIPromptBuilder,
+  SuggestionsCard
 } from "./components"
 
 // Import ROWBOAT components - using the enhanced versions with original names
@@ -57,7 +58,7 @@ import {
 } from "@/components/rowboat/rowboat-integration"
 
 // Import the WorkflowChat component and template gallery
-import { WorkflowChat, WorkflowTemplateGallery } from "@/components/rowboat/workflow-chat"
+ import { WorkflowChat, WorkflowTemplateGallery } from "@/components/rowboat/workflow-chat"
 
 // ===== ADD THIS DEBUG SECTION =====
 console.log('ROWBOAT Import Check:', {
@@ -210,6 +211,7 @@ export function registerAllAgentComponents() {
     modalprompt: ModalPrompt,
     orgchartviewer: OrgChartViewer,
     aipromptbuilder: AIPromptBuilder,
+    suggestionscard: SuggestionsCard,
     // ROWBOAT components
     rowboatdashboard: ROWBOATDashboard,
     workflowbuilder: WorkflowBuilder,

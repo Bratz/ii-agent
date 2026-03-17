@@ -129,3 +129,17 @@ export function subscribe(listener: Listener) {
     }
   }
 }
+
+/**
+ * Emit an AG-UI event to all listeners
+ * @param event Event object with type and payload
+ */
+export function emit(event: { type: string; payload: any }) {
+  listeners.forEach((listener) => {
+    try {
+      listener(event);
+    } catch (error) {
+      console.error('Error in AG-UI event listener:', error);
+    }
+  });
+}
