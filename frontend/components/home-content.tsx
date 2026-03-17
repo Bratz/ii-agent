@@ -793,6 +793,7 @@ export default function HomeContent() {
                       handleSubmit={handleQuestionSubmit}
                       isDisabled={!socket || socket.readyState !== WebSocket.OPEN}
                       handleEnhancePrompt={handleEnhancePrompt}
+                      socket={socket}
                     />
                   </motion.div>
                   
@@ -828,6 +829,7 @@ export default function HomeContent() {
                       handleEnhancePrompt={handleEnhancePrompt}
                       handleCancel={handleCancelQuery}
                       handleEditMessage={handleEditMessage}
+                      socket={socket}
                     />
                   </div>
 

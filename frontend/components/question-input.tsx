@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUp,
   Loader2,
@@ -6,11 +6,15 @@ import {
   Settings2,
   Plus,
   Folder,
+  Bot,
+  Zap,
+  Moon,
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import Cookies from "js-cookie";
+import { AgentEvent } from "@/typings/agent";
 
 import SettingsDrawer from "./settings-drawer";
 import { getFileIconAndColor } from "@/utils/file-utils";
@@ -39,6 +43,14 @@ interface FileUploadStatus {
   fileCount?: number;
 }
 
+/** Shape of an agent/session returned by the list_active_sessions WebSocket call */
+interface MentionableAgent {
+  session_id: string;
+  name: string;
+  type: string; // "agent" | "user"
+  status: string; // "live" | "asleep"
+}
+
 interface QuestionInputProps {
   hideSettings?: boolean;
   className?: string;
@@ -51,6 +63,8 @@ interface QuestionInputProps {
   isDisabled?: boolean;
   handleEnhancePrompt?: () => void;
   handleCancel?: () => void;
+  /** WebSocket instance for fetching mentionable agents */
+  socket?: WebSocket | null;
 }
 
 const QuestionInput = ({
@@ -65,11 +79,21 @@ const QuestionInput = ({
   isDisabled,
   handleEnhancePrompt,
   handleCancel,
+  socket,
 }: QuestionInputProps) => {
   const { state } = useAppContext();
   const [files, setFiles] = useState<FileUploadStatus[]>([]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGDriveAuthLoading, setIsGDriveAuthLoading] = useState(false);
+
+  // ── @mention state ──────────────────────────────────────────────
+  const [showMentions, setShowMentions] = useState(false);
+  const [mentionQuery, setMentionQuery] = useState("");
+  const [mentionStartPos, setMentionStartPos] = useState(0);
+  const [mentionableAgents, setMentionableAgents] = useState<MentionableAgent[]>([]);
+  const [selectedMentionIndex, setSelectedMentionIndex] = useState(0);
+  const [isFetchingAgents, setIsFetchingAgents] = useState(false);
+  const mentionDropdownRef = useRef<HTMLDivElement>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -468,6 +492,127 @@ const QuestionInput = ({
     }
   }, [isGoogleDriveConnected]);
 
+  // ── @mention: request active sessions when @ is typed ────────────
+  const requestMentionableAgents = useCallback(() => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    setIsFetchingAgents(true);
+    try {
+      socket.send(
+        JSON.stringify({
+          type: "list_active_sessions",
+          content: {},
+        })
+      );
+    } catch (err) {
+      console.error("Failed to request active sessions:", err);
+      setIsFetchingAgents(false);
+    }
+  }, [socket]);
+
+  // Listen for active_sessions response from WebSocket
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleMessage = (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === AgentEvent.ACTIVE_SESSIONS || data.type === "active_sessions") {
+          const sessions: MentionableAgent[] = data.data?.sessions || data.sessions || [];
+          setMentionableAgents(sessions);
+          setIsFetchingAgents(false);
+        }
+      } catch {
+        // ignore non-JSON or irrelevant messages
+      }
+    };
+
+    socket.addEventListener("message", handleMessage);
+    return () => {
+      socket.removeEventListener("message", handleMessage);
+    };
+  }, [socket]);
+
+  // Filter mentionable agents based on the query after @
+  const filteredMentions = mentionableAgents.filter((agent) =>
+    agent.name.toLowerCase().includes(mentionQuery.toLowerCase())
+  );
+
+  // Reset selected index when filtered results change
+  useEffect(() => {
+    setSelectedMentionIndex(0);
+  }, [mentionQuery]);
+
+  // Detect @mention context in textarea value changes
+  const handleValueChangeWithMention = useCallback(
+    (newValue: string) => {
+      setValue(newValue);
+
+      // Get cursor position from the textarea ref
+      const cursorPos = textareaRef.current?.selectionStart || newValue.length;
+      const textBeforeCursor = newValue.substring(0, cursorPos);
+
+      // Check for @mention pattern: @ followed by optional word chars, at end of text-before-cursor
+      const mentionMatch = textBeforeCursor.match(/@(\w*)$/);
+
+      if (mentionMatch) {
+        const query = mentionMatch[1];
+        const startPos = mentionMatch.index!;
+        setMentionQuery(query);
+        setMentionStartPos(startPos);
+
+        if (!showMentions) {
+          // Fresh @ typed — request agents list
+          setShowMentions(true);
+          requestMentionableAgents();
+        }
+      } else {
+        setShowMentions(false);
+      }
+    },
+    [setValue, showMentions, requestMentionableAgents]
+  );
+
+  // Insert a selected mention into the text
+  const insertMention = useCallback(
+    (agent: MentionableAgent) => {
+      const beforeMention = value.substring(0, mentionStartPos);
+      const cursorPos = textareaRef.current?.selectionStart || value.length;
+      const afterMention = value.substring(cursorPos);
+      const newValue = `${beforeMention}@${agent.name} ${afterMention}`;
+
+      setValue(newValue);
+      setShowMentions(false);
+
+      // Restore focus and set cursor after the inserted mention
+      setTimeout(() => {
+        if (textareaRef.current) {
+          const newCursorPos = mentionStartPos + agent.name.length + 2; // +2 for @ and space
+          textareaRef.current.focus();
+          textareaRef.current.selectionStart = newCursorPos;
+          textareaRef.current.selectionEnd = newCursorPos;
+        }
+      }, 0);
+    },
+    [value, setValue, mentionStartPos]
+  );
+
+  // Close mention dropdown on outside click
+  useEffect(() => {
+    if (!showMentions) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        mentionDropdownRef.current &&
+        !mentionDropdownRef.current.contains(e.target as Node) &&
+        textareaRef.current &&
+        !textareaRef.current.contains(e.target as Node)
+      ) {
+        setShowMentions(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showMentions]);
+
   // const removeFile = (fileName: string) => {
   //   setFiles((prev) => {
   //     // Find the file to remove
@@ -611,10 +756,107 @@ const QuestionInput = ({
             "Enter your research query or complex question for in-depth analysis..."
           }
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={handleKeyDownWithAutoScroll}
+          onChange={(e) => handleValueChangeWithMention(e.target.value)}
+          onKeyDown={(e) => {
+            // Handle mention dropdown keyboard navigation
+            if (showMentions && filteredMentions.length > 0) {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setSelectedMentionIndex((prev) =>
+                  prev < filteredMentions.length - 1 ? prev + 1 : 0
+                );
+                return;
+              }
+              if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setSelectedMentionIndex((prev) =>
+                  prev > 0 ? prev - 1 : filteredMentions.length - 1
+                );
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                insertMention(filteredMentions[selectedMentionIndex]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setShowMentions(false);
+                return;
+              }
+            }
+            // Default keyboard handling
+            handleKeyDownWithAutoScroll(e);
+          }}
           ref={textareaRef}
         />
+        {/* ── @mention autocomplete dropdown ── */}
+        <AnimatePresence>
+          {showMentions && (
+            <motion.div
+              ref={mentionDropdownRef}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.15 }}
+              className="absolute bottom-[72px] left-3 right-3 z-50 rounded-lg border border-border bg-popover shadow-xl overflow-hidden"
+            >
+              {isFetchingAgents ? (
+                <div className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  <span>Loading agents…</span>
+                </div>
+              ) : filteredMentions.length === 0 ? (
+                <div className="px-3 py-3 text-sm text-muted-foreground">
+                  {mentionableAgents.length === 0
+                    ? "No agents available"
+                    : "No matching agents"}
+                </div>
+              ) : (
+                <div className="max-h-[200px] overflow-y-auto py-1">
+                  {filteredMentions.map((agent, index) => (
+                    <button
+                      key={agent.session_id || agent.name}
+                      type="button"
+                      className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
+                        index === selectedMentionIndex
+                          ? "bg-accent text-accent-foreground"
+                          : "hover:bg-muted"
+                      }`}
+                      onMouseEnter={() => setSelectedMentionIndex(index)}
+                      onClick={() => insertMention(agent)}
+                    >
+                      <div className="flex items-center justify-center size-7 rounded-full bg-primary/10 text-primary flex-shrink-0">
+                        <Bot className="size-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className="font-medium truncate">{agent.name}</span>
+                      </div>
+                      {/* Status badge */}
+                      {agent.status === "live" ? (
+                        <span className="flex items-center gap-1 text-[10px] text-emerald-400 flex-shrink-0">
+                          <Zap className="size-3" />
+                          Live
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground flex-shrink-0">
+                          <Moon className="size-3" />
+                          Asleep
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground flex items-center gap-2">
+                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">↑↓</kbd> Navigate
+                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Tab</kbd> Select
+                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Esc</kbd> Close
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <div className="flex justify-between items-center absolute bottom-0 py-4 m-px w-[calc(100%-4px)] rounded-b-xl bg-secondary px-4">
           <div className="flex items-center gap-x-3">
             <DropdownMenu>

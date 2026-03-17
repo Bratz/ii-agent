@@ -39,6 +39,8 @@ interface ChatMessageProps {
   handleEnhancePrompt: () => void;
   handleCancel: () => void;
   handleEditMessage: (newQuestion: string) => void;
+  /** WebSocket instance for @mention autocomplete */
+  socket?: WebSocket | null;
 }
 
 const ChatMessage = ({
@@ -51,6 +53,7 @@ const ChatMessage = ({
   handleEnhancePrompt,
   handleCancel,
   handleEditMessage,
+  socket,
 }: ChatMessageProps) => {
   const { state, dispatch } = useAppContext();
   const [collapsedPlans, setCollapsedPlans] = useState<Set<string>>(new Set());
@@ -405,6 +408,7 @@ const ChatMessage = ({
           handleSubmit={handleQuestionSubmit}
           handleEnhancePrompt={handleEnhancePrompt}
           handleCancel={handleCancel}
+          socket={socket}
         />
       </motion.div>
     </div>
