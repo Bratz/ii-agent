@@ -64,7 +64,7 @@ export function ToolManagementPanel({
         <div className="mt-6 space-y-4">
           {/* Search */}
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               type="text"
               placeholder="Search tools..."
@@ -76,7 +76,7 @@ export function ToolManagementPanel({
 
           {/* Selection Controls */}
           <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-muted-foreground">
               {selectedTools.size} of {availableTools.length} tools selected
             </div>
             <div className="flex gap-2">
@@ -101,7 +101,7 @@ export function ToolManagementPanel({
           <ScrollArea className="h-[400px] border rounded-lg p-4">
             <div className="space-y-3">
               {filteredTools.length === 0 ? (
-                <p className="text-center text-gray-500 py-8">No tools found</p>
+                <p className="text-center text-muted-foreground py-8">No tools found</p>
               ) : (
                 filteredTools.map((tool) => (
                   <ToolItem
@@ -160,7 +160,7 @@ interface ToolItemProps {
 
 function ToolItem({ tool, isSelected, onToggle }: ToolItemProps) {
   return (
-    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800">
+    <div className="flex items-start gap-3 p-3 rounded-lg hover:bg-white/[0.04]">
       <Checkbox
         checked={isSelected}
         onCheckedChange={onToggle}
@@ -168,7 +168,7 @@ function ToolItem({ tool, isSelected, onToggle }: ToolItemProps) {
       />
       <div className="flex-1">
         <h4 className="text-sm font-medium">{tool.name}</h4>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           {tool.description}
         </p>
         {tool.parameters && (

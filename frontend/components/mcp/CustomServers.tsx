@@ -306,7 +306,7 @@ export function CustomServers({ projectId }: CustomServersProps) {
         </Button>
         
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder="Search servers or tools..."
@@ -379,8 +379,8 @@ export function CustomServers({ projectId }: CustomServersProps) {
       {/* Server Grid */}
       {loading ? (
         <div className="text-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-800 dark:border-gray-200 mx-auto" />
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">Loading servers...</p>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto" />
+          <p className="mt-4 text-sm text-muted-foreground">Loading servers...</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

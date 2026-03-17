@@ -142,8 +142,8 @@ export function WebhookConfig({ projectId }: WebhookConfigProps) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
-        <span className="ml-2 text-sm text-gray-600">Loading configuration...</span>
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+        <span className="ml-2 text-sm text-muted-foreground">Loading configuration...</span>
       </div>
     );
   }
@@ -169,7 +169,7 @@ export function WebhookConfig({ projectId }: WebhookConfigProps) {
               placeholder="https://your-server.com/webhook"
               className="font-mono"
             />
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               This URL will receive POST requests when agents execute custom tools.
             </p>
           </div>
@@ -202,10 +202,10 @@ export function WebhookConfig({ projectId }: WebhookConfigProps) {
         <CardContent className="space-y-4">
           <div>
             <h4 className="font-medium mb-2">Request Format</h4>
-            <p className="text-sm text-gray-600 mb-2">
+            <p className="text-sm text-muted-foreground mb-2">
               Your webhook will receive POST requests with the following structure:
             </p>
-            <div className="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg font-mono text-sm">
+            <div className="bg-muted dark:bg-secondary p-3 rounded-lg font-mono text-sm">
               <pre className="whitespace-pre-wrap">
 {`{
   "tool": "tool_name",
@@ -231,10 +231,10 @@ export function WebhookConfig({ projectId }: WebhookConfigProps) {
 
           <div>
             <h4 className="font-medium mb-2">Response Format</h4>
-            <p className="text-sm text-gray-600 mb-2">
+            <p className="text-sm text-muted-foreground mb-2">
               Your webhook should respond with:
             </p>
-            <div className="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg font-mono text-sm">
+            <div className="bg-muted dark:bg-secondary p-3 rounded-lg font-mono text-sm">
               <pre className="whitespace-pre-wrap">
 {`{
   "success": true,
@@ -250,13 +250,13 @@ export function WebhookConfig({ projectId }: WebhookConfigProps) {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant="outline">HTTPS Required</Badge>
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-muted-foreground">
                   Webhook URL must use HTTPS in production
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline">Authentication</Badge>
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-muted-foreground">
                   Requests include a signature header for verification
                 </span>
               </div>

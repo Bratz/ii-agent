@@ -321,8 +321,8 @@ export function HostedServers({ projectId, onSwitchTab }: HostedServersProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-8">
-        <RefreshCw className="w-6 h-6 animate-spin text-gray-400" />
-        <span className="ml-2 text-sm text-gray-600">Loading tools...</span>
+        <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+        <span className="ml-2 text-sm text-muted-foreground">Loading tools...</span>
       </div>
     );
   }
@@ -360,7 +360,7 @@ export function HostedServers({ projectId, onSwitchTab }: HostedServersProps) {
       {/* Search and Filters */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder="Search servers or tools..."

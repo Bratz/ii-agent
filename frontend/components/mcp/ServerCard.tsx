@@ -50,7 +50,7 @@ export function ServerCard({
   return (
     <Card className="relative overflow-hidden">
       {operation && (
-        <div className="absolute inset-0 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm z-10 flex items-center justify-center">
+        <div className="absolute inset-0 bg-background/50 backdrop-blur-sm z-10 flex items-center justify-center">
           <div className="text-center">
             <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2" />
             <p className="text-sm">
@@ -130,7 +130,7 @@ export function ServerCard({
 
         {/* Tool Count */}
         {server.isActive && (
-          <div className="text-sm text-gray-600 dark:text-gray-400">
+          <div className="text-sm text-muted-foreground">
             {server.tools.length} of {server.availableTools?.length || 0} tools enabled
           </div>
         )}
