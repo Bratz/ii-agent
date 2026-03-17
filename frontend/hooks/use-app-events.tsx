@@ -1,13 +1,13 @@
 "use client";
 
-import { RefObject } from "react";
+import { RefObject, useRef, useEffect } from "react";
 import { cloneDeep, debounce } from "lodash";
 import { toast } from "sonner";
 
 import { useAppContext } from "@/context/app-context";
-import { AgentEvent, TOOL, ActionStep, Message, TAB, PlanStep } from "@/typings/agent";
+import { AgentEvent, TOOL, ActionStep, Message, TAB, PlanStep, A2UIMessage } from "@/typings/agent";
 import { Terminal as XTerm } from "@xterm/xterm";
-import { cleanContent, cleanAIResponse,extractThinkingContent } from '@/utils/content-cleaner';
+import { cleanContent, cleanAIResponse, extractThinkingContent } from '@/utils/content-cleaner';
 
 // Store tool start times for duration calculation
 const toolStartTimes = new Map<string, number>();
@@ -38,6 +38,12 @@ export function useAppEvents({
   xtermRef: RefObject<XTerm | null>;
 }) {
   const { state, dispatch } = useAppContext();
+
+  // Keep a ref to messages so event handlers always see latest state
+  const messagesRef = useRef(state.messages);
+  useEffect(() => {
+    messagesRef.current = state.messages;
+  }, [state.messages]);
 
   // Helper function to extract steps from text
   function extractStepsFromText(text: string): PlanStep[] {
@@ -74,7 +80,7 @@ export function useAppEvents({
   const handleEvent = (
     data: {
       id: string;
-      type: AgentEvent;
+      type: AgentEvent | string; // Allow string for custom events
       content: Record<string, unknown>;
     },
     workspacePath?: string
@@ -208,6 +214,17 @@ export function useAppEvents({
           });
           break;
 
+        case "connection_established":
+          // Track connection established event
+          debugEvent = {
+            id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            timestamp,
+            type: 'connection',
+            content: data.content,
+            status: 'success'
+          };
+          break;
+
         case AgentEvent.PROCESSING:
         case 'COMPLETED' as any:
         case 'STOPPED' as any:
@@ -248,6 +265,29 @@ export function useAppEvents({
 
     // Handle the actual event logic
     switch (data.type) {
+      case "connection_established":
+        console.log("Connection established with session:", data.content.session_id);
+        
+        // Update workspace info if provided
+        if (data.content.workspace_path) {
+          dispatch({
+            type: "SET_WORKSPACE_INFO",
+            payload: data.content.workspace_path as string,
+          });
+        }
+        
+        // Store session information if needed
+        if (data.content.session_id) {
+          // You can store this in state if you have a session state
+          // dispatch({ type: "SET_SESSION_ID", payload: data.content.session_id });
+        }
+        
+        // Show connection success message
+        if (data.content.message) {
+          toast.success(data.content.message as string);
+        }
+        break;
+
       case AgentEvent.USER_MESSAGE:
         dispatch({
           type: "ADD_MESSAGE",
@@ -337,7 +377,7 @@ export function useAppEvents({
       case AgentEvent.AGENT_THINKING:
         // Handle the type properly - content could be string or Record<string, unknown>
         let thinkingText: string;
-        
+
         if (typeof data.content === 'string') {
           thinkingText = data.content;
         } else if (data.content && typeof data.content === 'object' && 'text' in data.content) {
@@ -346,13 +386,12 @@ export function useAppEvents({
           // Skip if we can't extract text
           break;
         }
-        
-        // Extract thinking content (content within <think> tags)
-        const thinkingContent = extractThinkingContent(thinkingText);
-        
-        // Extract cleaned content (content without <think> tags)
-        const cleanedContent = cleanContent(thinkingText);
-        
+
+        // Extract thinking content: use <think> tag content if present, otherwise use raw text
+        // The backend sends agent_thinking events with plain text (from sequential_thinking tool)
+        // so we should NOT require <think> tags to be present
+        const thinkingContent = extractThinkingContent(thinkingText) || thinkingText;
+
         // Check if this is a plan
         const planMatch = thinkingText.match(/(?:plan|steps|approach):/i);
         if (planMatch) {
@@ -369,28 +408,11 @@ export function useAppEvents({
               }
             };
             dispatch({ type: "ADD_MESSAGE", payload: planMessage });
-            
-            // Optionally, don't add to thinking messages if it's a plan
-            // to avoid duplication
-            break;
           }
         }
-        
-        // Add cleaned content to main chat if it exists
-        if (cleanedContent && cleanedContent.trim().length > 0) {
-          dispatch({
-            type: "ADD_MESSAGE",
-            payload: {
-              id: data.id || Date.now().toString(),
-              role: "assistant",
-              content: cleanedContent,
-              timestamp: Date.now()
-            }
-          });
-        }
-        
-        // Add the full thinking content to thinking messages
-        if (thinkingContent) {
+
+        // Always add thinking content to the thinking panel
+        if (thinkingContent && thinkingContent.trim().length > 0) {
           dispatch({
             type: "ADD_THINKING_MESSAGE",
             payload: {
@@ -477,7 +499,42 @@ export function useAppEvents({
             dispatch({ type: "SET_BROWSER_URL", payload: url });
           }
           dispatch({ type: "ADD_MESSAGE", payload: message });
-          handleClickAction(message.action);
+
+          // ── Outbound inter-agent message bubble ──────────────────
+          // When sessions_send is called with action='send', emit an
+          // outbound inter-agent bubble so the chat shows the conversation flow.
+          if (
+            data.content.tool_name === TOOL.SESSIONS_SEND &&
+            toolInput?.action === "send" &&
+            toolInput?.message
+          ) {
+            dispatch({
+              type: "ADD_MESSAGE",
+              payload: {
+                id: `outbound-${data.id}`,
+                role: "inter_agent" as any,
+                content: toolInput.message as string,
+                timestamp: Date.now(),
+                metadata: {
+                  direction: "outbound",
+                  target_label: toolInput.agent_name || toolInput.target_session_id?.slice(0, 8) || "Agent",
+                  target_session_id: toolInput.target_session_id?.slice(0, 8),
+                  provenance: "inter_session",
+                },
+              },
+            });
+          }
+          // Auto-switch tab only for browser/search tools.
+          // Bash and editor results display inline in the tool card (OpenClaw-style).
+          const toolName = data.content.tool_name as TOOL;
+          const skipAutoSwitch = (
+            toolName === TOOL.BASH ||
+            toolName === TOOL.STR_REPLACE_EDITOR ||
+            (typeof toolName === "string" && toolName.startsWith("pi:"))
+          );
+          if (!skipAutoSwitch) {
+            handleClickAction(message.action);
+          }
         }
         break;
       
@@ -517,7 +574,7 @@ export function useAppEvents({
         } else if (systemContent.warning) {
           // Handle warnings (like MCP initialization failures)
           const message = systemContent.message as string;
-          toast.info(message, {duration: 10000});
+          toast.info(message, { duration: 10000 });
         } else {
           // General system message
           console.log("System message:", systemContent.message);
@@ -556,7 +613,7 @@ export function useAppEvents({
         break;
 
       case AgentEvent.FILE_EDIT:
-        const messages = [...state.messages];
+        const messages = [...messagesRef.current];
         const lastMessage = cloneDeep(messages[messages.length - 1]);
 
         if (
@@ -578,10 +635,8 @@ export function useAppEvents({
             },
           });
 
-          setTimeout(() => {
-            handleClickAction(lastMessage.action);
-          }, 500);
-
+          // Don't auto-switch to code tab — let user click the card.
+          // Just update the message with file content.
           dispatch({
             type: "UPDATE_MESSAGE",
             payload: lastMessage,
@@ -665,26 +720,52 @@ export function useAppEvents({
           }
         }
 
-        // SPECIAL HANDLING FOR CHART GENERATION
-        /*
-        if (data.content.tool_name === 'generate_chart' || data.content.tool_name === TOOL.GENERATE_CHART) {
-          console.log('[TOOL_RESULT] Chart generation result:', data.content.result);
-          
-          // The chart tool result contains the formatted chart block
-          if (data.content.result && typeof data.content.result === 'string') {
-            // Add the chart as a message
-            dispatch({
-              type: "ADD_MESSAGE",
-              payload: {
-                id: data.id || Date.now().toString(),
-                role: "assistant",
-                content: data.content.result as string,
-                timestamp: Date.now(),
-              },
-            });
+        // ── Synchronous reply from sessions_send ──────────────────
+        // When sessions_send returns with status "ok" and a reply,
+        // emit an inbound inter-agent reply bubble.
+        if (data.content.tool_name === TOOL.SESSIONS_SEND) {
+          const result = data.content.result as string;
+          if (result) {
+            try {
+              const parsed = typeof result === "string" ? JSON.parse(result) : result;
+              if (parsed.status === "ok" && parsed.reply) {
+                dispatch({
+                  type: "ADD_MESSAGE",
+                  payload: {
+                    id: `reply-${data.id || Date.now()}`,
+                    role: "inter_agent" as any,
+                    content: parsed.reply as string,
+                    timestamp: Date.now(),
+                    metadata: {
+                      direction: "inbound",
+                      sender_label: parsed.target_session_id?.slice(0, 8) || "Agent",
+                      sender_session_id: parsed.target_session_id?.slice(0, 8),
+                      provenance: "inter_session",
+                    },
+                  },
+                });
+              }
+            } catch {
+              // Not JSON — ignore
+            }
           }
-          break; // Exit early for chart results
-        }*/
+        }
+
+        // Auto-open PDF panel when generate_pdf_report or pi:pdf_report completes
+        const toolName = data.content.tool_name as string;
+        if (toolName === TOOL.GENERATE_PDF_REPORT || toolName === "pi:pdf_report" || toolName === "pdf_report") {
+          const result = data.content.result as string;
+          // Extract the workspace path from the tool result message
+          // Format 1 (Python tool): [Download Report](/workspace/{session_id}/reports/file.pdf)
+          // Format 2 (Pi bridge):   Download: /workspace/reports/file.pdf
+          const pdfMatch = result?.match(/\[Download Report\]\((\/workspace\/[^)]+\.pdf)\)/)
+            || result?.match(/Download:\s*(\/workspace\/[^\s]+\.pdf)/);
+          if (pdfMatch) {
+            const proxyUrl = pdfMatch[1].replace("/workspace/", "/api/workspace/");
+            dispatch({ type: "SET_PDF_URL", payload: proxyUrl });
+            dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.PDF });
+          }
+        }
 
         // EXISTING TOOL RESULT HANDLING
         if (data.content.tool_name === TOOL.BROWSER_USE) {
@@ -702,16 +783,34 @@ export function useAppEvents({
             data.content.tool_name !== TOOL.SEQUENTIAL_THINKING &&
             data.content.tool_name !== TOOL.PRESENTATION &&
             data.content.tool_name !== TOOL.MESSAGE_USER &&
-            data.content.tool_name !== TOOL.RETURN_CONTROL_TO_USER
+            data.content.tool_name !== TOOL.RETURN_CONTROL_TO_USER &&
+            data.content.tool_name !== TOOL.GENERATE_PDF_REPORT &&
+            data.content.tool_name !== TOOL.PREPARE_REPORT &&
+            data.content.tool_name !== "pi:pdf_report" &&
+            data.content.tool_name !== "pdf_report"
           ) {
-            const messages = [...state.messages];
-            const lastMessage = cloneDeep(messages[messages.length - 1]);
+            // Search backwards for the matching tool-call message
+            // Use messagesRef to avoid stale closure over state.messages
+            const messages = [...messagesRef.current];
+            const resultCallId = data.content.tool_call_id as string | undefined;
+            let matchIdx = -1;
+            for (let i = messages.length - 1; i >= 0; i--) {
+              const action = messages[i]?.action;
+              if (!action || action.data?.isResult) continue;
+              // Prefer exact tool_call_id match (Pi tools), fall back to tool_name match
+              if (resultCallId && action.data?.tool_call_id === resultCallId) {
+                matchIdx = i;
+                break;
+              }
+              if (action.type === data.content.tool_name) {
+                matchIdx = i;
+                break;
+              }
+            }
 
-            if (
-              lastMessage?.action &&
-              lastMessage.action?.type === data.content.tool_name
-            ) {
-              lastMessage.action.data.result = `${data.content.result}`;
+            if (matchIdx >= 0) {
+              const matched = cloneDeep(messages[matchIdx]);
+              matched.action!.data.result = `${data.content.result}`;
               if (
                 [
                   TOOL.BROWSER_VIEW,
@@ -729,22 +828,34 @@ export function useAppEvents({
                   TOOL.BROWSER_RESTART,
                 ].includes(data.content.tool_name as TOOL)
               ) {
-                lastMessage.action.data.result =
+                matched.action!.data.result =
                   data.content.result && Array.isArray(data.content.result)
                     ? data.content.result.find((item) => item.type === "image")
                         ?.source?.data
                     : undefined;
               }
-              lastMessage.action.data.isResult = true;
-              setTimeout(() => {
-                handleClickAction(lastMessage.action);
-              }, 500);
+              matched.action!.data.isResult = true;
+
+              // Auto-switch tab only for browser tools.
+              // Bash/editor/Pi results display inline in the card.
+              const resultToolName = data.content.tool_name as TOOL;
+              if (
+                resultToolName !== TOOL.BASH &&
+                resultToolName !== TOOL.STR_REPLACE_EDITOR &&
+                !(typeof resultToolName === "string" && resultToolName.startsWith("pi:"))
+              ) {
+                setTimeout(() => {
+                  handleClickAction(matched.action);
+                }, 500);
+              }
 
               dispatch({
                 type: "UPDATE_MESSAGE",
-                payload: lastMessage,
+                payload: matched,
               });
             } else {
+              // No matching tool-call found — add as new message
+              const lastMessage = cloneDeep(messages[messages.length - 1]);
               dispatch({
                 type: "ADD_MESSAGE",
                 payload: { ...lastMessage, action: data.content as ActionStep },
@@ -753,6 +864,7 @@ export function useAppEvents({
           }
         }
         break;      
+      
       case AgentEvent.AGENT_RESPONSE:
         const responseText = data.content.text as string;
         const cleanedResponse = cleanAIResponse(responseText);
@@ -768,6 +880,12 @@ export function useAppEvents({
             },
           });
         }
+        dispatch({ type: "SET_COMPLETED", payload: true });
+        dispatch({ type: "SET_LOADING", payload: false });
+        break;
+
+      case AgentEvent.STREAM_COMPLETE:
+        // Agent run finished — ensure loading state is cleared
         dispatch({ type: "SET_COMPLETED", payload: true });
         dispatch({ type: "SET_LOADING", payload: false });
         break;
@@ -791,6 +909,177 @@ export function useAppEvents({
         dispatch({ type: "SET_GENERATING_PROMPT", payload: false });
         break;
 
+      case AgentEvent.A2UI_SURFACE: {
+        const a2uiPayload = data.content as {
+          messages: unknown[];
+          surface_id: string;
+          summary?: string;
+          is_update?: boolean;
+        };
+
+        console.log("[A2UI] Received a2ui_surface event:", a2uiPayload);
+
+        if (a2uiPayload.messages && a2uiPayload.messages.length > 0) {
+          if (a2uiPayload.is_update && state.a2uiMessages.length > 0) {
+            // Incremental update: append new messages to existing ones
+            console.log("[Canvas] Incremental update — appending messages");
+            dispatch({
+              type: "SET_A2UI_MESSAGES",
+              payload: {
+                messages: [...state.a2uiMessages, ...a2uiPayload.messages] as A2UIMessage[],
+                surface_id: a2uiPayload.surface_id || state.a2uiSurfaceId,
+                summary: a2uiPayload.summary,
+              },
+            });
+          } else {
+            // Full surface creation: replace all messages
+            dispatch({
+              type: "SET_A2UI_MESSAGES",
+              payload: {
+                messages: a2uiPayload.messages as A2UIMessage[],
+                surface_id: a2uiPayload.surface_id || "bancs-surface",
+                summary: a2uiPayload.summary,
+              },
+            });
+          }
+          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.FORM });
+          console.log("[A2UI] Dispatched SET_A2UI_MESSAGES and SET_ACTIVE_TAB:FORM");
+        } else {
+          console.warn("[A2UI] a2ui_surface event received but messages empty", a2uiPayload);
+        }
+        break;
+      }
+
+      case AgentEvent.A2UI_EVAL: {
+        // Agent wants to execute JavaScript on the client
+        const evalRequest = data.content as {
+          eval_id: string;
+          surface_id: string;
+          code: string;
+        };
+        console.log("[Canvas] Eval request:", evalRequest);
+
+        // Execute in a sandboxed try/catch
+        let evalResult: string;
+        try {
+          // eslint-disable-next-line no-eval
+          const result = eval(evalRequest.code);
+          evalResult = JSON.stringify(result, null, 2) ?? "undefined";
+        } catch (err: any) {
+          evalResult = `Error: ${err.message}`;
+        }
+
+        // Send result back to server as a2ui_action with eval result
+        // The onAction callback from A2UISurface handles this
+        console.log("[Canvas] Eval result:", evalResult);
+
+        // Dispatch a custom event so ws handler can send it back
+        const evalResultEvt = new CustomEvent("a2ui_eval_result", {
+          detail: {
+            eval_id: evalRequest.eval_id,
+            surface_id: evalRequest.surface_id,
+            result: evalResult,
+          },
+        });
+        window.dispatchEvent(evalResultEvt);
+        break;
+      }
+
+      case AgentEvent.A2UI_SNAPSHOT_REQUEST: {
+        // Agent wants to capture the current surface state
+        const snapshotReq = data.content as {
+          snapshot_id: string;
+          surface_id: string;
+        };
+        console.log("[Canvas] Snapshot request:", snapshotReq);
+
+        // Capture current A2UI state from context
+        const snapshot = {
+          snapshot_id: snapshotReq.snapshot_id,
+          surface_id: snapshotReq.surface_id,
+          messages: state.a2uiMessages,
+          surface_id_active: state.a2uiSurfaceId,
+          timestamp: Date.now(),
+        };
+
+        // Send snapshot back to server
+        const snapshotEvt = new CustomEvent("a2ui_snapshot_response", {
+          detail: snapshot,
+        });
+        window.dispatchEvent(snapshotEvt);
+        break;
+      }
+
+      // ── Gap 2: Command Approval ─────────────────────────────────
+      case AgentEvent.APPROVAL_REQUIRED: {
+        // Dispatch a browser CustomEvent so ApprovalDialog can pick it up
+        const approvalEvt = new CustomEvent("approval_required", {
+          detail: data.content,
+        });
+        window.dispatchEvent(approvalEvt);
+        break;
+      }
+
+      // ── Inter-Agent Communication Events ──────────────────────
+      case AgentEvent.INTER_AGENT_MESSAGE:
+        dispatch({
+          type: "ADD_MESSAGE",
+          payload: {
+            id: data.id || Date.now().toString(),
+            role: "inter_agent" as any,
+            content: data.content.message as string,
+            timestamp: Date.now(),
+            metadata: {
+              direction: "inbound",
+              sender_label: data.content.sender_label as string || "Agent",
+              sender_session_id: (data.content.sender_session_id as string || "").slice(0, 8),
+              provenance: "inter_session",
+            },
+          },
+        });
+        break;
+
+      case AgentEvent.SUBAGENT_SPAWNED:
+        dispatch({
+          type: "ADD_MESSAGE",
+          payload: {
+            id: data.id || Date.now().toString(),
+            role: "system_notification" as any,
+            content: `Sub-agent spawned: ${data.content.subagent_label || "worker"}`,
+            timestamp: Date.now(),
+            metadata: {
+              subagent_id: (data.content.subagent_id as string || "").slice(0, 8),
+              subagent_task: (data.content.subagent_task as string || "").slice(0, 120),
+              subagent_depth: data.content.depth as number,
+              provenance: "subagent_spawned",
+            },
+          },
+        });
+        break;
+
+      case AgentEvent.SUBAGENT_COMPLETED:
+        dispatch({
+          type: "ADD_MESSAGE",
+          payload: {
+            id: data.id || Date.now().toString(),
+            role: "system_notification" as any,
+            content: data.content.status === "completed"
+              ? `Sub-agent completed: ${(data.content.result_preview as string || "").slice(0, 150)}`
+              : `Sub-agent failed: ${data.content.error || "Unknown error"}`,
+            timestamp: Date.now(),
+            metadata: {
+              subagent_id: (data.content.subagent_id as string || "").slice(0, 8),
+              subagent_status: data.content.status as string,
+              provenance: "subagent_completion",
+            },
+          },
+        });
+        break;
+
+      case AgentEvent.ACTIVE_SESSIONS:
+        // Handled directly by home-content.tsx via socket listener — no dispatch needed.
+        break;
+
       default:
         console.warn(`Unhandled event type: ${data.type}`, data);
         break;
@@ -800,7 +1089,6 @@ export function useAppEvents({
   const handleClickAction = debounce(
     (data: ActionStep | undefined, showTabOnly = false) => {
       if (!data) return;
-
       switch (data.type) {
         case TOOL.WEB_SEARCH:
           dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.BROWSER });
@@ -868,7 +1156,21 @@ export function useAppEvents({
           }
           break;
 
+        case TOOL.GENERATE_PDF_REPORT:
+        case TOOL.PREPARE_REPORT:
+          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.PDF });
+          break;
+
+        case TOOL.RETURN_A2UI_TO_USER:
+          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.FORM });
+          break;
+
         default:
+          // Pi tools (pi:Read, pi:Grep, pi:Find) — switch to code tab
+          if (typeof data.type === "string" && data.type.startsWith("pi:")) {
+            dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.CODE });
+            dispatch({ type: "SET_CURRENT_ACTION_DATA", payload: data });
+          }
           break;
       }
     },
