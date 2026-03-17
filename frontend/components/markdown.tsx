@@ -3,16 +3,13 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import remarkBreaks from "remark-breaks"; // ADD THIS - Critical for line breaks
+// remarkBreaks removed - it converts every \n to <br>, causing excessive spacing in traditional UI
 import rehypeHighlight from "rehype-highlight";
 import rehypeRaw from "rehype-raw";
-import rehypeMathJax from "rehype-mathjax";
 import rehypeKatex from "rehype-katex";
+// rehypeMathJax removed - conflicts with rehypeKatex when both loaded simultaneously
 
 import "katex/dist/katex.min.css";
-// import "highlight.js/styles/github-dark.css";
-// import "highlight.js/styles/monokai.css"; // Classic dark theme
-//import "highlight.js/styles/vs2015.css"; // More neutral colors
 
 import { sanitizeForReact } from '@/utils/content-cleaner';
 
@@ -24,137 +21,160 @@ interface MarkdownProps {
 const Markdown = ({ children, className = "" }: MarkdownProps) => {
   const safeContent = sanitizeForReact(children || "");
   
-  // Pre-process content to handle special cases WITHOUT removing line breaks
+  // Pre-process content to remove problematic patterns
   const processedContent = safeContent
-    // Preserve emojis with proper spacing
-    // .replace(/([🔹📊💡💰🏦💳📈📉✅❌])/g, ' $1 ')
-    // Clean up excessive SPACES ONLY (not newlines!)
-    .replace(/[ \t]{3,}/g, ' ')
+    // Remove horizontal rules completely
+    .replace(/^---+$/gm, '')
+    // Remove whitespace-only lines
+    .replace(/^[ \t]+$/gm, '')
+    // Clean up excessive newlines (3+ → 2)
+    .replace(/\n{3,}/g, '\n\n')
+    // Convert loose lists to tight: collapse \n\n between list items
+    .replace(/^([ \t]*[-*+]\s+.+)\n\n(?=[ \t]*[-*+]\s)/gm, '$1\n')
+    .replace(/^([ \t]*\d+[.)]\s+.+)\n\n(?=[ \t]*\d+[.)]\s)/gm, '$1\n')
+    // Remove stray <br> tags that add extra spacing
+    .replace(/<br\s*\/?>\s*<br\s*\/?>/gi, '')
+    // Remove standalone <br> tags entirely (remark handles line breaks)
+    .replace(/<br\s*\/?>/gi, '')
     .trim();
 
   return (
-    <div className={`markdown-body ${className}`}>
+    <div className={`markdown-body ${className}`} style={{ whiteSpace: 'normal' }}>
       <ReactMarkdown
-        remarkPlugins={[
-          remarkGfm, 
-          remarkMath,
-          remarkBreaks // THIS IS CRITICAL - it converts single line breaks to <br>
-        ]}
-        rehypePlugins={[rehypeRaw, rehypeHighlight, rehypeMathJax, rehypeKatex]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeRaw, rehypeHighlight, rehypeKatex]}
         components={{
-          // Links
-          a: ({ ...props }) => (
-            <a 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="text-blue-600 dark:text-blue-400 hover:underline"
-              {...props} 
-            />
-          ),
+          // Links — workspace PDF links open in side panel; all others in new tab
+          a: ({ href, ...props }) => {
+            if (href?.startsWith("/workspace/") && href.endsWith(".pdf")) {
+              // Route through same-origin proxy to avoid CORS issues with the
+              // cross-origin FastAPI backend. /api/workspace/* proxies to backend.
+              const proxyUrl = href.replace("/workspace/", "/api/workspace/");
+              return (
+                <a
+                  href={proxyUrl}
+                  className="text-primary hover:underline cursor-pointer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    window.dispatchEvent(
+                      new CustomEvent("open-pdf", { detail: { url: proxyUrl } })
+                    );
+                  }}
+                  {...props}
+                />
+              );
+            }
+            return (
+              <a
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary hover:underline"
+                href={href}
+                {...props}
+              />
+            );
+          },
           
-          // Headers
-          h1: ({ ...props }) => <h1 className="text-2xl font-bold mt-6 mb-4" {...props} />,
-          h2: ({ ...props }) => <h2 className="text-xl font-bold mt-5 mb-3" {...props} />,
-          h3: ({ ...props }) => <h3 className="text-lg font-bold mt-4 mb-2" {...props} />,
-          
-          // Paragraphs - minimal margin for single line spacing
-          p: ({ ...props }) => <p className="my-1 leading-relaxed" {...props} />,
+          // Headers - Tight spacing (inline styles to override github-markdown.css)
+          h1: ({ ...props }) => <h1 style={{ marginTop: '0.5rem', marginBottom: '0.25rem' }} className="text-2xl font-bold" {...props} />,
+          h2: ({ ...props }) => <h2 style={{ marginTop: '0.4rem', marginBottom: '0.2rem', borderBottom: 'none', paddingBottom: 0 }} className="text-xl font-bold" {...props} />,
+          h3: ({ ...props }) => <h3 style={{ marginTop: '0.3rem', marginBottom: '0.15rem' }} className="text-lg font-semibold" {...props} />,
+
+          // Paragraphs - minimal margin (inline styles beat CSS specificity)
+          p: ({ ...props }) => <p style={{ marginTop: 0, marginBottom: '0.15rem' }} className="leading-relaxed" {...props} />,
           
           // Strong/Bold
-          strong: ({ ...props }) => <strong className="font-bold" {...props} />,
+          strong: ({ ...props }) => <strong className="font-semibold" {...props} />,
           
-          // Lists - single line spacing
-          ul: ({ ...props }) => <ul className="my-2 space-y-0.5" {...props} />,
-          ol: ({ ...props }) => <ol className="list-decimal list-inside my-2 space-y-0.5" {...props} />,
-          li: ({ children, ...props }) => {
-            const content = String(children);
-            // Check if it starts with an emoji bullet
-            const hasEmojiBullet = /^[\s]*[🔹📊💡💰🏦💳📈📉✅❌]/.test(content);
-            
-            return (
-              <li 
-                // className={`${hasEmojiBullet ? 'list-none' : 'list-disc list-inside ml-4'} my-0.5`} 
-                className="list-none ml-4 my-0.5"
+          // Lists - compact spacing (inline styles for specificity)
+          ul: ({ ...props }) => <ul style={{ marginTop: 0, marginBottom: '0.15rem', paddingLeft: '1.25em' }} {...props} />,
+          ol: ({ ...props }) => <ol style={{ marginTop: 0, marginBottom: '0.15rem', paddingLeft: '1.25em' }} className="list-decimal list-inside" {...props} />,
+          li: ({ children, ...props }) => (
+              <li
+                style={{ marginTop: 0, marginBottom: 0 }}
                 {...props}
               >
                 {children}
               </li>
-            );
-          },
-              pre: ({ children, ...props }) => (
-                <pre 
-                  className="bg-muted dark:bg-gray-800/50 rounded-lg p-4 overflow-x-auto my-4 border border-border" 
+          ),
+          
+          // CRITICAL: Remove horizontal rules completely
+          hr: () => null,
+          
+          // Pre blocks - compact
+          pre: ({ children, ...props }) => (
+            <pre
+              style={{ marginTop: '0.15rem', marginBottom: '0.15rem' }}
+              className="bg-muted dark:bg-secondary/50 rounded-lg p-3 overflow-x-auto border border-border text-sm"
+              {...props}
+            >
+              {children}
+            </pre>
+          ),
+          
+          // Code blocks
+          code: ({ className, children, ...props }) => {
+            const match = /language-(\w+)/.exec(className || '');
+            const isInline = !match && typeof children === 'string' && !children.includes('\n');
+
+            if (isInline) {
+              return (
+                <code 
+                  className="bg-muted px-1 py-0.5 rounded text-xs font-mono"
                   {...props}
                 >
                   {children}
-                </pre>
-              ),          
-          // Code blocks
-          code: ({ className, children, ...props }) => {
-              const match = /language-(\w+)/.exec(className || '');
-              const isInline = !match && typeof children === 'string' && !children.includes('\n');
-
-
-              if (isInline) {
-                return (
-                  <code 
-                    className="bg-muted px-1.5 py-0.5 rounded text-sm font-mono"
-                    {...props}
-                  >
-                    {children}
-                  </code>
-                );
-              }
-              
-              // For code blocks, check if it's JSON and format it
-              let content = children;
-              if (className === 'language-json' && typeof children === 'string') {
-                try {
-                  // Parse and re-stringify to fix formatting
-                  const parsed = JSON.parse(children);
-                  content = JSON.stringify(parsed, null, 2);
-                } catch (e) {
-                  // If it's not valid JSON, leave it as is
-                  content = children;
-                }
-              }
-              
-              // Let rehypeHighlight handle the syntax highlighting
-            return (
-                <code className={className} {...props}>
-                  {content}
                 </code>
               );
-            },
+            }
+            
+            // For code blocks, check if it's JSON and format it
+            let content = children;
+            if (className === 'language-json' && typeof children === 'string') {
+              try {
+                const parsed = JSON.parse(children);
+                content = JSON.stringify(parsed, null, 2);
+              } catch (e) {
+                content = children;
+              }
+            }
+            
+            return (
+              <code className={className} {...props}>
+                {content}
+              </code>
+            );
+          },
           
-          // Line breaks - minimal spacing
-          br: () => <br className="leading-tight" />,
-          
-          // Blockquotes
+          // Line breaks - suppress to prevent excessive spacing
+          br: () => null,
+
+          // Blockquotes - compact (inline styles for specificity)
           blockquote: ({ ...props }) => (
-            <blockquote 
-              className="border-l-4 border-gray-300 dark:border-gray-600 pl-4 my-4 italic"
-              {...props} 
+            <blockquote
+              style={{ marginTop: '0.15rem', marginBottom: '0.15rem' }}
+              className="border-l-4 border-border pl-3 italic text-sm"
+              {...props}
             />
           ),
           
-          // Tables
+          // Tables - compact
           table: ({ ...props }) => (
-            <div className="overflow-x-auto my-4">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700" {...props} />
-            </div>
+
+              <table className="min-w-full divide-y divide-border text-sm my-0.5 block overflow-x-auto" {...props} />
+
           ),
           thead: ({ ...props }) => (
-            <thead className="bg-gray-50 dark:bg-gray-800" {...props} />
+            <thead className="bg-muted dark:bg-secondary" {...props} />
           ),
           tbody: ({ ...props }) => (
-            <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700" {...props} />
+            <tbody className="bg-background divide-y divide-border" {...props} />
           ),
           th: ({ ...props }) => (
-            <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider" {...props} />
+            <th className="px-3 py-1 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider" {...props} />
           ),
           td: ({ ...props }) => (
-            <td className="px-4 py-2 whitespace-nowrap text-sm" {...props} />
+            <td className="px-3 py-1 whitespace-nowrap text-sm" {...props} />
           ),
         }}
       >

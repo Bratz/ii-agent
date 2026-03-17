@@ -170,8 +170,8 @@ const CodeEditor = ({
     const folderName = ROOT_NAME;
 
     return (
-      <div className="flex items-center gap-2 px-2 py-1 text-sm text-neutral-400 border-b border-neutral-700">
-        <span className="text-neutral-400">{folderName}</span>
+      <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground border-b border-white/[0.06]">
+        <span className="text-muted-foreground">{folderName}</span>
         <ChevronRightIcon className="h-4 w-4" />
         <span className="text-foreground">{fileName}</span>
       </div>
@@ -224,7 +224,7 @@ const CodeEditor = ({
         return (
           <div key={fullPath}>
             <button
-              className="flex items-center gap-2 w-full px-2 py-1 hover:bg-neutral-700 text-left text-sm"
+              className="flex items-center gap-2 w-full px-2 py-1 hover:bg-white/[0.08] text-left text-sm"
               onClick={() => toggleFolder(fullPath)}
             >
               {isExpanded ? (
@@ -245,10 +245,10 @@ const CodeEditor = ({
       return (
         <button
           key={fullPath}
-          className={`flex items-center gap-2 w-full px-2 py-1 hover:bg-neutral-700 text-left text-sm ${
+          className={`flex items-center gap-2 w-full px-2 py-1 hover:bg-white/[0.08] text-left text-sm ${
             activeFile === fullPath
-              ? "bg-neutral-700 text-foreground"
-              : "text-neutral-400"
+              ? "bg-white/[0.08] text-foreground"
+              : "text-muted-foreground"
           }`}
           onClick={() => {
             setActiveFile?.(fullPath);
@@ -267,8 +267,8 @@ const CodeEditor = ({
     >
       <div className="flex flex-1 h-full">
         {/* File Explorer */}
-        <div className="w-64 bg-neutral-900 border-r border-neutral-700 flex flex-col">
-          <div className="px-3 py-1 text-sm font-medium text-neutral-400 border-b border-neutral-700">
+        <div className="w-64 bg-background border-r border-white/[0.06] flex flex-col">
+          <div className="px-3 py-1 text-sm font-medium text-muted-foreground border-b border-white/[0.06]">
             {ROOT_NAME}
           </div>
           <div className="overflow-y-auto flex-1">

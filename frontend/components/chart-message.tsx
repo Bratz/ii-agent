@@ -474,7 +474,7 @@ export const ChartMessage: React.FC<{ chartData: ChartData }> = ({ chartData }) 
   
   // Single return statement
   return (
-    <div className="chart-container bg-white dark:bg-gray-800 rounded-xl p-6 my-4 border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow duration-200">
+    <div className="chart-container glass-medium rounded-xl p-6 my-4 border border-white/[0.06] shadow-sm hover:shadow-md transition-shadow duration-200">
       <div style={{ width: '100%', height: 400 }}>
         <Chart
           key={chartId}

@@ -15,7 +15,7 @@ export function PlanIndicator({ plan }: PlanIndicatorProps) {
     <div className="inline-flex items-center gap-2 bg-secondary px-3 py-1 rounded-full text-xs">
       <ListChecks className="h-3 w-3" />
       <span>{completed}/{total} steps</span>
-      <div className="w-16 h-1.5 bg-gray-600 rounded-full overflow-hidden">
+      <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
         <div 
           className="h-full bg-blue-400 transition-all duration-300"
           style={{ width: `${percentage}%` }}

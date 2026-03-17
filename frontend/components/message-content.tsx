@@ -1,15 +1,14 @@
 // components/message-content.tsx
-import React from 'react';
+import React, { useMemo } from 'react';
 import Markdown from '@/components/markdown';
 import { ChartMessage, detectChartData } from '@/components/chart-message';
-import { cleanContent } from '@/utils/content-cleaner';
 import { getTool } from '@/agentic-ui/ag-ui-client';
 import { FallbackComponent } from '@/components/fallback-component';
 import { getCurrentUIMode } from '@/utils/ui-mode';
 
 interface MessageContentProps {
-  children: string;
-  isCopilot?: boolean; // Add this prop
+  children: string | any;
+  isCopilot?: boolean;
 }
 
 interface AGUIComponentSpec {
@@ -17,123 +16,289 @@ interface AGUIComponentSpec {
   props: any;
 }
 
+// Type definitions for content
+type ContentType = 
+  | { type: 'empty' }
+  | { type: 'agui'; components: AGUIComponentSpec[] }
+  | { type: 'mixed'; parts: Array<{ type: 'text'; content: string } | { type: 'component'; component: AGUIComponentSpec }> }
+  | { type: 'chart'; content: string; chartData: any }
+  | { type: 'markdown'; content: string };
+
 function isAGUIComponentSpec(obj: any): obj is AGUIComponentSpec {
   return obj && typeof obj === 'object' && 'type' in obj && 'props' in obj;
+}
+
+// Minimal content cleaner that only removes problematic elements
+function minimalClean(content: string): string {
+  if (!content || typeof content !== 'string') return '';
+
+  // Remove thinking tags and their content FIRST
+  let cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
+
+  cleaned = cleaned
+    // Remove horizontal rules
+    .replace(/^---+$/gm, '')
+    // Remove debug info
+    .replace(/\(Current token count: \d+\)/g, '')
+    .replace(/---+ NEW TURN ---+/g, '')
+    // Remove all variations of "Final Answer"
+    .replace(/\*?\*?Final Answer:?\*?\*?/gi, '')
+    // Remove "Task completed" and similar endings
+    .replace(/Task completed\.?$/gmi, '')
+    .replace(/Control returned to user.*$/gmi, '');
+
+  // Normalize excessive newlines
+  cleaned = cleaned
+    // Remove lines that are only whitespace (prevents empty paragraphs)
+    .replace(/^[ \t]+$/gm, '')
+    // Collapse 3+ newlines to double (single paragraph break)
+    .replace(/\n{3,}/g, '\n\n')
+    // Convert loose lists to tight: collapse \n\n between list items to \n
+    .replace(/^([ \t]*[-*+]\s+.+)\n\n(?=[ \t]*[-*+]\s)/gm, '$1\n')
+    .replace(/^([ \t]*\d+[.)]\s+.+)\n\n(?=[ \t]*\d+[.)]\s)/gm, '$1\n')
+    // Remove leading/trailing whitespace from each line (preserves 2-space hard breaks)
+    .replace(/^[ \t]+/gm, '')
+    .replace(/[ \t]+$/gm, '')
+    .trim();
+
+  return cleaned;
 }
 
 export const MessageContent: React.FC<MessageContentProps> = ({ 
   children,
   isCopilot = false 
 }) => {
-  const rawcontent = typeof children === 'string' ? children : '';
   const uiMode = getCurrentUIMode(isCopilot);
-  
-  console.log('=== MessageContent Debug ===');
-  console.log('Raw children:', children);
-  console.log('UI Mode:', uiMode);
-  console.log('Is Copilot:', isCopilot);
-  console.log('Contains ```chart?', rawcontent.includes('```chart'));
-  console.log('Content length:', rawcontent.length);
 
-  // Skip rendering if content is empty
-  if (!rawcontent || rawcontent.length === 0) {
-    return null;
-  }
 
-  // Only try AG-UI parsing in agentic mode
-  if (uiMode === 'agentic') {
-    try {
-      // First, try to clean markdown code blocks if present
-      let jsonContent = rawcontent;
-      
-      // Check if wrapped in ```json blocks and extract
-      const jsonBlockMatch = rawcontent.match(/^```json\s*\n?([\s\S]*?)\n?```$/);
-      if (jsonBlockMatch) {
-        jsonContent = jsonBlockMatch[1].trim();
-        console.log('Extracted from code block:', jsonContent);
-      }
-      
-      const parsed = JSON.parse(jsonContent);
-      console.log('Parsed JSON:', parsed);
-      
-      if (isAGUIComponentSpec(parsed)) {
-        const Component = getTool(parsed.type.toLowerCase());
-        if (Component) {
-          console.log(`Rendering AG-UI component: ${parsed.type}`);
-          return <Component {...parsed.props} />;
-        } else {
-          // Use FallbackComponent when component is not found
-          return (
-            <FallbackComponent
-              componentType={parsed.type}
-              props={parsed.props}
-              error={`Component "${parsed.type}" not found in AG-UI registry`}
-            />
-          );
+  // Parse content once and memoize with proper typing
+  const content = useMemo((): ContentType => {
+    // Handle empty content
+    if (!children) {
+      return { type: 'empty' };
+    }
+
+    // AG-UI mode parsing
+    if (uiMode === 'agentic') {
+      // If children is already an object, check if it's an AG-UI component
+      if (typeof children === 'object') {
+        if (isAGUIComponentSpec(children)) {
+          return { type: 'agui', components: [children] };
         }
+        if (Array.isArray(children) && children.every(isAGUIComponentSpec)) {
+          return { type: 'agui', components: children };
+        }
+        
+        // If it's an object but not AG-UI, stringify it
+        const stringified = JSON.stringify(children, null, 2);
+        return { type: 'markdown', content: stringified };
       }
       
-      // Array of AG-UI components
-      if (Array.isArray(parsed) && parsed.every(isAGUIComponentSpec)) {
-        return (
-          <div className="agui-components space-y-4">
-            {parsed.map((spec, index) => {
-              const Component = getTool(spec.type.toLowerCase());
+      // Handle string content
+      if (typeof children === 'string') {
+        const rawcontent = children;
+        
+        // Check for mixed content (text + JSON)
+        const jsonBlockRegex = /```json\s*\n?([\s\S]*?)\n?```/g;
+        const standaloneJsonRegex = /^\s*(\{[\s\S]*\}|\[[\s\S]*\])\s*$/;
+        
+        // Check if content might contain JSON
+        if (jsonBlockRegex.test(rawcontent) || standaloneJsonRegex.test(rawcontent)) {
+          const components = [];
+          const textParts = [];
+          let lastIndex = 0;
+          
+          // Reset regex
+          jsonBlockRegex.lastIndex = 0;
+          
+          // Find all JSON blocks
+          let match;
+          while ((match = jsonBlockRegex.exec(rawcontent)) !== null) {
+            // Capture text before this JSON block
+            if (match.index > lastIndex) {
+              const textBefore = rawcontent.substring(lastIndex, match.index).trim();
+              if (textBefore) {
+                textParts.push({ type: 'text' as const, content: textBefore });
+              }
+            }
+            
+            try {
+              const parsed = JSON.parse(match[1]);
+              if (isAGUIComponentSpec(parsed)) {
+                textParts.push({ type: 'component' as const, component: parsed });
+                components.push(parsed);
+              } else if (Array.isArray(parsed)) {
+                parsed.filter(isAGUIComponentSpec).forEach(comp => {
+                  textParts.push({ type: 'component' as const, component: comp });
+                  components.push(comp);
+                });
+              }
+            } catch (e) {
+              // JSON parse failure - not a valid AG-UI component
+            }
+            
+            lastIndex = match.index + match[0].length;
+          }
+          
+          // Capture any remaining text
+          if (lastIndex < rawcontent.length) {
+            const remainingText = rawcontent.substring(lastIndex).trim();
+            if (remainingText) {
+              textParts.push({ type: 'text' as const, content: remainingText });
+            }
+          }
+          
+          // If no JSON blocks found but content looks like standalone JSON
+          if (components.length === 0 && standaloneJsonRegex.test(rawcontent)) {
+            try {
+              const parsed = JSON.parse(rawcontent);
+              if (isAGUIComponentSpec(parsed)) {
+                return { type: 'agui', components: [parsed] };
+              } else if (Array.isArray(parsed)) {
+                const validComponents = parsed.filter(isAGUIComponentSpec);
+                if (validComponents.length > 0) {
+                  return { type: 'agui', components: validComponents };
+                }
+              }
+            } catch (e) {
+              // Not valid JSON, treat as text
+            }
+          }
+          
+          // Return mixed content if we have both text and components
+          if (textParts.length > 0 && components.length > 0) {
+            return { type: 'mixed', parts: textParts };
+          } else if (components.length > 0) {
+            return { type: 'agui', components };
+          }
+        }
+        
+        // Try parsing as standalone JSON (backwards compatibility)
+        try {
+          const parsed = JSON.parse(rawcontent);
+          if (isAGUIComponentSpec(parsed)) {
+            return { type: 'agui', components: [parsed] };
+          }
+          if (Array.isArray(parsed) && parsed.every(isAGUIComponentSpec)) {
+            return { type: 'agui', components: parsed };
+          }
+        } catch {
+          // Not JSON, continue to traditional rendering
+        }
+        
+        // Traditional rendering for strings - use minimal cleaning
+        const cleanedContent = minimalClean(rawcontent);
+        const chartData = detectChartData(rawcontent);
+        
+        if (chartData) {
+          return { type: 'chart', content: rawcontent, chartData };
+        }
+        
+        return { type: 'markdown', content: cleanedContent };
+      }
+    } else {
+      // Traditional mode - only handle strings
+      if (typeof children === 'string') {
+        // Use minimal cleaning instead of aggressive cleaning
+        const cleanedContent = minimalClean(children);
+        const chartData = detectChartData(children);
+        
+        if (chartData) {
+          return { type: 'chart', content: children, chartData };
+        }
+        
+        return { type: 'markdown', content: cleanedContent };
+      }
+    }
+
+    // Fallback
+    return { type: 'markdown', content: String(children) };
+  }, [children, uiMode]);
+
+  // Render based on content type
+  switch (content.type) {
+    case 'empty':
+      return null;
+
+    case 'agui':
+      return (
+        <div className="agui-components space-y-4">
+          {content.components.map((spec, index) => {
+            const Component = getTool(spec.type.toLowerCase());
+            
+            if (Component) {
+              return (
+                <Component 
+                  key={`${spec.type}-${index}`} 
+                  {...spec.props} 
+                />
+              );
+            }
+            return (
+              <FallbackComponent
+                key={`fallback-${index}`}
+                componentType={spec.type}
+                props={spec.props}
+                error={`Component "${spec.type}" not found`}
+              />
+            );
+          })}
+        </div>
+      );
+
+    case 'mixed':
+      return (
+        <div className="space-y-4">
+          {content.parts.map((part, index) => {
+            if (part.type === 'text') {
+              return <Markdown key={`text-${index}`}>{part.content}</Markdown>;
+            } else if (part.type === 'component') {
+              const Component = getTool(part.component.type.toLowerCase());
               if (Component) {
-                return <Component key={index} {...spec.props} />;
-              } else {
                 return (
-                  <FallbackComponent
-                    key={index}
-                    componentType={spec.type}
-                    props={spec.props}
-                    error={`Component "${spec.type}" not found`}
+                  <Component 
+                    key={`component-${index}`} 
+                    {...part.component.props} 
                   />
                 );
               }
-            })}
-          </div>
-        );
-      }
-    } catch (e) {
-      console.log('Not valid AG-UI JSON, checking for traditional content');
-      // Not JSON or parsing failed, continue with traditional rendering
-    }
-  } else {
-    console.log('Traditional mode - skipping AG-UI parsing');
-  }
+              return (
+                <FallbackComponent
+                  key={`fallback-${index}`}
+                  componentType={part.component.type}
+                  props={part.component.props}
+                  error={`Component "${part.component.type}" not found`}
+                />
+              );
+            }
+            return null;
+          })}
+        </div>
+      );
 
-  // Traditional mode or AG-UI parsing failed - check for charts
-  const content = cleanContent(rawcontent);
-  const chartData = detectChartData(rawcontent);
-  console.log('Chart data detected?', !!chartData);
-  
-  if (chartData) {
-    // Split content to handle text before and after chart
-    const parts = rawcontent.split(/(```(?:chart|piechart)[\s\S]*?```)/);
+    case 'chart':
+      // Chart rendering logic
+      const parts = content.content.split(/(```(?:chart|piechart)[\s\S]*?```)/);
+      return (
+        <div className="message-content">
+          {parts.map((part, index) => {
+            const partChartData = detectChartData(part);
+            if (partChartData) {
+              return <ChartMessage key={`chart-${index}`} chartData={partChartData} />;
+            }
+            const cleanPart = minimalClean(part);
+            if (cleanPart && cleanPart.length > 0) {
+              return <Markdown key={`text-${index}`}>{cleanPart}</Markdown>;
+            }
+            return null;
+          })}
+        </div>
+      );
 
-    return (
-      <div className="message-content">
-        {parts.map((part, index) => {
-          const partChartData = detectChartData(part);
-          
-          if (partChartData) {
-            return <ChartMessage key={`chart-${index}`} chartData={partChartData} />;
-          }
-          
-          // Clean and check the part
-          const cleanPart = cleanContent(part);
-          
-          if (cleanPart && cleanPart.length > 0) {
-            return <Markdown key={`text-${index}`}>{cleanPart}</Markdown>;
-          }
-          
-          return null;
-        })}
-      </div>
-    );
+    case 'markdown':
+    default:
+      return <Markdown>{content.content}</Markdown>;
   }
-  
-  // No chart data, render as regular markdown
-  return <Markdown>{content}</Markdown>;
 };

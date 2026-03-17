@@ -21,7 +21,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
       case 'failed':
         return <XCircle className="h-4 w-4 text-red-500" />;
       default:
-        return <Circle className="h-4 w-4 text-gray-400" />;
+        return <Circle className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
@@ -34,7 +34,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
       case 'failed':
         return 'text-red-600 bg-red-50 border-red-200 dark:text-red-400 dark:bg-red-950 dark:border-red-800';
       default:
-        return 'text-gray-600 bg-gray-50 border-gray-200 dark:text-gray-400 dark:bg-gray-800 dark:border-gray-600';
+        return 'text-muted-foreground bg-muted border-border';
     }
   };
 
@@ -117,7 +117,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
           <span>Progress</span>
           <span>{Math.round((completedCount / steps.length) * 100)}%</span>
         </div>
-        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+        <div className="w-full bg-muted rounded-full h-2">
           <motion.div
             initial={{ width: 0 }}
             animate={{ width: `${(completedCount / steps.length) * 100}%` }}
