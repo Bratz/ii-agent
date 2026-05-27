@@ -113,7 +113,7 @@ function InterAgentBubble({ item, isFirst, isLast }: {
 
       {/* Bubble */}
       <div
-        className={`max-w-[80%] rounded-xl overflow-hidden ${
+        className={`max-w-[80%] rounded-lg overflow-hidden ${
           isOutbound ? "rounded-tr-sm" : "rounded-tl-sm"
         }`}
         style={{

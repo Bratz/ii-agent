@@ -1,4 +1,4 @@
-import { Globe, SquareArrowOutUpRight } from "lucide-react";
+﻿import { Globe, SquareArrowOutUpRight } from "lucide-react";
 import Markdown from "./markdown";
 import Image from 'next/image';
 
@@ -14,7 +14,7 @@ const Browser = ({ className, url, screenshot, raw }: BrowserProps) => {
 
   return (
     <div
-      className={`h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-xl overflow-hidden shadow-sm ${className}`}
+      className={`h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-lg overflow-hidden shadow-sm ${className}`}
     >
       <div className="flex items-center gap-3 px-3 py-2.5 glass-medium border-b border-white/[0.06]">
         <div className="flex items-center gap-1.5">
@@ -34,7 +34,7 @@ const Browser = ({ className, url, screenshot, raw }: BrowserProps) => {
         </div>
         <div className="flex items-center gap-1">
           <button
-            className="p-1.5 rounded-md hover:bg-white/[0.08] transition-colors"
+            className="p-1.5 rounded hover:bg-white/[0.08] transition-colors"
             onClick={() => window.open(url, "_blank")}
           >
             <SquareArrowOutUpRight className="h-4 w-4 text-foreground" />

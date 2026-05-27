@@ -422,7 +422,7 @@ export default function HomeContent() {
                   alt="chatGBP Logo"
                   width={24}
                   height={24}
-                  className="rounded-sm"
+                  className="rounded"
                   style={{ width: '24px', height: 'auto' }}
                 />
                 <h1 className="font-semibold text-base tracking-tight">
@@ -594,7 +594,7 @@ export default function HomeContent() {
                       alt="chatGBP Logo"
                       width={50}
                       height={50}
-                      className="rounded-sm mb-6"
+                      className="rounded mb-6"
                       style={{ width: '50px', height: 'auto' }}
                     />
                   </motion.div>
@@ -696,7 +696,7 @@ export default function HomeContent() {
                         exit={{ opacity: 0, x: 20 }}
                         className="col-span-6"
                       >
-                        <div className="bg-card border border-border rounded-2xl overflow-hidden h-full flex flex-col">
+                        <div className="bg-card border border-border rounded-lg overflow-hidden h-full flex flex-col">
                           {/* Tab Header */}
                           <div className="p-4 border-b border-border bg-muted/30">
                             <div className="flex items-center justify-between">
@@ -860,7 +860,7 @@ export default function HomeContent() {
               <div className="flex items-center justify-between p-4 border-b">
                 <div className="flex items-center gap-2">
                   <Network className="h-5 w-5 text-primary" />
-                  <h2 className="text-lg font-semibold">TCS BaNCS SWARM Studio</h2>
+                  <h2 className="text-lg font-semibold">Workflow Studio</h2>
                 </div>
                 <Button
                   variant="ghost"
@@ -882,7 +882,7 @@ export default function HomeContent() {
                         console.error('ROWBOATDashboard not found in registry');
                         return (
                           <div className="p-4 text-center">
-                            <p className="text-danger mb-2">Error: ROWBOATDashboard component not found</p>
+                            <p className="text-danger mb-2">Error: Workflows component not found</p>
                             <p className="text-sm text-muted-foreground">Check console for details</p>
                           </div>
                         );
@@ -894,7 +894,7 @@ export default function HomeContent() {
                       console.error('Error loading ROWBOAT:', error);
                       return (
                         <div className="p-4 text-center">
-                          <p className="text-danger mb-2">Error loading ROWBOAT</p>
+                          <p className="text-danger mb-2">Error loading Workflows</p>
                           <p className="text-sm text-muted-foreground">{errorMessage}</p>
                         </div>
                       );

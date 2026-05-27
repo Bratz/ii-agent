@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import {
@@ -24,7 +24,7 @@ import { IdentityEditor } from "./identity-editor";
 import { BootstrapEditor } from "./bootstrap-editor";
 import { ScheduledTasksEditor } from "./scheduled-tasks-editor";
 
-// ── Model groups (Anthropic-first) ──────────────────────────────
+// â”€â”€ Model groups (Anthropic-first) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const MODEL_GROUPS: { label: string; models: string[] }[] = [
   {
@@ -74,7 +74,7 @@ const DEFAULT_TOOL_CONFIG: Record<ToolCategory, boolean> = {
   cron: false,
 };
 
-// ── Tab definitions ─────────────────────────────────────────────
+// â”€â”€ Tab definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type TabId = "general" | "identity" | "model" | "tools";
 
@@ -201,7 +201,7 @@ export function AgentForm({
     }
   };
 
-  // ── Select styling (shared) ────────────────────────────────────
+  // â”€â”€ Select styling (shared) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const selectClass =
     "w-full px-3 py-2 rounded-lg border border-border/60 bg-background text-[13px] text-foreground " +
     "focus:outline-none focus:ring-2 focus:ring-ring/40 transition-colors " +
@@ -218,11 +218,11 @@ export function AgentForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col glass-strong rounded-2xl
+      className="flex flex-col glass-strong rounded-lg
                  shadow-2xl overflow-hidden"
       style={{ maxHeight: "calc(100vh - 120px)" }}
     >
-      {/* ── Header ──────────────────────────────────────────── */}
+      {/* â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 glass-medium">
         <h2 className="text-lg font-semibold text-foreground tracking-tight">
           {isEdit ? "Edit Agent" : "Create Your Agent"}
@@ -247,7 +247,7 @@ export function AgentForm({
         </div>
       </div>
 
-      {/* ── Tab Bar ─────────────────────────────────────────── */}
+      {/* â”€â”€ Tab Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="flex border-b border-border/50 glass-subtle">
         {TABS.map((tab) => (
           <button
@@ -267,9 +267,9 @@ export function AgentForm({
         ))}
       </div>
 
-      {/* ── Tab Content (scrollable) ────────────────────────── */}
+      {/* â”€â”€ Tab Content (scrollable) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="flex-1 overflow-y-auto scrollbar-thin p-6">
-        {/* ── General Tab ── */}
+        {/* â”€â”€ General Tab â”€â”€ */}
         {activeTab === "general" && (
           <div className="space-y-6 max-w-4xl">
             {/* Name & description */}
@@ -304,7 +304,7 @@ export function AgentForm({
           </div>
         )}
 
-        {/* ── Identity Tab ── */}
+        {/* â”€â”€ Identity Tab â”€â”€ */}
         {activeTab === "identity" && (
           <div className="space-y-6 max-w-4xl">
             {/* Identity editor (from OpenClaw IDENTITY.md) */}
@@ -322,7 +322,7 @@ export function AgentForm({
           </div>
         )}
 
-        {/* ── Model Tab ── */}
+        {/* â”€â”€ Model Tab â”€â”€ */}
         {activeTab === "model" && (
           <div className="space-y-6 max-w-4xl">
             {/* Model selector */}
@@ -451,7 +451,7 @@ export function AgentForm({
           </div>
         )}
 
-        {/* ── Tools & Skills Tab ── */}
+        {/* â”€â”€ Tools & Skills Tab â”€â”€ */}
         {activeTab === "tools" && (
           <div className="space-y-6 max-w-4xl">
             {/* Tool config */}

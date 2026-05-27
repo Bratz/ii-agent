@@ -25,12 +25,12 @@ export function FallbackComponent({ componentType, props, error }: FallbackCompo
 
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Component Type:</h3>
-          <pre className="bg-muted p-2 rounded-md text-xs overflow-auto">{componentType}</pre>
+          <pre className="bg-muted p-2 rounded text-xs overflow-auto">{componentType}</pre>
         </div>
 
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Provided Props:</h3>
-          <pre className="bg-muted p-2 rounded-md text-xs overflow-auto">{JSON.stringify(props, null, 2)}</pre>
+          <pre className="bg-muted p-2 rounded text-xs overflow-auto">{JSON.stringify(props, null, 2)}</pre>
         </div>
       </CardContent>
     </Card>

@@ -650,7 +650,7 @@ const QuestionInput = ({
       )}
 
       <motion.div
-        className="relative rounded-xl"
+        className="relative rounded-lg"
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
@@ -661,7 +661,7 @@ const QuestionInput = ({
               if (file.isImage && file.preview) {
                 return (
                   <div key={file.name} className="relative">
-                    <div className="w-20 h-20 rounded-xl overflow-hidden">
+                    <div className="w-20 h-20 rounded-lg overflow-hidden">
                       <img
                         src={file.preview}
                         alt={file.name}
@@ -675,7 +675,7 @@ const QuestionInput = ({
                       <X className="size-4 text-foreground" />
                     </button> */}
                     {(state.isUploading || file.loading) && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-xl">
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
                         <Loader2 className="size-5 text-foreground animate-spin" />
                       </div>
                     )}
@@ -748,7 +748,7 @@ const QuestionInput = ({
           </div>
         )}
         <Textarea
-          className={`w-full p-4 pb-[72px] rounded-xl !text-lg focus:ring-0 resize-none !placeholder-gray-400 !bg-secondary border-[#ffffff0f] shadow-[0px_0px_10px_0px_rgba(0,0,0,0.02)] ${
+          className={`w-full p-4 pb-[72px] rounded-lg !text-lg focus:ring-0 resize-none !placeholder-gray-400 !bg-secondary border-[#ffffff0f] shadow-[0px_0px_10px_0px_rgba(0,0,0,0.02)] ${
             files.length > 0 ? "pt-24 h-60" : "h-50"
           } ${textareaClassName}`}
           placeholder={

@@ -328,7 +328,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
       {showCollapsed && (
         <div
           className="text-[11px] font-mono text-muted-foreground mt-2
-            px-2.5 py-2 bg-secondary rounded-md
+            px-2.5 py-2 bg-secondary rounded
             border border-border/50
             whitespace-pre-wrap overflow-hidden max-h-[44px] leading-[1.4]"
         >
@@ -340,7 +340,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
       {isShort && (
         <div
           className="text-[11px] font-mono text-foreground mt-1.5
-            px-2 py-1.5 bg-secondary rounded-sm
+            px-2 py-1.5 bg-secondary rounded
             whitespace-pre-wrap break-words"
         >
           {resultText}

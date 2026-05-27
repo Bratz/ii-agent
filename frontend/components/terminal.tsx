@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -150,7 +150,7 @@ const Terminal = (
   return (
     <div
       className={clsx(
-        "glass-subtle border border-white/[0.06] shadow-sm p-4 h-[calc(100vh-178px)] rounded-xl overflow-auto",
+        "glass-subtle border border-white/[0.06] shadow-sm p-4 h-[calc(100vh-178px)] rounded-lg overflow-auto",
         className
       )}
     >

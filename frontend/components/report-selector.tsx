@@ -78,7 +78,7 @@ export function ReportSelector({ items, onGenerate, disabled = false }: ReportSe
   const allSelected = selected.size === items.length;
 
   return (
-    <div className="rounded-xl glass-medium border border-white/[0.06] overflow-hidden shadow-sm my-3 max-w-lg">
+    <div className="rounded-lg glass-medium border border-white/[0.06] overflow-hidden shadow-sm my-3 max-w-lg">
       {/* Header */}
       <div className="px-4 py-3 glass-medium border-b border-white/[0.06]">
         <div className="flex items-center justify-between">

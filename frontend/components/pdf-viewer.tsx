@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { ExternalLink, FileText, Loader2 } from "lucide-react";
@@ -17,7 +17,7 @@ export default function PdfViewer({ url }: PdfViewerProps) {
 
   if (!url) {
     return (
-      <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-xl overflow-hidden shadow-sm flex items-center justify-center text-muted-foreground">
+      <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-lg overflow-hidden shadow-sm flex items-center justify-center text-muted-foreground">
         <div className="text-center space-y-2">
           <FileText className="size-12 mx-auto opacity-30" />
           <p className="text-sm">No PDF open</p>
@@ -27,8 +27,8 @@ export default function PdfViewer({ url }: PdfViewerProps) {
   }
 
   return (
-    <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-xl overflow-hidden shadow-sm flex flex-col">
-      {/* Toolbar — glass-medium for interactive header */}
+    <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-lg overflow-hidden shadow-sm flex flex-col">
+      {/* Toolbar â€” glass-medium for interactive header */}
       <div className="flex items-center gap-2 px-3 py-2.5 glass-medium border-b border-white/[0.06] shrink-0">
         <div className="flex gap-1.5">
           <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
@@ -49,7 +49,7 @@ export default function PdfViewer({ url }: PdfViewerProps) {
             target="_blank"
             rel="noopener noreferrer"
             title="Open in new tab"
-            className="p-1.5 rounded-md hover:bg-white/[0.08] transition-colors"
+            className="p-1.5 rounded hover:bg-white/[0.08] transition-colors"
           >
             <ExternalLink className="h-4 w-4 text-foreground" />
           </a>
@@ -64,7 +64,7 @@ export default function PdfViewer({ url }: PdfViewerProps) {
         </div>
       )}
 
-      {/* PDF viewer — relative/absolute for guaranteed sizing */}
+      {/* PDF viewer â€” relative/absolute for guaranteed sizing */}
       <div className="flex-1 relative bg-black/80">
         <embed
           src={url}

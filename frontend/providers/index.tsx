@@ -2,6 +2,7 @@
 "use client";
 
 import { AppProgressBar as ProgressBar } from "next-nprogress-bar";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/sonner";
 import { useEffect } from "react";
 import "../app/github-markdown.css";
@@ -61,18 +62,20 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       themes={["light", "dark"]}
       disableTransitionOnChange
     >
-      <AGUIProvider>
-        <TooltipProvider>
-          <ProgressBar
-            height="2px"
-            color="#BAE9F4"
-            options={{ showSpinner: false }}
-            shallowRouting
-          />
-          {children}
-        </TooltipProvider>
-      </AGUIProvider>
-      <Toaster />
+      <MotionConfig reducedMotion="user">
+        <AGUIProvider>
+          <TooltipProvider>
+            <ProgressBar
+              height="2px"
+              color="var(--color-accent)"
+              options={{ showSpinner: false }}
+              shallowRouting
+            />
+            {children}
+          </TooltipProvider>
+        </AGUIProvider>
+        <Toaster />
+      </MotionConfig>
     </ThemeProvider>
   );
 }

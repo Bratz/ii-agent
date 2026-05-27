@@ -154,10 +154,10 @@ const ChatMessage = ({
                       return (
                         <div
                           key={`${message.id}-folder-${fileIndex}`}
-                          className="inline-block ml-auto bg-secondary text-secondary-foreground rounded-2xl px-4 py-3 border border-border shadow-sm"
+                          className="inline-block ml-auto bg-secondary text-secondary-foreground rounded-lg px-4 py-3 border border-border shadow-sm"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex items-center justify-center w-12 h-12 bg-primary rounded-xl">
+                            <div className="flex items-center justify-center w-12 h-12 bg-primary rounded-lg">
                               <Folder className="size-6 text-foreground" />
                             </div>
                             <div className="flex flex-col">
@@ -188,9 +188,9 @@ const ChatMessage = ({
                       return (
                         <div
                           key={`${message.id}-file-${fileIndex}`}
-                          className="inline-block ml-auto rounded-3xl overflow-hidden max-w-[320px]"
+                          className="inline-block ml-auto rounded-lg overflow-hidden max-w-[320px]"
                         >
-                          <div className="w-40 h-40 rounded-xl overflow-hidden">
+                          <div className="w-40 h-40 rounded-lg overflow-hidden">
                             <img
                               src={message.fileContents[fileName]}
                               alt={fileName}
@@ -208,11 +208,11 @@ const ChatMessage = ({
                     return (
                       <div
                         key={`${message.id}-file-${fileIndex}`}
-                        className="inline-block ml-auto bg-card text-foreground rounded-2xl px-4 py-3 border border-gray-700 shadow-sm"
+                        className="inline-block ml-auto bg-card text-foreground rounded-lg px-4 py-3 border border-gray-700 shadow-sm"
                       >
                         <div className="flex items-center gap-3">
                           <div
-                            className={`flex items-center justify-center w-12 h-12 ${bgColor} rounded-xl`}
+                            className={`flex items-center justify-center w-12 h-12 ${bgColor} rounded-lg`}
                           >
                             <IconComponent className="size-6 text-foreground" />
                           </div>

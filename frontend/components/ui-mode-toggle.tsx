@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +99,7 @@ export function UIModeToggle({ isCopilot = false, compact = false }: UIModeToggl
       animate={{ opacity: 1, scale: 1 }}
       className="relative"
     >
-      <div className="flex items-center gap-3 p-3 rounded-xl bg-card border border-border shadow-sm">
+      <div className="flex items-center gap-3 p-3 rounded-lg bg-card border border-border shadow-sm">
         <Label htmlFor="ui-mode" className="text-sm font-medium text-muted-foreground">
           UI Mode:
         </Label>
@@ -110,7 +110,7 @@ export function UIModeToggle({ isCopilot = false, compact = false }: UIModeToggl
               opacity: mode === 'traditional' ? 1 : 0.5,
               scale: mode === 'traditional' ? 1 : 0.95
             }}
-            className={`text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer select-none ${
+            className={`text-xs px-3 py-1.5 rounded transition-all cursor-pointer select-none ${
               mode === 'traditional' 
                 ? 'bg-background shadow-sm font-semibold text-foreground' 
                 : 'text-muted-foreground hover:text-foreground'
@@ -132,7 +132,7 @@ export function UIModeToggle({ isCopilot = false, compact = false }: UIModeToggl
               opacity: mode === 'agentic' ? 1 : 0.5,
               scale: mode === 'agentic' ? 1 : 0.95
             }}
-            className={`text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer select-none ${
+            className={`text-xs px-3 py-1.5 rounded transition-all cursor-pointer select-none ${
               mode === 'agentic' 
                 ? 'bg-background shadow-sm font-semibold text-foreground' 
                 : 'text-muted-foreground hover:text-foreground'

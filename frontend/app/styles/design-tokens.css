@@ -84,8 +84,6 @@
   --sidebar-accent-foreground:  var(--color-accent);
   --sidebar-border:             var(--color-border);
   --sidebar-ring:               var(--color-accent);
-
-  --radius: var(--radius);
 }
 
 /* ── Dark mode (option, not default) ─────────────────── */

@@ -1405,7 +1405,7 @@ const EnhancedROWBOATDashboard: React.FC<EnhancedROWBOATDashboardProps> = ({
       <div style={styles.header}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <Network size={24} style={{ color: '#0084ff' }} />
-          <h1 style={{ margin: 0, fontSize: '20px' }}>ROWBOAT Dashboard</h1>
+          <h1 style={{ margin: 0, fontSize: '20px' }}>Workflows</h1>
           <MCPStatusIndicator />
         </div>
         
@@ -1573,7 +1573,7 @@ const EnhancedROWBOATDashboard: React.FC<EnhancedROWBOATDashboardProps> = ({
               justifyContent: 'space-between',
               marginBottom: '16px'
             }}>
-              <h3 style={{ margin: 0 }}>ROWBOAT Help</h3>
+              <h3 style={{ margin: 0 }}>Workflows help</h3>
               <button
                 onClick={() => setShowHelp(false)}
                 style={{ 
@@ -1591,9 +1591,9 @@ const EnhancedROWBOATDashboard: React.FC<EnhancedROWBOATDashboardProps> = ({
               <section style={{ marginBottom: '20px' }}>
                 <h4 style={{ marginBottom: '8px' }}>Getting Started</h4>
                 <p style={{ color: '#ccc', margin: 0 }}>
-                  ROWBOAT is a multi-agent workflow system that allows you to create complex AI workflows
-                  using natural language descriptions. Agents can communicate via @mentions and pass
-                  control between each other.
+                  Workflows is a multi-agent system that lets you compose complex flows from natural-
+                  language descriptions. Agents communicate via @mentions and pass control between
+                  each other.
                 </p>
               </section>
               

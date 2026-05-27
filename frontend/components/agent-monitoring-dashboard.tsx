@@ -170,7 +170,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
       onClick={onClose}
     >
       <div 
-        className="w-full max-w-7xl h-[90vh] bg-background rounded-xl overflow-hidden shadow-2xl border border-border"
+        className="w-full max-w-7xl h-[90vh] bg-background rounded-lg overflow-hidden shadow-2xl border border-border"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="h-full overflow-auto">

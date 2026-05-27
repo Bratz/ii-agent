@@ -56,7 +56,7 @@ const darkTheme: Types.Theme = {
     AudioPlayer: {},
     Button: {
       "inline-flex": true, "items-center": true, "justify-center": true,
-      "whitespace-nowrap": true, "rounded-md": true, "text-base": true,
+      "whitespace-nowrap": true, "rounded": true, "text-base": true,
       "font-medium": true, "transition-colors": true,
       "focus-visible:outline-none": true, "focus-visible:ring-2": true,
       "focus-visible:ring-primary": true, "focus-visible:ring-offset-2": true,
@@ -78,7 +78,7 @@ const darkTheme: Types.Theme = {
     DateTimeInput: {
       container: { "flex": true, "flex-col": true, "gap-1.5": true },
       element: {
-        "rounded-md": true, "border": true, "border-white/20": true,
+        "rounded": true, "border": true, "border-white/20": true,
         "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true,
         "text-white": true, "placeholder:text-white/40": true,
       },
@@ -100,13 +100,13 @@ const darkTheme: Types.Theme = {
       backdrop: { "fixed": true, "inset-0": true, "bg-black/60": true, "z-50": true },
       element: {
         "bg-gray-900": true, "border": true, "border-white/10": true,
-        "rounded-xl": true, "p-6": true, "shadow-xl": true,
+        "rounded-lg": true, "p-6": true, "shadow-xl": true,
       },
     },
     MultipleChoice: {
       container: { "flex": true, "flex-col": true, "gap-2": true },
       element: {
-        "rounded-md": true, "border": true, "border-white/20": true,
+        "rounded": true, "border": true, "border-white/20": true,
         "bg-white/[0.06]": true, "px-3": true, "py-2": true,
         "text-base": true, "text-white/90": true, "cursor-pointer": true,
         "hover:bg-white/[0.12]": true, "transition-colors": true,
@@ -140,7 +140,7 @@ const darkTheme: Types.Theme = {
     TextField: {
       container: { "flex": true, "flex-col": true, "gap-1.5": true },
       element: {
-        "rounded-md": true, "border": true, "border-white/20": true,
+        "rounded": true, "border": true, "border-white/20": true,
         "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true,
         "text-white": true, "placeholder:text-white/40": true,
         "focus:outline-none": true, "focus:ring-2": true, "focus:ring-primary/50": true,
@@ -161,10 +161,10 @@ const darkTheme: Types.Theme = {
     h4: { "text-lg": true, "font-medium": true, "text-white/90": true },
     h5: { "text-base": true, "font-medium": true, "text-white/80": true },
     iframe: {},
-    input: { "rounded-md": true, "border": true, "border-white/20": true, "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true, "text-white": true },
+    input: { "rounded": true, "border": true, "border-white/20": true, "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true, "text-white": true },
     p: { "text-base": true, "text-white/80": true },
-    pre: { "bg-white/[0.06]": true, "rounded-md": true, "p-3": true, "overflow-x-auto": true, "text-sm": true, "text-white/90": true },
-    textarea: { "rounded-md": true, "border": true, "border-white/20": true, "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true, "text-white": true },
+    pre: { "bg-white/[0.06]": true, "rounded": true, "p-3": true, "overflow-x-auto": true, "text-sm": true, "text-white/90": true },
+    textarea: { "rounded": true, "border": true, "border-white/20": true, "bg-white/[0.08]": true, "px-3": true, "py-2": true, "text-base": true, "text-white": true },
     video: {},
   },
   markdown: {
@@ -482,7 +482,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="p-4 rounded-2xl backdrop-blur-xl bg-white/[0.04] border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+          className="p-4 rounded-lg backdrop-blur-xl bg-white/[0.04] border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
         >
           <LayoutGrid className="h-10 w-10 text-muted-foreground" />
         </motion.div>
@@ -526,7 +526,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-6 w-6 rounded-md hover:bg-white/[0.08] transition-colors"
+            className="h-6 w-6 rounded hover:bg-white/[0.08] transition-colors"
             onClick={handleClear}
             title="Clear surface"
           >

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+﻿import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import ReactFlow, {
   Node,
   Edge,
@@ -1617,7 +1617,7 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
                 <div key={i} className="bg-secondary p-3 rounded-lg">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-blue-400 font-medium">{step.agent}</span>
-                    <span className="text-muted-foreground text-sm">→</span>
+                    <span className="text-muted-foreground text-sm">â†’</span>
                     <span className="text-muted-foreground text-sm">{step.action}</span>
                   </div>
                   <div className="text-muted-foreground text-sm pl-4">{step.output}</div>
@@ -1741,7 +1741,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
     };
 
     try {
-      // Use createWorkflow (POST /workflows) — sends the full definition directly
+      // Use createWorkflow (POST /workflows) â€” sends the full definition directly
       const createdWorkflow = await api.createWorkflow(workflowDefinition);
 
       // Now it exists in the backend
@@ -1798,14 +1798,14 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Example: Create a customer support workflow that classifies incoming requests and routes them to billing or technical support agents based on the content..."
-                className="flex min-h-[120px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                className="flex min-h-[120px] w-full rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
                 rows={4}
               />
               
               <button
                 onClick={buildWorkflow}
                 disabled={isBuilding || !description.trim()}
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 mt-4"
+                className="inline-flex items-center justify-center rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 mt-4"
               >
                 {isBuilding ? (
                   <>
@@ -1859,7 +1859,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
                           )}
                           {event.type === 'edge' && (
                             <span className="text-orange-400">
-                              Connected: {event.data.from_agent} → {event.data.to_agent}
+                              Connected: {event.data.from_agent} â†’ {event.data.to_agent}
                             </span>
                           )}
                           {event.type === 'complete' && (
@@ -1894,7 +1894,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
         {createdWorkflow && (
           <div className="mt-6 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
             <h3 className="font-semibold mb-2 text-green-800 dark:text-green-400">
-              ✓ Created Workflow: {createdWorkflow.name}
+              âœ“ Created Workflow: {createdWorkflow.name}
             </h3>
             <p className="text-muted-foreground mb-4">{createdWorkflow.description}</p>
             <div className="space-y-2">
@@ -1942,7 +1942,7 @@ class ReactFlowErrorBoundary extends React.Component<
             <p className="text-muted-foreground">Failed to load workflow editor</p>
             <button
               onClick={() => this.setState({ hasError: false })}
-              className="mt-4 inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
+              className="mt-4 inline-flex items-center justify-center rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2"
             >
               Try Again
             </button>
@@ -2488,7 +2488,7 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
       <div className="flex-shrink-0 p-4 border-b border-white/[0.06] bg-secondary flex items-center justify-between">
         <h3 className="text-lg font-semibold flex items-center gap-2 text-white">
           <GitBranch className="text-blue-400" />
-          TCS BaNCS SWARM Visual Editor
+          Visual Editor
         </h3>
         <div className="flex items-center gap-2">
           <MCPStatusIndicator />
@@ -2753,7 +2753,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                   type="text"
                   value={localData.name}
                   onChange={(e) => handleChange('name', e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex h-10 w-full rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
 
@@ -2762,7 +2762,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                 <select
                   value={localData.role}
                   onChange={(e) => handleChange('role', e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 >
                   <option value="coordinator">Coordinator</option>
                   <option value="researcher">Researcher</option>
@@ -2780,7 +2780,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                   value={localData.instructions || ''}
                   onChange={(e) => handleChange('instructions', e.target.value)}
                   rows={4}
-                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
+                  className="flex min-h-[80px] w-full rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 resize-none"
                   placeholder="Enter agent instructions... Use @agentname to mention other agents"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
@@ -2809,7 +2809,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                 <select
                   value={localData.model || 'claude-3-opus-20240229'}
                   onChange={(e) => handleChange('model', e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 >
                   {isCustomModel && currentModel && (
                     <option value={currentModel}>{currentModel}</option>
@@ -2828,7 +2828,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                   <input
                     type="text"
                     placeholder="Enter custom model name"
-                    className="w-full mt-2 flex h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="w-full mt-2 flex h-10 rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     onChange={(e) => handleChange('model', e.target.value)}
                   />
                 )}
@@ -2845,7 +2845,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                       min="0"
                       max="2"
                       step="0.1"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      className="flex h-10 w-full rounded border border-input bg-background px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
@@ -2856,7 +2856,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                       onChange={(e) => handleChange('max_tokens', parseInt(e.target.value))}
                       min="1"
                       max="32000"
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      className="flex h-10 w-full rounded border border-input bg-background px-3 py-2 text-sm"
                     />
                   </div>
                 </div>
@@ -2867,7 +2867,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                 <select
                   value={localData.outputVisibility || 'user_facing'}
                   onChange={(e) => handleChange('outputVisibility', e.target.value as 'user_facing' | 'internal')}
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="user_facing">User Facing</option>
                   <option value="internal">Internal Only</option>
@@ -2911,7 +2911,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
 
               {/* Scrollable Tools List */}
               {(localData.tools || []).length > 0 && (
-                <div className="max-h-48 overflow-y-auto space-y-2 border border-border rounded-md p-2 bg-muted/20">
+                <div className="max-h-48 overflow-y-auto space-y-2 border border-border rounded p-2 bg-muted/20">
                   {(localData.tools || []).map((tool, index) => {
                     const isMCPTool = tool.startsWith('mcp:');
                     return (
@@ -2940,7 +2940,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
               )}
 
               {(localData.tools || []).length === 0 && (
-                <div className="text-sm text-muted-foreground text-center py-4 border border-dashed border-border rounded-md">
+                <div className="text-sm text-muted-foreground text-center py-4 border border-dashed border-border rounded">
                   No tools selected. Click "Add Tools" to add tools.
                 </div>
               )}
@@ -2976,7 +2976,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                   <select
                     value={localData.controlType || 'retain'}
                     onChange={(e) => handleChange('controlType', e.target.value)}
-                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm"
                   >
                     <option value="retain">Retain</option>
                     <option value="relinquish_to_parent">Relinquish to Parent</option>
@@ -3058,7 +3058,7 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
       const responseData = data.data;
       if (!responseData) return;
 
-      // Handle failed executions — show error to the user
+      // Handle failed executions â€” show error to the user
       if (!responseData.success) {
         const errorContent = responseData.error || responseData.response || 'Workflow execution failed (unknown error)';
         const errorMessage: ExecutionMessage = {
@@ -3262,13 +3262,13 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
             onChange={(e) => setInput(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && executeWorkflow()}
             placeholder="Enter your message..."
-            className="flex-1 h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="flex-1 h-10 rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             disabled={isExecuting}
           />
           <button
             onClick={executeWorkflow}
             disabled={isExecuting || !input.trim()}
-            className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4"
+            className="inline-flex items-center justify-center rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4"
           >
             {isExecuting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -3357,10 +3357,10 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
         <div className="flex-shrink-0 mb-4">
           <h1 className="text-3xl font-bold flex items-center gap-3">
             <Network className="text-primary" />
-            TCS BaNCS SWARM Studio
+            Workflow Studio
           </h1>
           <p className="text-muted-foreground mt-2">
-            AI Workflow System - Build, visualize, and execute AI agent workflows
+            Build, visualize, and execute agent workflows.
           </p>
         </div>
 
@@ -3371,7 +3371,7 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
             <select
               value={currentWorkflowId || ''}
               onChange={(e) => setCurrentWorkflowId(e.target.value)}
-              className="flex h-10 items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              className="flex h-10 items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
             >
               <option value="">Select a workflow...</option>
               {workflows.map((wf) => (

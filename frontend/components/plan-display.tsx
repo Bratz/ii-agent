@@ -47,7 +47,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
       className="bg-card text-card-foreground rounded-lg p-3 mb-4 border border-border shadow-sm"
     >
       <div 
-        className="flex items-center justify-between cursor-pointer p-2 -m-2 rounded-md bg-background/90 border-b border-border"
+        className="flex items-center justify-between cursor-pointer p-2 -m-2 rounded bg-background/90 border-b border-border"
         onClick={onToggle}
       >
         <div className="flex items-center gap-2">
@@ -77,7 +77,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.05 }}
-              className={`flex items-start gap-2 text-sm p-2 rounded-md border transition-colors ${getStepStatusColor(step.status)}`}
+              className={`flex items-start gap-2 text-sm p-2 rounded border transition-colors ${getStepStatusColor(step.status)}`}
             >
               <div className="mt-0.5 flex-shrink-0">{getStepIcon(step.status || 'pending')}</div>
               <div className="flex-1 min-w-0">

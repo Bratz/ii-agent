@@ -158,7 +158,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
               {/* Header */}
               <div className="p-4 border-b border-border flex items-center gap-3">
                 <button
-                  className="cursor-pointer flex items-center justify-center w-8 h-8 bg-accent hover:bg-accent/80 rounded-md transition-colors"
+                  className="cursor-pointer flex items-center justify-center w-8 h-8 bg-accent hover:bg-accent/80 rounded transition-colors"
                   onClick={toggleSidebar}
                 >
                   <PanelLeft className="h-5 w-5 text-accent-foreground" />
@@ -169,7 +169,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                     alt={getLogoAlt()}
                     width={24}
                     height={24}
-                    className="rounded-sm"
+                    className="rounded"
                     style={{ width: '24px', height: 'auto' }}
                   />
                   <span

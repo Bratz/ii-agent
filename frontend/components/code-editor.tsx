@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { editor } from "monaco-editor";
 import { Editor, Monaco } from "@monaco-editor/react";
@@ -263,7 +263,7 @@ const CodeEditor = ({
 
   return (
     <div
-      className={`flex flex-col h-[calc(100vh-178px)] rounded-xl border border-border shadow-sm overflow-hidden ${className}`}
+      className={`flex flex-col h-[calc(100vh-178px)] rounded-lg border border-border shadow-sm overflow-hidden ${className}`}
     >
       <div className="flex flex-1 h-full">
         {/* File Explorer */}

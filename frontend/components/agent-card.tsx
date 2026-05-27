@@ -55,6 +55,7 @@ export function AgentCard({ agent, onChat, onEdit, onDelete }: AgentCardProps) {
           onClick={() => onDelete(agent)}
           className="text-muted-foreground hover:text-destructive text-xs p-1 transition-colors flex-shrink-0"
           title="Delete agent"
+          aria-label="Delete agent"
         >
           ✕
         </button>

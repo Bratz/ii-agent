@@ -81,7 +81,7 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
         className="mb-3"
       >
         <div
-          className="flex items-center gap-2 px-3 py-2 rounded-xl overflow-x-auto scrollbar-none"
+          className="flex items-center gap-2 px-3 py-2 rounded-lg overflow-x-auto scrollbar-none"
           style={{
             background: "rgba(139, 92, 246, 0.04)",
             border: "1px solid rgba(139, 92, 246, 0.08)",

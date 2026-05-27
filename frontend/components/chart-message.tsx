@@ -1,4 +1,4 @@
-// components/chart-message.tsx
+﻿// components/chart-message.tsx
 import React from 'react';
 import {
   Chart as ChartJS,
@@ -474,7 +474,7 @@ export const ChartMessage: React.FC<{ chartData: ChartData }> = ({ chartData }) 
   
   // Single return statement
   return (
-    <div className="chart-container glass-medium rounded-xl p-6 my-4 border border-white/[0.06] shadow-sm hover:shadow-md transition-shadow duration-200">
+    <div className="chart-container glass-medium rounded-lg p-6 my-4 border border-white/[0.06] shadow-sm hover:shadow-md transition-shadow duration-200">
       <div style={{ width: '100%', height: 400 }}>
         <Chart
           key={chartId}

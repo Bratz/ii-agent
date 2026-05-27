@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useCallback } from "react";
 import Cookies from "js-cookie";
@@ -45,7 +45,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
       const result = await listAgents(ownerId);
       setAgents(result.agents);
     } catch {
-      // Silently fail — user just sees empty list
+      // Silently fail â€” user just sees empty list
     }
   }, [listAgents, ownerId]);
 
@@ -53,7 +53,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
     loadAgents();
   }, [loadAgents]);
 
-  // ── Handlers ──────────────────────────────────────────────────
+  // â”€â”€ Handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   const handleCreate = async (
     data: CreateAgentRequest,
@@ -103,7 +103,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
     setEditingAgent(undefined);
   };
 
-  // ── Render ────────────────────────────────────────────────────
+  // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   return (
     <div className="w-full max-w-4xl mx-auto mt-8">
@@ -141,7 +141,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
 
       {/* Agent grid */}
       {agents.length === 0 && !loading && !showForm && (
-        <div className="text-center py-12 text-muted-foreground text-sm glass-subtle rounded-xl">
+        <div className="text-center py-12 text-muted-foreground text-sm glass-subtle rounded-lg">
           No agents yet. Create one to get started, or use the sidebar.
         </div>
       )}

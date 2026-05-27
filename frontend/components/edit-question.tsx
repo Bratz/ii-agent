@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+﻿import { motion } from "framer-motion";
 import { ArrowUp } from "lucide-react";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
@@ -47,13 +47,13 @@ const EditQuestion = ({
       className={`w-full max-w-2xl z-50 ${className}`}
     >
       <motion.div
-        className="relative rounded-xl"
+        className="relative rounded-lg"
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
       >
         <Textarea
-          className={`w-full p-0 pb-[72px] rounded-xl text-lg focus-visible:ring-0 resize-none placeholder:text-muted-foreground bg-secondary border-none h-50 ${textareaClassName}`}
+          className={`w-full p-0 pb-[72px] rounded-lg text-lg focus-visible:ring-0 resize-none placeholder:text-muted-foreground bg-secondary border-none h-50 ${textareaClassName}`}
           placeholder={"Ask me anything..."}
           value={value}
           onChange={(e) => setValue(e.target.value)}
