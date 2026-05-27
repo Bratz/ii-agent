@@ -447,7 +447,7 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
       <Handle
         type="target"
         position={Position.Top}
-        style={{ background: 'hsl(var(--muted-foreground))', width: 8, height: 8 }}
+        style={{ background: 'var(--muted-foreground)', width: 8, height: 8 }}
         isConnectable={isConnectable}
       />
       
@@ -487,7 +487,7 @@ const EnhancedAgentNode: React.FC<NodeProps> = ({ data, isConnectable, selected 
       <Handle
         type="source"
         position={Position.Bottom}
-        style={{ background: 'hsl(var(--muted-foreground))', width: 8, height: 8 }}
+        style={{ background: 'var(--muted-foreground)', width: 8, height: 8 }}
         isConnectable={isConnectable}
       />
     </div>
@@ -959,7 +959,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
     },
     toolbar: {
       padding: '16px',
-      backgroundColor: 'hsl(var(--secondary))',
+      backgroundColor: 'var(--secondary)',
       borderBottom: '1px solid rgba(255,255,255,0.06)',
       display: 'flex',
       gap: '12px',
@@ -970,17 +970,17 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       flex: 1,
       minWidth: '300px',
       padding: '10px 16px',
-      backgroundColor: 'hsl(var(--muted))',
+      backgroundColor: 'var(--muted)',
       border: '1px solid rgba(255,255,255,0.1)',
       borderRadius: '8px',
-      color: 'hsl(var(--foreground))',
+      color: 'var(--foreground)',
       fontSize: '14px',
       outline: 'none',
     },
     button: {
       padding: '10px 20px',
-      backgroundColor: 'hsl(var(--primary))',
-      color: 'hsl(var(--primary-foreground))',
+      backgroundColor: 'var(--primary)',
+      color: 'var(--primary-foreground)',
       border: 'none',
       borderRadius: '8px',
       cursor: 'pointer',
@@ -993,8 +993,8 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
     },
     secondaryButton: {
       padding: '10px 20px',
-      backgroundColor: 'hsl(var(--secondary))',
-      color: 'hsl(var(--foreground))',
+      backgroundColor: 'var(--secondary)',
+      color: 'var(--foreground)',
       border: '1px solid rgba(255,255,255,0.1)',
       borderRadius: '8px',
       cursor: 'pointer',
@@ -1014,8 +1014,8 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       transition: 'all 0.2s',
     },
     panel: {
-      backgroundColor: 'hsl(var(--card))',
-      color: 'hsl(var(--foreground))',
+      backgroundColor: 'var(--card)',
+      color: 'var(--foreground)',
       padding: '20px',
       borderRadius: '12px',
       boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
@@ -1026,8 +1026,8 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       position: 'absolute' as const,
       bottom: '20px',
       left: '20px',
-      backgroundColor: 'hsl(var(--card))',
-      color: 'hsl(var(--foreground))',
+      backgroundColor: 'var(--card)',
+      color: 'var(--foreground)',
       padding: '16px',
       borderRadius: '12px',
       boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
@@ -1039,14 +1039,14 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
     progressBar: {
       width: '100%',
       height: '4px',
-      backgroundColor: 'hsl(var(--muted))',
+      backgroundColor: 'var(--muted)',
       borderRadius: '2px',
       overflow: 'hidden',
       marginTop: '8px',
     },
     progressFill: {
       height: '100%',
-      backgroundColor: 'hsl(var(--primary))',
+      backgroundColor: 'var(--primary)',
       transition: 'width 0.3s ease',
     },
     mcpBadge: {
@@ -1056,13 +1056,13 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       padding: '4px 8px',
       fontSize: '12px',
       borderRadius: '4px',
-      backgroundColor: 'hsl(var(--muted))',
+      backgroundColor: 'var(--muted)',
       border: '1px solid rgba(255,255,255,0.1)',
     },
   };
 
   const mcpStatusConfig = {
-    checking: { color: 'hsl(var(--muted-foreground))', text: 'Checking...', icon: <Loader2 className="animate-spin" size={12} /> },
+    checking: { color: 'var(--muted-foreground)', text: 'Checking...', icon: <Loader2 className="animate-spin" size={12} /> },
     connected: { color: '#10b981', text: 'Connected', icon: <CheckCircle size={12} /> },
     partial: { color: '#f59e0b', text: 'Partial', icon: <AlertCircle size={12} /> },
     disconnected: { color: '#ef4444', text: 'Disconnected', icon: <XCircle size={12} /> }
@@ -1089,12 +1089,12 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       </div>
 
       {/* Natural Language Input */}
-      <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.06)', backgroundColor: 'hsl(var(--background))' }}>
+      <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.06)', backgroundColor: 'var(--background)' }}>
         <h2 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles className="w-5 h-5 text-yellow-500" />
           Natural Language Workflow Builder
         </h2>
-        <p style={{ fontSize: '14px', color: 'hsl(var(--muted-foreground))', marginBottom: '12px' }}>
+        <p style={{ fontSize: '14px', color: 'var(--muted-foreground)', marginBottom: '12px' }}>
           Describe your workflow in plain English
         </p>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -1115,7 +1115,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
           />
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px' }}>
-          <div style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>
+          <div style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>
             Press Ctrl+Enter to build
           </div>
           <button 
@@ -1139,20 +1139,20 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
       </div>
 
       {/* Collapsible Canvas Area */}
-      <div style={{ flex: 1, backgroundColor: 'hsl(var(--background))', position: 'relative' }}>
+      <div style={{ flex: 1, backgroundColor: 'var(--background)', position: 'relative' }}>
         {/* Canvas Header/Toggle */}
         <button
           style={{
             width: '100%',
             padding: '12px 16px',
-            backgroundColor: isCanvasExpanded ? 'hsl(var(--secondary))' : 'hsl(var(--card))',
+            backgroundColor: isCanvasExpanded ? 'var(--secondary)' : 'var(--card)',
             border: 'none',
             borderBottom: '1px solid rgba(255,255,255,0.06)',
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            color: 'hsl(var(--foreground))',
+            color: 'var(--foreground)',
             transition: 'all 0.2s',
           }}
           onClick={() => setIsCanvasExpanded(!isCanvasExpanded)}
@@ -1168,7 +1168,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
             </div>
             <span style={{ fontWeight: '500' }}>Workflow Canvas</span>
             {nodes.length > 0 && (
-              <span style={{ fontSize: '14px', color: 'hsl(var(--muted-foreground))' }}>
+              <span style={{ fontSize: '14px', color: 'var(--muted-foreground)' }}>
                 ({nodes.length} agents, {edges.length} connections)
               </span>
             )}
@@ -1185,7 +1185,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                       height: '32px',
                       borderRadius: '50%',
                       backgroundColor: '#3b82f6',
-                      border: '2px solid hsl(var(--background))',
+                      border: '2px solid var(--background)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1204,8 +1204,8 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                       width: '32px',
                       height: '32px',
                       borderRadius: '50%',
-                      backgroundColor: 'hsl(var(--secondary))',
-                      border: '2px solid hsl(var(--background))',
+                      backgroundColor: 'var(--secondary)',
+                      border: '2px solid var(--background)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -1217,7 +1217,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                 )}
               </div>
             )}
-            <span style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>
+            <span style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>
               {isCanvasExpanded ? 'Click to collapse' : 'Click to expand'}
             </span>
           </div>
@@ -1225,7 +1225,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
 
         {/* Canvas Content */}
         {isCanvasExpanded && (
-          <div style={{ position: 'absolute', inset: 0, top: '49px', backgroundColor: 'hsl(var(--background))' }}>
+          <div style={{ position: 'absolute', inset: 0, top: '49px', backgroundColor: 'var(--background)' }}>
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -1238,8 +1238,8 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
               defaultViewport={{ x: 0, y: 0, zoom: 0.8 }}
             >
               <MiniMap
-                style={{ backgroundColor: 'hsl(var(--card))' }}
-                nodeColor="hsl(var(--primary))"
+                style={{ backgroundColor: 'var(--card)' }}
+                nodeColor="var(--primary)"
               />
               <Controls className="react-flow__controls" />
               <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="rgba(255,255,255,0.08)" />
@@ -1291,17 +1291,17 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                   </div>
                   
                   <div style={{ marginBottom: '12px' }}>
-                    <label style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>Test Input</label>
+                    <label style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>Test Input</label>
                     <input
                       type="text"
                       style={{
                         width: '100%',
                         padding: '8px',
                         marginTop: '4px',
-                        backgroundColor: 'hsl(var(--muted))',
+                        backgroundColor: 'var(--muted)',
                         border: '1px solid rgba(255,255,255,0.1)',
                         borderRadius: '4px',
-                        color: 'hsl(var(--foreground))',
+                        color: 'var(--foreground)',
                       }}
                       placeholder="Enter test message..."
                       value={testInput}
@@ -1311,9 +1311,9 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                   
                   <div style={{ fontSize: '13px' }}>
                     {testResults.trace.map((step: any, i: number) => (
-                      <div key={i} style={{ marginBottom: '8px', padding: '8px', backgroundColor: 'hsl(var(--muted))', borderRadius: '4px' }}>
-                        <strong style={{ color: 'hsl(var(--primary))' }}>{step.agent}:</strong> {step.action}
-                        <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: '12px', marginTop: '4px' }}>{step.output}</div>
+                      <div key={i} style={{ marginBottom: '8px', padding: '8px', backgroundColor: 'var(--muted)', borderRadius: '4px' }}>
+                        <strong style={{ color: 'var(--primary)' }}>{step.agent}:</strong> {step.action}
+                        <div style={{ color: 'var(--muted-foreground)', fontSize: '12px', marginTop: '4px' }}>{step.output}</div>
                       </div>
                     ))}
                   </div>
@@ -1326,7 +1326,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                   <h3 style={{ marginTop: 0, marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     Configure Agent
                     <button
-                      style={{ background: 'none', border: 'none', color: 'hsl(var(--foreground))', cursor: 'pointer', padding: '4px' }}
+                      style={{ background: 'none', border: 'none', color: 'var(--foreground)', cursor: 'pointer', padding: '4px' }}
                       onClick={() => setShowAgentConfig(false)}
                     >
                       <X size={16} />
@@ -1339,7 +1339,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                     return (
                       <>
                         <div style={{ marginBottom: '12px' }}>
-                          <label style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>Agent Name</label>
+                          <label style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>Agent Name</label>
                           <input
                             style={{ ...styles.naturalLanguageInput, marginTop: '4px' }}
                             type="text"
@@ -1349,7 +1349,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                         </div>
                         
                         <div style={{ marginBottom: '12px' }}>
-                          <label style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>Role</label>
+                          <label style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>Role</label>
                           <select
                             style={{ ...styles.naturalLanguageInput, marginTop: '4px' }}
                             value={node.data.role}
@@ -1367,7 +1367,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                         </div>
                         
                         <div style={{ marginBottom: '12px' }}>
-                          <label style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))' }}>Instructions</label>
+                          <label style={{ fontSize: '12px', color: 'var(--muted-foreground)' }}>Instructions</label>
                           <textarea
                             style={{ ...styles.naturalLanguageInput, minHeight: '100px', marginTop: '4px' }}
                             placeholder="Describe what this agent does..."
@@ -1417,7 +1417,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                                 fontSize: '12px',
                                 marginRight: '8px',
                                 padding: '4px 8px',
-                                backgroundColor: 'hsl(var(--muted))',
+                                backgroundColor: 'var(--muted)',
                                 borderRadius: '4px',
                                 display: 'inline-block',
                                 marginBottom: '4px'
@@ -1427,7 +1427,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                             ))}
                           </div>
                         ) : (
-                          <p style={{ fontSize: '12px', color: 'hsl(var(--muted-foreground))', fontStyle: 'italic' }}>
+                          <p style={{ fontSize: '12px', color: 'var(--muted-foreground)', fontStyle: 'italic' }}>
                             No APIs attached. Add tools via MCP servers above.
                           </p>
                         )}
@@ -1489,7 +1489,7 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
           top: '16px',
           right: '16px',
           width: '250px',
-          backgroundColor: 'hsl(var(--card))',
+          backgroundColor: 'var(--card)',
           border: '1px solid rgba(255,255,255,0.06)',
           borderRadius: '8px',
           padding: '16px',
@@ -1512,12 +1512,12 @@ const EnhancedLangGraphWorkflowDesigner: React.FC = () => {
                   }} />
                   <span>{server.name}</span>
                 </div>
-                <span style={{ color: 'hsl(var(--muted-foreground))' }}>{server.tools.length} tools</span>
+                <span style={{ color: 'var(--muted-foreground)' }}>{server.tools.length} tools</span>
               </div>
             ))}
           </div>
           {mcpStatus === 'partial' && (
-            <p style={{ fontSize: '11px', color: 'hsl(var(--muted-foreground))', marginTop: '8px', marginBottom: 0 }}>
+            <p style={{ fontSize: '11px', color: 'var(--muted-foreground)', marginTop: '8px', marginBottom: 0 }}>
               Status: Some servers unavailable
             </p>
           )}

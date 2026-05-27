@@ -18,7 +18,6 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import { Orbitron } from "next/font/google";
 import { useSearchParams } from "next/navigation";
 
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -51,9 +50,6 @@ const Terminal = dynamic(() => import("@/components/terminal"), {
   ssr: false,
 });
 
-const orbitron = Orbitron({
-  subsets: ["latin"],
-});
 
 export default function HomeContent() {
   const xtermRef = useRef<XTerm | null>(null);
@@ -431,7 +427,7 @@ export default function HomeContent() {
                   className="rounded-sm"
                   style={{ width: '24px', height: 'auto' }}
                 />
-                <h1 className={`font-semibold text-xl sm:text-xl ${orbitron.className}`}>
+                <h1 className="font-semibold text-xl sm:text-xl tracking-tight">
                   chatGBP
                 </h1>
               </motion.div>
@@ -769,7 +765,7 @@ export default function HomeContent() {
                   </motion.div>
                   
                   <motion.h1
-                    className={`text-4xl sm:text-3xl font-semibold text-center mb-8 ${orbitron.className}`}
+                    className="text-2xl sm:text-3xl font-semibold tracking-tight text-center mb-8"
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ delay: 0.2 }}

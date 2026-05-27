@@ -1,122 +1,148 @@
-/* Design Tokens - Centralized color and spacing system */
+/* ============================================================
+   Design tokens — single source of truth.
+   Banking-staff palette: warm paper neutrals, institutional navy.
+   Do NOT redeclare any of these variables in globals.css.
+   ============================================================ */
 
-/* Base Design Tokens */
 :root {
-  /* Semantic Color Tokens */
-  --color-white: oklch(1 0 0);
-  --color-black: oklch(0 0 0);
+  /* ── Neutrals (light) ──────────────────────────────── */
+  --color-bg:          oklch(0.985 0.003 80);    /* warm paper */
+  --color-surface:     oklch(1 0 0);              /* pure white panels */
+  --color-surface-alt: oklch(0.97 0.003 80);     /* zebra rows, muted blocks */
+  --color-ink:         oklch(0.20 0.008 250);    /* primary text */
+  --color-ink-2:       oklch(0.38 0.008 250);    /* secondary text */
+  --color-muted:       oklch(0.54 0.01 250);     /* placeholder, meta */
+  --color-border:      oklch(0.90 0.005 250);    /* hairline */
+  --color-border-2:    oklch(0.84 0.005 250);    /* stronger hairline */
 
-  /* Gray Scale */
-  --color-gray-50: oklch(0.985 0 0);
-  --color-gray-100: oklch(0.97 0 0);
-  --color-gray-200: oklch(0.922 0 0);
-  --color-gray-300: oklch(0.708 0 0);
-  --color-gray-400: oklch(0.556 0 0);
-  --color-gray-500: oklch(0.439 0 0);
-  --color-gray-600: oklch(0.269 0 0);
-  --color-gray-700: oklch(0.205 0 0);
-  --color-gray-800: oklch(0.145 0 0);
-  --color-gray-900: oklch(0.05 0 0);
+  /* ── Accent (single institutional navy) ────────────── */
+  --color-accent:      oklch(0.34 0.075 245);
+  --color-accent-fg:   oklch(0.985 0.003 80);
+  --color-accent-bg:   oklch(0.955 0.018 245);    /* subtle tint */
 
-  /* Brand Colors */
-  --color-brand-primary: oklch(0.488 0.243 264.376);
-  --color-brand-secondary: oklch(0.696 0.17 162.48);
+  /* ── Semantic ───────────────────────────────────────── */
+  --color-success:     oklch(0.45 0.08 145);
+  --color-success-bg:  oklch(0.955 0.025 145);
+  --color-warn:        oklch(0.62 0.13 75);
+  --color-warn-bg:     oklch(0.965 0.04 80);
+  --color-danger:      oklch(0.46 0.15 28);
+  --color-danger-bg:   oklch(0.96 0.02 28);
 
-  /* Semantic Colors */
-  --color-danger-light: oklch(0.637 0.237 25.331);
-  --color-danger-dark: oklch(0.577 0.245 27.325);
-  --color-danger-darker: oklch(0.396 0.141 25.723);
+  /* ── Radii (small, conservative) ────────────────────── */
+  --radius-sm: 2px;
+  --radius:    3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;       /* reserve for top-level surfaces only */
 
-  --color-warning-light: oklch(0.828 0.189 84.429);
-  --color-warning-dark: oklch(0.769 0.188 70.08);
+  /* ── Typography ─────────────────────────────────────── */
+  --font-sans: var(--font-geist-sans, "Inter", system-ui, sans-serif);
+  --font-mono: var(--font-geist-mono, "JetBrains Mono", ui-monospace, monospace);
 
-  --color-info-light: oklch(0.6 0.118 184.704);
-  --color-info-dark: oklch(0.488 0.243 264.376);
+  --font-size-xs:   0.6875rem;  /* 11px — labels, meta */
+  --font-size-sm:   0.8125rem;  /* 13px — body, chat, table cells */
+  --font-size-base: 0.9375rem;  /* 15px — section titles */
+  --font-size-lg:   1.0625rem;  /* 17px — emphasised body */
+  --font-size-xl:   1.375rem;   /* 22px — page titles */
+  --font-size-2xl:  1.75rem;    /* 28px — hero */
 
-  --color-success-light: oklch(0.696 0.17 162.48);
-  --color-success-dark: oklch(0.398 0.07 227.392);
+  --line-tight:   1.2;
+  --line-normal:  1.5;
+  --line-relaxed: 1.6;
+  --tracking-tight: -0.01em;
+  --tracking-label: 0.08em;
 
-  /* Spacing */
-  --spacing-base: 0.625rem;
-  --radius-sm: calc(var(--spacing-base) - 4px);
-  --radius-md: calc(var(--spacing-base) - 2px);
-  --radius-lg: var(--spacing-base);
-  --radius-xl: calc(var(--spacing-base) + 4px);
+  /* ── Elevation (single tier, no glass) ─────────────── */
+  --shadow-1: 0 1px 0 var(--color-border);
+  --shadow-2: 0 1px 2px oklch(0 0 0 / 0.06), 0 0 0 1px var(--color-border);
 
-  /* Typography */
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* ── Map shadcn aliases onto the new tokens ────────── */
+  --background:           var(--color-bg);
+  --foreground:           var(--color-ink);
+  --card:                 var(--color-surface);
+  --card-foreground:      var(--color-ink);
+  --popover:              var(--color-surface);
+  --popover-foreground:   var(--color-ink);
+  --primary:              var(--color-accent);
+  --primary-foreground:   var(--color-accent-fg);
+  --secondary:            var(--color-surface-alt);
+  --secondary-foreground: var(--color-ink);
+  --muted:                var(--color-surface-alt);
+  --muted-foreground:     var(--color-muted);
+  --accent:               var(--color-accent-bg);
+  --accent-foreground:    var(--color-accent);
+  --destructive:          var(--color-danger);
+  --destructive-foreground: var(--color-surface);
+  --border:               var(--color-border);
+  --input:                var(--color-border-2);
+  --ring:                 var(--color-accent);
+
+  --sidebar:                    var(--color-surface-alt);
+  --sidebar-foreground:         var(--color-ink-2);
+  --sidebar-primary:            var(--color-accent);
+  --sidebar-primary-foreground: var(--color-accent-fg);
+  --sidebar-accent:             var(--color-accent-bg);
+  --sidebar-accent-foreground:  var(--color-accent);
+  --sidebar-border:             var(--color-border);
+  --sidebar-ring:               var(--color-accent);
+
+  --radius: var(--radius);
 }
 
-/* Light Theme Mapping */
-:root {
-  /* Core UI Colors */
-  --background: var(--color-white);
-  --foreground: var(--color-gray-800);
-
-  /* Component Colors */
-  --card: var(--color-white);
-  --card-foreground: var(--color-gray-800);
-
-  --popover: var(--color-white);
-  --popover-foreground: var(--color-gray-800);
-
-  --primary: var(--color-gray-700);
-  --primary-foreground: var(--color-gray-50);
-
-  --secondary: var(--color-gray-100);
-  --secondary-foreground: var(--color-gray-700);
-
-  --muted: var(--color-gray-100);
-  --muted-foreground: var(--color-gray-400);
-
-  --accent: var(--color-gray-100);
-  --accent-foreground: var(--color-gray-700);
-
-  /* Semantic Colors */
-  --destructive: var(--color-danger-dark);
-  --destructive-foreground: var(--color-danger-dark);
-
-  /* Form & Interactive */
-  --border: var(--color-gray-200);
-  --input: var(--color-gray-200);
-  --ring: var(--color-gray-300);
-
-  /* Layout */
-  --radius: var(--spacing-base);
-}
-
-/* Dark Theme Mapping */
+/* ── Dark mode (option, not default) ─────────────────── */
 .dark {
-  /* Core UI Colors */
-  --background: var(--color-gray-800);
-  --foreground: var(--color-gray-50);
+  --color-bg:          oklch(0.18 0.008 250);
+  --color-surface:     oklch(0.22 0.008 250);
+  --color-surface-alt: oklch(0.25 0.008 250);
+  --color-ink:         oklch(0.97 0.003 80);
+  --color-ink-2:       oklch(0.78 0.008 250);
+  --color-muted:       oklch(0.60 0.01 250);
+  --color-border:      oklch(0.32 0.008 250);
+  --color-border-2:    oklch(0.40 0.008 250);
 
-  /* Component Colors */
-  --card: var(--color-gray-800);
-  --card-foreground: var(--color-gray-50);
+  --color-accent:      oklch(0.72 0.10 245);
+  --color-accent-fg:   oklch(0.16 0.012 250);
+  --color-accent-bg:   oklch(0.28 0.04 245);
 
-  --popover: var(--color-gray-800);
-  --popover-foreground: var(--color-gray-50);
+  --color-success-bg:  oklch(0.26 0.04 145);
+  --color-warn-bg:     oklch(0.30 0.06 75);
+  --color-danger-bg:   oklch(0.28 0.06 28);
 
-  --primary: var(--color-gray-50);
-  --primary-foreground: var(--color-gray-700);
+  /* Re-map shadcn aliases for dark */
+  --background:         var(--color-bg);
+  --foreground:         var(--color-ink);
+  --card:               var(--color-surface);
+  --card-foreground:    var(--color-ink);
+  --popover:            var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary:            var(--color-accent);
+  --primary-foreground: var(--color-accent-fg);
+  --secondary:          var(--color-surface-alt);
+  --muted:              var(--color-surface-alt);
+  --muted-foreground:   var(--color-muted);
+  --accent:             var(--color-accent-bg);
+  --accent-foreground:  var(--color-accent);
+  --destructive:        oklch(0.65 0.18 28);
+  --destructive-foreground: var(--color-surface);
+  --border:             var(--color-border);
+  --input:              var(--color-border-2);
+  --ring:               var(--color-accent);
 
-  --secondary: var(--color-gray-600);
-  --secondary-foreground: var(--color-gray-50);
+  --sidebar:                    var(--color-surface);
+  --sidebar-foreground:         var(--color-ink-2);
+  --sidebar-primary:            var(--color-accent);
+  --sidebar-primary-foreground: var(--color-accent-fg);
+  --sidebar-accent:             var(--color-accent-bg);
+  --sidebar-accent-foreground:  var(--color-accent);
+  --sidebar-border:             var(--color-border);
+  --sidebar-ring:               var(--color-accent);
+}
 
-  --muted: var(--color-gray-600);
-  --muted-foreground: var(--color-gray-300);
-
-  --accent: var(--color-gray-600);
-  --accent-foreground: var(--color-gray-50);
-
-  /* Semantic Colors */
-  --destructive: var(--color-danger-darker);
-  --destructive-foreground: var(--color-danger-light);
-
-  /* Form & Interactive */
-  --border: var(--color-gray-600);
-  --input: var(--color-gray-600);
-  --ring: var(--color-gray-500);
+/* ── Reduced motion: global guardrail ───────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -6,40 +6,24 @@
     text-wrap: balance;
   }
   
-  /* Gradient Utilities */
-  .bg-gradient-skyblue-lavender {
-    background: linear-gradient(
-      0deg,
-      hsla(193, 65%, 83%, 1) 24%,
-      hsla(284, 71%, 82%, 1) 80%
-    );
+  /* ── Flat surface tiers (no glass, hairline borders) ──── */
+  .surface-1 {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
   }
-  
-  /* Additional Gradient Presets */
-  .bg-gradient-primary {
-    background: linear-gradient(
-      135deg,
-      var(--primary) 0%,
-      var(--primary-foreground) 100%
-    );
+  .surface-2 {
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
   }
-  
-  .bg-gradient-brand {
-    background: linear-gradient(
-      135deg,
-      var(--color-brand-primary) 0%,
-      var(--color-brand-secondary) 100%
-    );
+  .surface-floating {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-2);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-2);
   }
-  
-  .bg-gradient-dark {
-    background: linear-gradient(
-      180deg,
-      var(--background) 0%,
-      var(--muted) 100%
-    );
-  }
-  
+
   /* Scrollbar Styling */
   .scrollbar-thin {
     scrollbar-width: thin;
@@ -89,19 +73,9 @@
     aspect-ratio: 3 / 4;
   }
   
-  /* Glass Morphism Effect */
-  .glassmorphism {
-    background: rgba(255, 255, 255, 0.05);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  
-  .glassmorphism-dark {
-    background: rgba(0, 0, 0, 0.05);
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(0, 0, 0, 0.1);
-  }
-  
+  /* Glassmorphism removed — banking palette uses flat surfaces with hairline
+     borders. Use .surface-1 / .surface-2 / .surface-floating above. */
+
   /* Loading States */
   .skeleton {
     background: linear-gradient(

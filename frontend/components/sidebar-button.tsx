@@ -11,15 +11,10 @@ import { useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Orbitron } from "next/font/google";
 import { brandingConfig, getLogoAlt } from "@/config/branding";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 const MAX_RECENT_SESSIONS = 5;
-
-const orbitron = Orbitron({
-  subsets: ["latin"],
-});
 
 interface SidebarButtonProps {
   className?: string;
@@ -178,7 +173,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                     style={{ width: '24px', height: 'auto' }}
                   />
                   <span
-                    className={`text-foreground text-lg font-serif ${orbitron.className}`}
+                    className="text-foreground text-lg font-semibold tracking-tight"
                   >
                     {brandingConfig.agentName}
                   </span>
