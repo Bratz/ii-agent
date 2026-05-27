@@ -141,7 +141,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
 
       {/* Agent grid */}
       {agents.length === 0 && !loading && !showForm && (
-        <div className="text-center py-12 text-muted-foreground text-sm glass-subtle rounded-lg">
+        <div className="text-center py-12 text-muted-foreground text-sm surface-2">
           No agents yet. Create one to get started, or use the sidebar.
         </div>
       )}

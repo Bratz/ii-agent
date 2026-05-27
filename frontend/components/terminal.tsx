@@ -150,7 +150,7 @@ const Terminal = (
   return (
     <div
       className={clsx(
-        "glass-subtle border border-white/[0.06] shadow-sm p-4 h-[calc(100vh-178px)] rounded-lg overflow-auto",
+        "surface-2 shadow-sm p-4 h-[calc(100vh-178px)] overflow-auto",
         className
       )}
     >

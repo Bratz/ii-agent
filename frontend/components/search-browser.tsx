@@ -15,9 +15,9 @@ const SearchBrowser = ({
 
   return (
     <div
-      className={`h-[calc(100vh-178px)] flex rounded-lg flex-col overflow-hidden glass-subtle border border-white/[0.06] shadow-sm ${className}`}
+      className={`h-[calc(100vh-178px)] flex rounded-lg flex-col overflow-hidden surface-2 shadow-sm ${className}`}
     >
-      <div className="flex items-center gap-3 px-3 py-2.5 glass-medium border-b border-white/[0.06]">
+      <div className="flex items-center gap-3 px-3 py-2.5 surface-1 border-b border-white/[0.06]">
         <div className="flex items-center gap-1.5">
           <div className="flex gap-1.5">
             <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />

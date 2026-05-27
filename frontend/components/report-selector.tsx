@@ -78,9 +78,9 @@ export function ReportSelector({ items, onGenerate, disabled = false }: ReportSe
   const allSelected = selected.size === items.length;
 
   return (
-    <div className="rounded-lg glass-medium border border-white/[0.06] overflow-hidden shadow-sm my-3 max-w-lg">
+    <div className="surface-1 overflow-hidden shadow-sm my-3 max-w-lg">
       {/* Header */}
-      <div className="px-4 py-3 glass-medium border-b border-white/[0.06]">
+      <div className="px-4 py-3 surface-1 border-b border-white/[0.06]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-muted-foreground" />
@@ -158,7 +158,7 @@ export function ReportSelector({ items, onGenerate, disabled = false }: ReportSe
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-3 glass-subtle border-t border-white/[0.06]">
+      <div className="px-4 py-3 surface-2 border-t border-white/[0.06]">
         <button
           onClick={handleGenerate}
           disabled={selected.size === 0 || isGenerating || disabled}

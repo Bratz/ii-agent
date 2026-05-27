@@ -218,12 +218,12 @@ export function AgentForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col glass-strong rounded-lg
+      className="flex flex-col surface-floating
                  shadow-2xl overflow-hidden"
       style={{ maxHeight: "calc(100vh - 120px)" }}
     >
       {/* â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 glass-medium">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-border/50 surface-1">
         <h2 className="text-lg font-semibold text-foreground tracking-tight">
           {isEdit ? "Edit Agent" : "Create Your Agent"}
         </h2>
@@ -248,7 +248,7 @@ export function AgentForm({
       </div>
 
       {/* â”€â”€ Tab Bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="flex border-b border-border/50 glass-subtle">
+      <div className="flex border-b border-border/50 surface-2">
         {TABS.map((tab) => (
           <button
             key={tab.id}

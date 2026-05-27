@@ -17,7 +17,7 @@ export default function PdfViewer({ url }: PdfViewerProps) {
 
   if (!url) {
     return (
-      <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-lg overflow-hidden shadow-sm flex items-center justify-center text-muted-foreground">
+      <div className="h-[calc(100vh-178px)] surface-2 overflow-hidden shadow-sm flex items-center justify-center text-muted-foreground">
         <div className="text-center space-y-2">
           <FileText className="size-12 mx-auto opacity-30" />
           <p className="text-sm">No PDF open</p>
@@ -27,9 +27,9 @@ export default function PdfViewer({ url }: PdfViewerProps) {
   }
 
   return (
-    <div className="h-[calc(100vh-178px)] glass-subtle border border-white/[0.06] rounded-lg overflow-hidden shadow-sm flex flex-col">
-      {/* Toolbar â€” glass-medium for interactive header */}
-      <div className="flex items-center gap-2 px-3 py-2.5 glass-medium border-b border-white/[0.06] shrink-0">
+    <div className="h-[calc(100vh-178px)] surface-2 overflow-hidden shadow-sm flex flex-col">
+      {/* Toolbar â€” surface-1 for interactive header */}
+      <div className="flex items-center gap-2 px-3 py-2.5 surface-1 border-b border-white/[0.06] shrink-0">
         <div className="flex gap-1.5">
           <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
           <div className="w-3 h-3 rounded-full bg-[#febc2e]" />

@@ -527,7 +527,7 @@ export const StructuredWorkflowBuilder: React.FC<{
       )}
 
       {/* Step content */}
-      <div className="glass-medium border border-white/[0.06] rounded-lg shadow-lg p-6">
+      <div className="surface-1 shadow-lg p-6">
         {renderStep()}
       </div>
     </div>
@@ -821,7 +821,7 @@ const ConfigureStep: React.FC<{
         <h3 className="font-medium mb-3">Agents</h3>
         <div className="space-y-3">
           {state.workflow.agents.map((agent, index) => (
-            <div key={`agent-config-${agent.name}-${index}`} className="border border-white/[0.06] rounded-lg p-4">
+            <div key={`agent-config-${agent.name}-${index}`} className="rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
                 <h4 className="font-medium flex items-center gap-2">
                   <Bot className="w-4 h-4" />
@@ -1046,7 +1046,7 @@ const FinalizeStep: React.FC<{
 
       {/* Auto-Test Results */}
       {testResults.length > 0 && (
-        <div className="glass-medium border border-white/[0.06] rounded-lg p-4 space-y-2">
+        <div className="surface-1 p-4 space-y-2">
           <div className="flex items-center justify-between mb-2">
             <h3 className="font-medium text-sm flex items-center gap-2">
               <Play className="w-4 h-4" />
