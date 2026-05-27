@@ -2,6 +2,7 @@
 
 import React from "react";
 import { AgentDefinition } from "@/typings/agent";
+import { Button } from "@/components/ui/button";
 
 interface AgentCardProps {
   agent: AgentDefinition;
@@ -85,21 +86,22 @@ export function AgentCard({ agent, onChat, onEdit, onDelete }: AgentCardProps) {
 
       {/* Actions */}
       <div className="flex gap-2 mt-auto pt-2 border-t border-border/30">
-        <button
+        <Button
+          variant="default"
+          size="sm"
+          className="flex-1"
           onClick={() => onChat(agent)}
-          className="flex-1 px-3 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground
-                     hover:bg-primary/90 transition-colors font-medium shadow-sm shadow-primary/20"
         >
           Chat
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
           onClick={() => onEdit(agent)}
-          className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-border
-                     text-muted-foreground hover:border-primary/50 hover:text-foreground
-                     transition-colors"
         >
           Edit
-        </button>
+        </Button>
       </div>
     </div>
   );

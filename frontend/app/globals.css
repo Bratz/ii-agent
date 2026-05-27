@@ -52,13 +52,18 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  /* Semantic tones (Tailwind utilities: bg-success, text-warn, border-danger) */
-  --color-success:    var(--color-success);
-  --color-success-bg: var(--color-success-bg);
-  --color-warn:       var(--color-warn);
-  --color-warn-bg:    var(--color-warn-bg);
-  --color-danger:     var(--color-danger);
-  --color-danger-bg:  var(--color-danger-bg);
+  /* Semantic tones — literal oklch values mirror design-tokens.css :root.
+     (Can't self-reference inside @theme — that was the F-03 bug repeated.)
+     The .dark block in design-tokens.css overrides the -bg variants for
+     dark mode; the cascade reaches these tokens since Tailwind compiles
+     @theme into :root. Tailwind generates: bg-success, text-warn,
+     border-danger, bg-success-bg, bg-warn-bg, bg-danger-bg, etc. */
+  --color-success:    oklch(0.45 0.08 145);
+  --color-success-bg: oklch(0.955 0.025 145);
+  --color-warn:       oklch(0.62 0.13 75);
+  --color-warn-bg:    oklch(0.965 0.04 80);
+  --color-danger:     oklch(0.46 0.15 28);
+  --color-danger-bg:  oklch(0.96 0.02 28);
 
   /* Radius tokens (literal values — variables live in design-tokens.css) */
   --radius-sm: 2px;
@@ -102,12 +107,15 @@
     @apply font-sans font-semibold;
   }
 
-  h1 { @apply text-4xl; }
-  h2 { @apply text-3xl; }
-  h3 { @apply text-2xl; }
-  h4 { @apply text-xl; }
-  h5 { @apply text-lg; }
-  h6 { @apply text-base; }
+  /* Banking type scale — bare headings (markdown, embedded HTML) inherit
+     bank density. Components override with explicit text-* utilities at
+     usage sites. Sizes come from design-tokens.css. */
+  h1 { font-size: var(--font-size-2xl); line-height: var(--line-tight); }   /* 28px */
+  h2 { font-size: var(--font-size-xl);  line-height: var(--line-tight); }   /* 22px */
+  h3 { font-size: var(--font-size-lg);  line-height: var(--line-normal); }  /* 17px */
+  h4 { font-size: var(--font-size-base); line-height: var(--line-normal); } /* 15px */
+  h5 { font-size: var(--font-size-sm);   line-height: var(--line-normal); } /* 13px */
+  h6 { font-size: var(--font-size-xs);   line-height: var(--line-normal); } /* 11px */
 
   /* Links */
   a {
