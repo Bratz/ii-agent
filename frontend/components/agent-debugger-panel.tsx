@@ -174,7 +174,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
   return (
     <div className="fixed bottom-0 left-0 right-0 h-96 bg-card border-t border-border shadow-2xl z-50 flex flex-col animate-in slide-in-from-bottom-4">
       {/* Header */}
-      <div className="flex items-center justify-between p-3 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
+      <div className="flex items-center justify-between p-3 border-b border-border bg-card">
         <div className="flex items-center gap-2">
           <Brain className="h-5 w-5 text-primary" />
           <span className="text-foreground font-semibold">Agent Debugger</span>

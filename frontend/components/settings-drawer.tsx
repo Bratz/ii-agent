@@ -142,7 +142,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
   return (
     <>
       {isOpen && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[55]" onClick={onClose} />
+        <div className="fixed inset-0 bg-black/60 z-[55]" onClick={onClose} />
       )}
       <div
         className={`fixed top-0 right-0 h-full w-[400px] bg-background border-l border-border z-[60] shadow-2xl overflow-auto transition-transform duration-300 ease-out ${

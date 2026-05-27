@@ -39,6 +39,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-border-2: oklch(0.84 0.005 250);
   --color-input: var(--input);
   --color-ring: var(--ring);
   

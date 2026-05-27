@@ -65,9 +65,7 @@ const darkTheme: Types.Theme = {
       "h-9": true, "px-4": true, "py-2": true, "gap-2": true,
     },
     Card: {
-      "rounded-lg": true, "border": true, "border-white/10": true,
-      "bg-white/[0.06]": true, "backdrop-blur-sm": true, "p-4": true,
-      "shadow-md": true,
+      "surface-1": true, "p-4": true, "shadow-md": true,
     },
     Column: { "flex": true, "flex-col": true, "gap-2": true },
     CheckBox: {
@@ -482,7 +480,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="p-4 rounded-lg backdrop-blur-xl bg-white/[0.04] border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+          className="p-4 rounded-lg bg-white/[0.04] border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
         >
           <LayoutGrid className="h-10 w-10 text-muted-foreground" />
         </motion.div>
@@ -513,13 +511,13 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         className="h-full flex flex-col"
       >
         {/* Surface header â€” glassmorphism bar */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.08] backdrop-blur-xl bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.08] bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-primary animate-pulse shadow-[0_0_6px_rgba(96,165,250,0.5)]" />
             <span className="text-xs font-medium text-muted-foreground truncate max-w-[200px]">
               {a2uiSurfaceId}
             </span>
-            <span className="text-[10px] text-muted-foreground/50 backdrop-blur-sm bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded">
+            <span className="text-[10px] text-muted-foreground/50 bg-white/[0.06] border border-white/[0.08] px-1.5 py-0.5 rounded">
               A2UI v0.9
             </span>
           </div>
@@ -535,7 +533,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         </div>
 
         {/* A2UI Renderer â€” glassmorphism content area */}
-        <div className="flex-1 overflow-auto p-4 backdrop-blur-md bg-white/[0.02]">
+        <div className="flex-1 overflow-auto p-4 bg-white/[0.02]">
           <ThemeProvider theme={darkTheme}>
             <A2UIProvider
               // @ts-ignore â€” onAction may be a top-level prop depending on version

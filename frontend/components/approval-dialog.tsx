@@ -59,7 +59,7 @@ export default function ApprovalDialog({ sendMessage }: ApprovalDialogProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
             className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-full max-w-lg
-                        ${colors.bg} ${colors.border} border rounded-lg p-5 shadow-2xl backdrop-blur-sm`}
+                        ${colors.bg} ${colors.border} border rounded-lg p-5 shadow-2xl`}
           >
             {/* Header */}
             <div className="flex items-center gap-3 mb-3">
