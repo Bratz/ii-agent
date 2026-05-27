@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react';
+﻿import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { 
   Plus, Trash2, Settings, Play, Save, Eye, EyeOff, 
   ChevronRight, Sparkles, Users, Wrench, FileText, 
@@ -481,9 +481,9 @@ export const StructuredWorkflowBuilder: React.FC<{
               <div className={`
                 w-10 h-10 rounded-full flex items-center justify-center
                 ${state.currentStep === step 
-                  ? 'bg-blue-600 text-white' 
+                  ? 'bg-primary text-white' 
                   : index < ['describe', 'review-actions', 'configure', 'finalize'].indexOf(state.currentStep)
-                    ? 'bg-green-500 text-white'
+                    ? 'bg-success text-white'
                     : 'bg-muted text-muted-foreground'
                 }
               `}>
@@ -495,7 +495,7 @@ export const StructuredWorkflowBuilder: React.FC<{
               {index < 3 && (
                 <div className={`w-24 h-1 mx-2 ${
                   index < ['describe', 'review-actions', 'configure', 'finalize'].indexOf(state.currentStep)
-                    ? 'bg-green-500'
+                    ? 'bg-success'
                     : 'bg-muted'
                 }`} />
               )}
@@ -512,14 +512,14 @@ export const StructuredWorkflowBuilder: React.FC<{
 
       {/* Error display */}
       {state.error && (
-        <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 mt-0.5" />
+        <div className="mb-6 p-4 bg-danger-bg border border-danger rounded-lg flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-danger mt-0.5" />
           <div className="flex-1">
-            <p className="text-red-700 dark:text-red-300">{state.error}</p>
+            <p className="text-danger dark:text-danger">{state.error}</p>
           </div>
           <button 
             onClick={() => setState(prev => ({ ...prev, error: null }))}
-            className="text-red-500 hover:text-red-700"
+            className="text-danger hover:text-danger"
           >
             <X className="w-4 h-4" />
           </button>
@@ -544,7 +544,7 @@ const DescribeStep: React.FC<{
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
-          <MessageSquare className="w-6 h-6 text-blue-600" />
+          <MessageSquare className="w-6 h-6 text-primary" />
           Describe Your Workflow
         </h2>
         <p className="text-muted-foreground">
@@ -557,16 +557,16 @@ const DescribeStep: React.FC<{
         <textarea
           value={state.description}
           onChange={(e) => setState(prev => ({ ...prev, description: e.target.value }))}
-          className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 min-h-[150px]"
+          className="w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-primary min-h-[150px]"
           placeholder="Example: Create a customer support system with agents for triaging inquiries, handling billing issues, and providing technical support. The system should route customers to the appropriate specialist based on their needs."
           disabled={state.isGenerating}
         />
       </div>
 
-      <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+      <div className="bg-accent p-4 rounded-lg">
         <div className="flex items-start gap-3">
-          <Info className="w-5 h-5 text-blue-600 mt-0.5" />
-          <div className="text-sm text-blue-700 dark:text-blue-300">
+          <Info className="w-5 h-5 text-primary mt-0.5" />
+          <div className="text-sm text-primary dark:text-primary">
             <p className="font-medium mb-1">Tips for better results:</p>
             <ul className="list-disc list-inside space-y-1">
               <li>Be specific about the types of agents you need</li>
@@ -589,7 +589,7 @@ const DescribeStep: React.FC<{
         <button
           onClick={onGenerate}
           disabled={!state.description.trim() || state.isGenerating}
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center gap-2"
+          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary disabled:opacity-50 flex items-center gap-2"
         >
           {state.isGenerating ? (
             <>
@@ -632,7 +632,7 @@ const ReviewActionsStep: React.FC<{
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
-          <Zap className="w-6 h-6 text-blue-600" />
+          <Zap className="w-6 h-6 text-primary" />
           Review Generated Actions
         </h2>
         <p className="text-muted-foreground">
@@ -642,26 +642,26 @@ const ReviewActionsStep: React.FC<{
 
       {/* Summary */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg">
+        <div className="bg-accent p-4 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
-            <Users className="w-5 h-5 text-blue-600" />
+            <Users className="w-5 h-5 text-primary" />
             <span className="font-medium">Agents</span>
           </div>
-          <p className="text-2xl font-bold text-blue-600">{actionStats.agents}</p>
+          <p className="text-2xl font-bold text-primary">{actionStats.agents}</p>
         </div>
-        <div className="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg">
+        <div className="bg-success-bg p-4 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
-            <Wrench className="w-5 h-5 text-green-600" />
+            <Wrench className="w-5 h-5 text-success" />
             <span className="font-medium">Tools</span>
           </div>
-          <p className="text-2xl font-bold text-green-600">{actionStats.tools}</p>
+          <p className="text-2xl font-bold text-success">{actionStats.tools}</p>
         </div>
-        <div className="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-lg">
+        <div className="bg-accent p-4 rounded-lg">
           <div className="flex items-center gap-2 mb-1">
-            <FileText className="w-5 h-5 text-purple-600" />
+            <FileText className="w-5 h-5 text-primary" />
             <span className="font-medium">Prompts</span>
           </div>
-          <p className="text-2xl font-bold text-purple-600">{actionStats.prompts}</p>
+          <p className="text-2xl font-bold text-primary">{actionStats.prompts}</p>
         </div>
       </div>
 
@@ -689,16 +689,16 @@ const ReviewActionsStep: React.FC<{
               key={index} 
               className={`p-4 border rounded-lg transition-all ${
                 isApplied 
-                  ? 'border-green-500 bg-green-50 dark:bg-green-900/20' 
+                  ? 'border-success bg-success-bg'
                   : 'border-border'
               }`}
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-3">
                   <div className={`p-2 rounded-lg ${
-                    config_type === 'agent' ? 'bg-blue-100 text-blue-600' :
-                    config_type === 'tool' ? 'bg-green-100 text-green-600' :
-                    'bg-purple-100 text-purple-600'
+                    config_type === 'agent' ? 'bg-accent text-primary' :
+                    config_type === 'tool' ? 'bg-success-bg text-success' :
+                    'bg-accent text-primary'
                   }`}>
                     {icon}
                   </div>
@@ -708,7 +708,7 @@ const ReviewActionsStep: React.FC<{
                       {change_description}
                     </p>
                     {action.content.error && (
-                      <p className="text-sm text-red-500 mt-2">
+                      <p className="text-sm text-danger mt-2">
                         Error: {action.content.error}
                       </p>
                     )}
@@ -719,8 +719,8 @@ const ReviewActionsStep: React.FC<{
                   disabled={isApplied}
                   className={`px-3 py-1 rounded text-sm ${
                     isApplied
-                      ? 'bg-green-500 text-white cursor-not-allowed'
-                      : 'bg-blue-500 text-white hover:bg-blue-600'
+                      ? 'bg-success text-white cursor-not-allowed'
+                      : 'bg-primary text-white hover:bg-primary'
                   }`}
                 >
                   {isApplied ? (
@@ -747,7 +747,7 @@ const ReviewActionsStep: React.FC<{
         </button>
         <button
           onClick={onApplyAll}
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 flex items-center gap-2"
+          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary flex items-center gap-2"
         >
           <Check className="w-4 h-4" />
           Apply All & Continue
@@ -775,7 +775,7 @@ const ConfigureStep: React.FC<{
     <div className="space-y-6">
       <div>
         <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
-          <Settings className="w-6 h-6 text-blue-600" />
+          <Settings className="w-6 h-6 text-primary" />
           Configure Your Workflow
         </h2>
         <p className="text-muted-foreground">
@@ -830,7 +830,7 @@ const ConfigureStep: React.FC<{
                 <span className={`px-2 py-1 text-xs rounded ${
                   agent.outputVisibility === 'internal' 
                     ? 'bg-muted text-foreground'
-                    : 'bg-blue-500/10 text-blue-300'
+                    : 'bg-primary/10 text-primary'
                 }`}>
                   {agent.outputVisibility === 'internal' ? 'Internal' : 'User Facing'}
                 </span>
@@ -855,14 +855,14 @@ const ConfigureStep: React.FC<{
                   {agent.tools && agent.tools.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {agent.tools.map((tool, ti) => (
-                        <span key={ti} className="text-xs px-2 py-1 bg-green-500/10 text-green-300 rounded flex items-center gap-1">
+                        <span key={ti} className="text-xs px-2 py-1 bg-success/10 text-success rounded flex items-center gap-1">
                           {tool}
                           <button
                             onClick={() => {
                               const newTools = agent.tools!.filter((_, i) => i !== ti);
                               updateAgent(index, { tools: newTools });
                             }}
-                            className="hover:text-red-400"
+                            className="hover:text-danger"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -882,14 +882,14 @@ const ConfigureStep: React.FC<{
                   {agent.connectedAgents && agent.connectedAgents.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {agent.connectedAgents.map((sub, si) => (
-                        <span key={si} className="text-xs px-2 py-1 bg-blue-500/10 text-blue-300 rounded flex items-center gap-1">
+                        <span key={si} className="text-xs px-2 py-1 bg-primary/10 text-primary rounded flex items-center gap-1">
                           <ArrowRight className="w-3 h-3" />
                           {sub}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground italic">No sub-agents — this is a leaf agent</p>
+                    <p className="text-xs text-muted-foreground italic">No sub-agents â€” this is a leaf agent</p>
                   )}
                 </div>
 
@@ -938,7 +938,7 @@ const ConfigureStep: React.FC<{
         </button>
         <button
           onClick={onNext}
-          className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary"
         >
           Continue
         </button>
@@ -978,17 +978,17 @@ const FinalizeStep: React.FC<{
       if (!hasInstructions) {
         results.push({ agent: agent.name, status: 'warning', message: 'Instructions are too short or missing' });
       } else if (!hasTools && agent.type === 'conversation') {
-        results.push({ agent: agent.name, status: 'warning', message: 'No APIs/tools attached — agent has no external capabilities' });
+        results.push({ agent: agent.name, status: 'warning', message: 'No APIs/tools attached â€” agent has no external capabilities' });
       } else {
         results.push({
           agent: agent.name,
           status: 'passed',
-          message: `${hasTools ? `${agent.tools!.length} tool(s)` : 'No tools'} · ${isStart ? 'Start agent' : agent.type}${hasConnections ? ` · Routes to: ${agent.connectedAgents!.join(', ')}` : ''}`
+          message: `${hasTools ? `${agent.tools!.length} tool(s)` : 'No tools'} Â· ${isStart ? 'Start agent' : agent.type}${hasConnections ? ` Â· Routes to: ${agent.connectedAgents!.join(', ')}` : ''}`
         });
       }
     }
 
-    // Validate routing — check that start agent exists
+    // Validate routing â€” check that start agent exists
     if (!workflow.agents.find(a => a.name === workflow.startAgent)) {
       results.push({ agent: 'Workflow', status: 'failed', message: `Start agent "${workflow.startAgent}" not found in agents list` });
     }
@@ -1017,9 +1017,9 @@ const FinalizeStep: React.FC<{
 
   const statusIcon = (status: string) => {
     switch (status) {
-      case 'passed': return <Check className="w-4 h-4 text-green-500" />;
-      case 'warning': return <AlertCircle className="w-4 h-4 text-yellow-500" />;
-      case 'failed': return <X className="w-4 h-4 text-red-500" />;
+      case 'passed': return <Check className="w-4 h-4 text-success" />;
+      case 'warning': return <AlertCircle className="w-4 h-4 text-warn" />;
+      case 'failed': return <X className="w-4 h-4 text-danger" />;
       default: return <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />;
     }
   };
@@ -1029,11 +1029,11 @@ const FinalizeStep: React.FC<{
       <div>
         <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
           {testStatus === 'testing' ? (
-            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+            <Loader2 className="w-6 h-6 animate-spin text-primary" />
           ) : testStatus === 'passed' ? (
-            <Check className="w-6 h-6 text-green-600" />
+            <Check className="w-6 h-6 text-success" />
           ) : testStatus === 'failed' ? (
-            <AlertCircle className="w-6 h-6 text-red-500" />
+            <AlertCircle className="w-6 h-6 text-danger" />
           ) : (
             <Check className="w-6 h-6 text-muted-foreground" />
           )}
@@ -1081,15 +1081,15 @@ const FinalizeStep: React.FC<{
             <p className="text-sm text-muted-foreground mb-2">Agents ({workflow.agents.length})</p>
             <div className="space-y-2">
               {workflow.agents.map((agent, index) => (
-                <div key={`${agent.name}-${index}`} className="flex items-center justify-between px-3 py-2 bg-blue-500/10 text-blue-300 rounded-lg text-sm">
+                <div key={`${agent.name}-${index}`} className="flex items-center justify-between px-3 py-2 bg-primary/10 text-primary rounded-lg text-sm">
                   <div className="flex items-center gap-2">
                     <Bot className="w-4 h-4" />
                     <span className="font-medium">{agent.name}</span>
                     {agent.name === workflow.startAgent && (
-                      <span className="text-xs bg-blue-500/20 px-1.5 py-0.5 rounded">start</span>
+                      <span className="text-xs bg-primary/20 px-1.5 py-0.5 rounded">start</span>
                     )}
                     {agent.type === 'escalation' && (
-                      <span className="text-xs bg-yellow-500/20 text-yellow-300 px-1.5 py-0.5 rounded">escalation</span>
+                      <span className="text-xs bg-warn/20 text-warn px-1.5 py-0.5 rounded">escalation</span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1115,7 +1115,7 @@ const FinalizeStep: React.FC<{
             {workflow.tools.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {workflow.tools.map((tool, index) => (
-                  <div key={`${tool.name}-${index}`} className="px-3 py-1 bg-green-500/10 text-green-300 rounded-lg text-sm">
+                  <div key={`${tool.name}-${index}`} className="px-3 py-1 bg-success/10 text-success rounded-lg text-sm">
                     {tool.name}
                   </div>
                 ))}
@@ -1133,14 +1133,14 @@ const FinalizeStep: React.FC<{
       </div>
 
       {testStatus === 'passed' && (
-        <div className="bg-green-500/10 p-4 rounded-lg border border-green-500/20">
+        <div className="bg-success/10 p-4 rounded-lg border border-success/20">
           <div className="flex items-center gap-3">
-            <Check className="w-6 h-6 text-green-500" />
+            <Check className="w-6 h-6 text-success" />
             <div>
-              <p className="font-medium text-green-300">
+              <p className="font-medium text-success">
                 All checks passed!
               </p>
-              <p className="text-sm text-green-400/70 mt-1">
+              <p className="text-sm text-success/70 mt-1">
                 Your workflow is ready to be created. Click below to finalize.
               </p>
             </div>
@@ -1149,12 +1149,12 @@ const FinalizeStep: React.FC<{
       )}
 
       {testStatus === 'failed' && (
-        <div className="bg-red-500/10 p-4 rounded-lg border border-red-500/20">
+        <div className="bg-danger/10 p-4 rounded-lg border border-danger/20">
           <div className="flex items-center gap-3">
-            <AlertCircle className="w-6 h-6 text-red-500" />
+            <AlertCircle className="w-6 h-6 text-danger" />
             <div>
-              <p className="font-medium text-red-300">
-                Issues found — fix them before creating.
+              <p className="font-medium text-danger">
+                Issues found â€” fix them before creating.
               </p>
             </div>
           </div>
@@ -1171,7 +1171,7 @@ const FinalizeStep: React.FC<{
         <button
           onClick={onComplete}
           disabled={testStatus === 'failed' || testStatus === 'testing'}
-          className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-6 py-2 bg-success text-white rounded-lg hover:bg-success flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Sparkles className="w-4 h-4" />
           Create Workflow
