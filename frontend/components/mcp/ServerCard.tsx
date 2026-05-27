@@ -1,4 +1,4 @@
-// components/mcp/ServerCard.tsx
+﻿// components/mcp/ServerCard.tsx
 import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -82,7 +82,7 @@ export function ServerCard({
         </div>
 
         {error && (
-          <div className="mt-3 p-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded text-sm text-red-600 dark:text-red-400">
+          <div className="mt-3 p-2 bg-danger dark:bg-danger/20 border border-danger dark:border-danger rounded text-sm text-danger dark:text-danger">
             {error.message}
           </div>
         )}
@@ -177,7 +177,7 @@ export function ServerCard({
               size="sm"
               variant="outline"
               onClick={onRemove}
-              className="text-red-600 hover:text-red-700"
+              className="text-danger hover:text-danger"
             >
               <Trash2 className="w-4 h-4" />
             </Button>

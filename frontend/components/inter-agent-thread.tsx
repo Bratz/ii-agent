@@ -1,12 +1,12 @@
-"use client";
+﻿"use client";
 
 /**
- * InterAgentThread — Visual conversation thread for agent-to-agent communication.
+ * InterAgentThread â€” Visual conversation thread for agent-to-agent communication.
  *
  * Groups consecutive inter-agent messages and sub-agent notifications into
  * a conversation-style thread with:
  * - Agent-specific avatar colors (deterministic hash)
- * - Directional arrows (inbound ← / outbound →)
+ * - Directional arrows (inbound â† / outbound â†’)
  * - Timeline connector lines
  * - Collapsible sub-agent activity cards
  * - Reply chain visualization
@@ -31,7 +31,7 @@ import { useState, useMemo } from "react";
 import { Message } from "@/typings/agent";
 import { MessageContent } from "@/components/message-content";
 
-// ── Agent Color System ─────────────────────────────────────────────────
+// â”€â”€ Agent Color System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Deterministic color assignment based on agent name hash
 
 const AGENT_COLORS = [
@@ -59,7 +59,7 @@ function getAgentColor(agentName: string) {
   return AGENT_COLORS[hashString(agentName) % AGENT_COLORS.length];
 }
 
-// ── Agent Avatar ───────────────────────────────────────────────────────
+// â”€â”€ Agent Avatar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function AgentAvatar({ name, size = "sm" }: { name: string; size?: "sm" | "md" }) {
   const color = getAgentColor(name);
@@ -77,7 +77,7 @@ function AgentAvatar({ name, size = "sm" }: { name: string; size?: "sm" | "md" }
   );
 }
 
-// ── Thread Types ───────────────────────────────────────────────────────
+// â”€â”€ Thread Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface ThreadMessage {
   message: Message;
@@ -86,7 +86,7 @@ export interface ThreadMessage {
   agentColor: ReturnType<typeof getAgentColor>;
 }
 
-// ── Individual Message Bubble ──────────────────────────────────────────
+// â”€â”€ Individual Message Bubble â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function InterAgentBubble({ item, isFirst, isLast }: {
   item: ThreadMessage;
@@ -167,7 +167,7 @@ function InterAgentBubble({ item, isFirst, isLast }: {
   );
 }
 
-// ── Sub-Agent Activity Card ────────────────────────────────────────────
+// â”€â”€ Sub-Agent Activity Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function SubAgentActivityCard({ message }: { message: Message }) {
   const [expanded, setExpanded] = useState(false);
@@ -176,8 +176,8 @@ function SubAgentActivityCard({ message }: { message: Message }) {
   const isFailed = message.metadata?.subagent_status === "failed";
 
   const statusColor = isFailed
-    ? { bg: "rgba(239, 68, 68, 0.06)", border: "rgba(239, 68, 68, 0.12)", icon: "text-red-400" }
-    : { bg: "rgba(34, 197, 94, 0.06)", border: "rgba(34, 197, 94, 0.12)", icon: "text-green-400" };
+    ? { bg: "rgba(239, 68, 68, 0.06)", border: "rgba(239, 68, 68, 0.12)", icon: "text-danger" }
+    : { bg: "rgba(34, 197, 94, 0.06)", border: "rgba(34, 197, 94, 0.12)", icon: "text-success" };
 
   return (
     <motion.div
@@ -203,7 +203,7 @@ function SubAgentActivityCard({ message }: { message: Message }) {
             <CircleStop className={`w-3.5 h-3.5 ${statusColor.icon}`} />
           )}
 
-          <span className={`text-[11px] font-medium ${isFailed ? "text-red-400/80" : "text-green-400/80"}`}>
+          <span className={`text-[11px] font-medium ${isFailed ? "text-danger/80" : "text-success/80"}`}>
             {message.content}
           </span>
 
@@ -245,7 +245,7 @@ function SubAgentActivityCard({ message }: { message: Message }) {
   );
 }
 
-// ── Main Thread Component ──────────────────────────────────────────────
+// â”€â”€ Main Thread Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface InterAgentThreadProps {
   messages: Message[];
@@ -384,7 +384,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
   );
 }
 
-// ── Helper: Check if a sequence of messages forms a thread ─────────────
+// â”€â”€ Helper: Check if a sequence of messages forms a thread â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Given a flat message array and a start index, determines how many

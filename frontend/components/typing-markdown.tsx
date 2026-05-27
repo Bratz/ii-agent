@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import Markdown from './markdown';
 
 interface TypingMarkdownProps {
@@ -41,7 +41,7 @@ export function TypingMarkdown({ text, speed = 15, onComplete }: TypingMarkdownP
     <div className="inline">
       <Markdown>{displayedText}</Markdown>
       {currentIndex < text.length && (
-        <span className="inline-block w-[2px] h-4 bg-blue-400 animate-pulse ml-0.5 align-middle" />
+        <span className="inline-block w-[2px] h-4 bg-primary animate-pulse ml-0.5 align-middle" />
       )}
     </div>
   );

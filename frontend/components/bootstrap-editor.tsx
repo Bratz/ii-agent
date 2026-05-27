@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import { FileCode, ChevronDown, Check, RefreshCw, Eye, Code, HardDrive, Database } from "lucide-react";
 
-// ── Templates for bootstrap context files ────────────────────────────
+// â”€â”€ Templates for bootstrap context files â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const BOOTSTRAP_TEMPLATES: Record<string, string> = {
   banking_onboarding: `# First-Run Onboarding
@@ -53,7 +53,7 @@ const USER_TEMPLATES: Record<string, string> = {
 - **Preferences**: [Communication style, level of detail]`,
 };
 
-// ── Disk file tab definitions ────────────────────────────────────────
+// â”€â”€ Disk file tab definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type TabId = "bootstrap" | "user" | "heartbeat" | "agents" | "tools";
 
@@ -103,7 +103,7 @@ const TABS: TabDef[] = [
   },
 ];
 
-// ── Lightweight Markdown renderer ────────────────────────────────────
+// â”€â”€ Lightweight Markdown renderer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function RenderedMarkdown({ content }: { content: string }) {
   const html = content
@@ -133,7 +133,7 @@ function RenderedMarkdown({ content }: { content: string }) {
   );
 }
 
-// ── Disk File Viewer (read-only) ─────────────────────────────────────
+// â”€â”€ Disk File Viewer (read-only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface DiskFileViewerProps {
   filename: string;
@@ -257,8 +257,8 @@ function DiskFileViewer({ filename, description, workspacePath }: DiskFileViewer
           <p className="text-xs text-muted-foreground/60">Loading from disk...</p>
         </div>
       ) : error ? (
-        <div className="px-4 py-4 rounded-lg border border-red-500/30 bg-red-500/5 text-center">
-          <p className="text-xs text-red-400">{error}</p>
+        <div className="px-4 py-4 rounded-lg border border-danger/30 bg-danger/5 text-center">
+          <p className="text-xs text-danger">{error}</p>
         </div>
       ) : !exists ? (
         <div className="px-4 py-6 rounded-lg border border-border bg-muted/20 text-center">
@@ -282,7 +282,7 @@ function DiskFileViewer({ filename, description, workspacePath }: DiskFileViewer
   );
 }
 
-// ── Main BootstrapEditor ─────────────────────────────────────────────
+// â”€â”€ Main BootstrapEditor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface BootstrapEditorProps {
   bootstrapMd: string;
@@ -330,7 +330,7 @@ export function BootstrapEditor({
 
       {expanded && (
         <div className="space-y-3 border-l-2 border-primary/20 ml-2 pl-4 pt-2">
-          {/* Tab selector — all 5 tabs */}
+          {/* Tab selector â€” all 5 tabs */}
           <div className="flex gap-1 bg-muted/30 rounded-lg p-1 flex-wrap">
             {TABS.map((tab) => (
               <button
@@ -350,7 +350,7 @@ export function BootstrapEditor({
                 )}
                 {tab.label}
                 {tab.id === "bootstrap" && onboardingCompleted && (
-                  <Check className="size-3 text-green-400" />
+                  <Check className="size-3 text-success" />
                 )}
               </button>
             ))}
@@ -362,7 +362,7 @@ export function BootstrapEditor({
               <div className="flex items-center justify-between">
                 <p className="text-xs text-muted-foreground">
                   First-run onboarding script.{" "}
-                  <span className="text-yellow-400/70">
+                  <span className="text-warn/70">
                     Ephemeral: excluded after first conversation.
                   </span>
                 </p>
@@ -404,9 +404,9 @@ export function BootstrapEditor({
 
               {onboardingCompleted && (
                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg
-                                bg-green-500/10 border border-green-500/30">
-                  <Check className="size-4 text-green-400" />
-                  <span className="text-xs text-green-300">
+                                bg-success/10 border border-success/30">
+                  <Check className="size-4 text-success" />
+                  <span className="text-xs text-success">
                     Onboarding complete. This file is no longer injected into the system prompt.
                   </span>
                 </div>
@@ -487,7 +487,7 @@ export function BootstrapEditor({
           {/* Character budget */}
           <div className="flex items-center justify-between text-xs text-muted-foreground/60">
             <span>DB character budget:</span>
-            <span className={dbChars > MAX_CHARS * 0.9 ? "text-yellow-400" : ""}>
+            <span className={dbChars > MAX_CHARS * 0.9 ? "text-warn" : ""}>
               {dbChars.toLocaleString()} / {MAX_CHARS.toLocaleString()} chars
             </span>
           </div>

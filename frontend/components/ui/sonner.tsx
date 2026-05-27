@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useTheme } from "next-themes"
 import { Toaster as Sonner, ToasterProps } from "sonner"
@@ -20,7 +20,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           cancelButton:
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground font-medium",
           success:
-            "group-[.toaster]:!bg-background/80 group-[.toaster]:!text-green-500 group-[.toaster]:!border-green-500/20",
+            "group-[.toaster]:!bg-background/80 group-[.toaster]:!text-success group-[.toaster]:!border-success/20",
           error:
             "group-[.toaster]:!bg-background/80 group-[.toaster]:!text-destructive group-[.toaster]:!border-destructive/20",
         },

@@ -1,4 +1,4 @@
-// components/plan-display.tsx
+﻿// components/plan-display.tsx
 import { motion } from "framer-motion";
 import { CheckCircle2, Circle, Loader2, XCircle, ListChecks, ChevronDown } from "lucide-react";
 import { StepPlan, PlanStep } from "@/typings/agent";
@@ -15,11 +15,11 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
   const getStepIcon = (status: PlanStep['status']) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+        return <CheckCircle2 className="h-4 w-4 text-success" />;
       case 'in-progress':
-        return <Loader2 className="h-4 w-4 text-blue-500 animate-spin" />;
+        return <Loader2 className="h-4 w-4 text-primary animate-spin" />;
       case 'failed':
-        return <XCircle className="h-4 w-4 text-red-500" />;
+        return <XCircle className="h-4 w-4 text-danger" />;
       default:
         return <Circle className="h-4 w-4 text-muted-foreground" />;
     }
@@ -28,11 +28,11 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
   const getStepStatusColor = (status: PlanStep['status']) => {
     switch (status) {
       case 'completed':
-        return 'text-green-600 bg-green-50 border-green-200 dark:text-green-400 dark:bg-green-950 dark:border-green-800';
+        return 'text-success bg-success border-success dark:text-success dark:bg-success dark:border-success';
       case 'in-progress':
-        return 'text-blue-600 bg-blue-50 border-blue-200 dark:text-blue-400 dark:bg-blue-950 dark:border-blue-800';
+        return 'text-primary bg-primary border-primary dark:text-primary dark:bg-primary dark:border-primary';
       case 'failed':
-        return 'text-red-600 bg-red-50 border-red-200 dark:text-red-400 dark:bg-red-950 dark:border-red-800';
+        return 'text-danger bg-danger border-danger dark:text-danger dark:bg-danger dark:border-danger';
       default:
         return 'text-muted-foreground bg-muted border-border';
     }
@@ -122,7 +122,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
             initial={{ width: 0 }}
             animate={{ width: `${(completedCount / steps.length) * 100}%` }}
             transition={{ duration: 0.5, ease: "easeOut" }}
-            className="bg-green-500 h-2 rounded-full"
+            className="bg-success h-2 rounded-full"
           />
         </div>
       </div>

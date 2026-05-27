@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+﻿import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUp,
   Loader2,
@@ -86,7 +86,7 @@ const QuestionInput = ({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGDriveAuthLoading, setIsGDriveAuthLoading] = useState(false);
 
-  // ── @mention state ──────────────────────────────────────────────
+  // â”€â”€ @mention state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [showMentions, setShowMentions] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStartPos, setMentionStartPos] = useState(0);
@@ -492,7 +492,7 @@ const QuestionInput = ({
     }
   }, [isGoogleDriveConnected]);
 
-  // ── @mention: request active sessions when @ is typed ────────────
+  // â”€â”€ @mention: request active sessions when @ is typed â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const requestMentionableAgents = useCallback(() => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
     setIsFetchingAgents(true);
@@ -561,7 +561,7 @@ const QuestionInput = ({
         setMentionStartPos(startPos);
 
         if (!showMentions) {
-          // Fresh @ typed — request agents list
+          // Fresh @ typed â€” request agents list
           setShowMentions(true);
           requestMentionableAgents();
         }
@@ -689,7 +689,7 @@ const QuestionInput = ({
                     key={file.name}
                     className="flex items-center gap-2 bg-card text-card-foreground rounded-full px-3 py-2 border border-border shadow-sm"
                   >
-                    <div className="flex items-center justify-center w-10 h-10 bg-blue-600 rounded-full">
+                    <div className="flex items-center justify-center w-10 h-10 bg-primary rounded-full">
                       {state.isUploading || file.loading ? (
                         <Loader2 className="size-5 text-foreground animate-spin" />
                       ) : (
@@ -790,7 +790,7 @@ const QuestionInput = ({
           }}
           ref={textareaRef}
         />
-        {/* ── @mention autocomplete dropdown ── */}
+        {/* â”€â”€ @mention autocomplete dropdown â”€â”€ */}
         <AnimatePresence>
           {showMentions && (
             <motion.div
@@ -804,7 +804,7 @@ const QuestionInput = ({
               {isFetchingAgents ? (
                 <div className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Loading agents…</span>
+                  <span>Loading agentsâ€¦</span>
                 </div>
               ) : filteredMentions.length === 0 ? (
                 <div className="px-3 py-3 text-sm text-muted-foreground">
@@ -834,7 +834,7 @@ const QuestionInput = ({
                       </div>
                       {/* Status badge */}
                       {agent.status === "live" ? (
-                        <span className="flex items-center gap-1 text-[10px] text-emerald-400 flex-shrink-0">
+                        <span className="flex items-center gap-1 text-[10px] text-success flex-shrink-0">
                           <Zap className="size-3" />
                           Live
                         </span>
@@ -849,7 +849,7 @@ const QuestionInput = ({
                 </div>
               )}
               <div className="border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground flex items-center gap-2">
-                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">↑↓</kbd> Navigate
+                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">â†‘â†“</kbd> Navigate
                 <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Tab</kbd> Select
                 <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Esc</kbd> Close
               </div>

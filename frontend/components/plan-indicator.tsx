@@ -1,4 +1,4 @@
-// Create components/plan-indicator.tsx
+﻿// Create components/plan-indicator.tsx
 import { ListChecks } from "lucide-react";
 import { StepPlan } from "@/typings/agent";
 
@@ -17,7 +17,7 @@ export function PlanIndicator({ plan }: PlanIndicatorProps) {
       <span>{completed}/{total} steps</span>
       <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
         <div 
-          className="h-full bg-blue-400 transition-all duration-300"
+          className="h-full bg-primary transition-all duration-300"
           style={{ width: `${percentage}%` }}
         />
       </div>

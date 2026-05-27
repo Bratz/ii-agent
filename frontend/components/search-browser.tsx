@@ -1,4 +1,4 @@
-import { SearchIcon } from "lucide-react";
+﻿import { SearchIcon } from "lucide-react";
 
 interface SearchBrowserProps {
   className?: string;
@@ -52,7 +52,7 @@ const SearchBrowser = ({
               <p className="text-muted-foreground text-sm line-clamp-2">
                 {item.content}
               </p>
-              <span className="text-green-400 text-xs">{item.url}</span>
+              <span className="text-success text-xs">{item.url}</span>
             </div>
           ))}
       </div>

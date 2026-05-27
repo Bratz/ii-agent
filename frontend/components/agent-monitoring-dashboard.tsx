@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import { useAppContext } from "@/context/app-context";
 import { 
   Activity, 
@@ -147,11 +147,11 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
   // Get tool icon
   const getToolIcon = (toolName: string) => {
-    if (toolName.includes('terminal')) return <Terminal className="h-5 w-5 text-green-400" />;
-    if (toolName.includes('browser')) return <Globe className="h-5 w-5 text-blue-400" />;
-    if (toolName.includes('code')) return <Code className="h-5 w-5 text-purple-400" />;
-    if (toolName.includes('file')) return <FileText className="h-5 w-5 text-yellow-400" />;
-    return <Zap className="h-5 w-5 text-orange-400" />;
+    if (toolName.includes('terminal')) return <Terminal className="h-5 w-5 text-success" />;
+    if (toolName.includes('browser')) return <Globe className="h-5 w-5 text-primary" />;
+    if (toolName.includes('code')) return <Code className="h-5 w-5 text-primary" />;
+    if (toolName.includes('file')) return <FileText className="h-5 w-5 text-warn" />;
+    return <Zap className="h-5 w-5 text-warn" />;
   };
 
   // Format recent thoughts
@@ -178,7 +178,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
             {/* Header */}
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-3">
-                <Brain className="h-8 w-8 text-purple-400" />
+                <Brain className="h-8 w-8 text-primary" />
                 <div>
                   <h1 className="text-2xl font-bold text-foreground">Agent Monitoring Dashboard</h1>
                   <p className="text-muted-foreground text-sm">
@@ -227,8 +227,8 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <Brain className="h-5 w-5 text-purple-400" />
-                  <span className="text-xs text-muted-foreground px-2 py-1 bg-purple-400/10 rounded">
+                  <Brain className="h-5 w-5 text-primary" />
+                  <span className="text-xs text-muted-foreground px-2 py-1 bg-primary/10 rounded">
                     {realtimeStats.eventRate.toFixed(1)}/min
                   </span>
                 </div>
@@ -238,9 +238,9 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <Zap className="h-5 w-5 text-yellow-400" />
+                  <Zap className="h-5 w-5 text-warn" />
                   {metrics.toolCallCount > 0 && (
-                    <TrendingUp className="h-3 w-3 text-green-400" />
+                    <TrendingUp className="h-3 w-3 text-success" />
                   )}
                 </div>
                 <div className="text-2xl font-bold text-foreground">{metrics.toolCallCount}</div>
@@ -249,11 +249,11 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <CheckCircle className="h-5 w-5 text-green-400" />
+                  <CheckCircle className="h-5 w-5 text-success" />
                   <span className={`text-xs px-2 py-1 rounded ${
-                    metrics.successRate >= 90 ? 'bg-green-400/10 text-green-400' :
-                    metrics.successRate >= 70 ? 'bg-yellow-400/10 text-yellow-400' :
-                    'bg-red-400/10 text-red-400'
+                    metrics.successRate >= 90 ? 'bg-success/10 text-success' :
+                    metrics.successRate >= 70 ? 'bg-warn/10 text-warn' :
+                    'bg-danger/10 text-danger'
                   }`}>
                     {metrics.successRate}%
                   </span>
@@ -264,7 +264,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <Clock className="h-5 w-5 text-blue-400" />
+                  <Clock className="h-5 w-5 text-primary" />
                   <span className="text-xs text-muted-foreground">avg</span>
                 </div>
                 <div className="text-2xl font-bold text-foreground">
@@ -275,7 +275,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <Activity className="h-5 w-5 text-orange-400" />
+                  <Activity className="h-5 w-5 text-warn" />
                   <Progress value={(metrics.totalTokens / 200000) * 100} className="w-12 h-1" />
                 </div>
                 <div className="text-2xl font-bold text-foreground">{metrics.totalTokens.toLocaleString()}</div>
@@ -284,7 +284,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
               <div className="bg-card border border-border rounded-lg p-4 hover:shadow-lg transition-shadow">
                 <div className="flex items-center justify-between mb-2">
-                  <BarChart3 className="h-5 w-5 text-emerald-400" />
+                  <BarChart3 className="h-5 w-5 text-success" />
                   <span className="text-xs text-muted-foreground">USD</span>
                 </div>
                 <div className="text-2xl font-bold text-foreground">
@@ -296,10 +296,10 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
 
             {/* Error Alert */}
             {metrics.errorCount > 0 && (
-              <div className="bg-red-400/10 border border-red-400/30 rounded-lg p-4 mb-6 flex items-center gap-3">
-                <AlertCircle className="h-5 w-5 text-red-400" />
+              <div className="bg-danger/10 border border-danger/30 rounded-lg p-4 mb-6 flex items-center gap-3">
+                <AlertCircle className="h-5 w-5 text-danger" />
                 <div className="flex-1">
-                  <div className="font-medium text-red-400">
+                  <div className="font-medium text-danger">
                     {metrics.errorCount} Error{metrics.errorCount > 1 ? 's' : ''} Detected
                   </div>
                   <div className="text-sm text-muted-foreground">
@@ -313,7 +313,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
               {/* Tool Usage Statistics */}
               <div className="bg-card border border-border rounded-lg p-4">
                 <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-                  <Zap className="h-5 w-5 text-yellow-400" />
+                  <Zap className="h-5 w-5 text-warn" />
                   Tool Usage Statistics
                 </h2>
                 <div className="space-y-3 max-h-80 overflow-y-auto">
@@ -334,16 +334,16 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
                             <div className="font-mono text-sm text-foreground">{tool.count} calls</div>
                             <div className="text-xs text-muted-foreground">
                               {tool.failures === 0 ? (
-                                <span className="text-green-400">100% success</span>
+                                <span className="text-success">100% success</span>
                               ) : (
-                                <span className="text-red-400">{tool.failures} failures</span>
+                                <span className="text-danger">{tool.failures} failures</span>
                               )}
                             </div>
                           </div>
                           {tool.failures === 0 ? (
-                            <CheckCircle className="h-4 w-4 text-green-400" />
+                            <CheckCircle className="h-4 w-4 text-success" />
                           ) : (
-                            <XCircle className="h-4 w-4 text-red-400" />
+                            <XCircle className="h-4 w-4 text-danger" />
                           )}
                         </div>
                       </div>
@@ -360,7 +360,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
               {/* Thought Stream */}
               <div className="bg-card border border-border rounded-lg p-4">
                 <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-                  <Brain className="h-5 w-5 text-purple-400" />
+                  <Brain className="h-5 w-5 text-primary" />
                   Thought Stream ({thinkingMessages.length})
                 </h2>
                 <div className="space-y-2 max-h-80 overflow-y-auto">
@@ -384,7 +384,7 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
             {/* Event Timeline */}
             <div className="bg-card border border-border rounded-lg p-4 mt-6">
               <h2 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
-                <Activity className="h-5 w-5 text-blue-400" />
+                <Activity className="h-5 w-5 text-primary" />
                 Recent Events ({realtimeStats.recentEvents.length})
               </h2>
               <div className="space-y-2 max-h-60 overflow-y-auto">
@@ -394,9 +394,9 @@ const AgentMonitoringDashboard: React.FC<AgentMonitoringDashboardProps> = ({ ses
                       {new Date(event.timestamp).toLocaleTimeString()}
                     </span>
                     <div className={`w-2 h-2 rounded-full ${
-                      event.type === 'error' ? 'bg-red-400' :
-                      event.type === 'tool_result' && event.status === 'success' ? 'bg-green-400' :
-                      'bg-blue-400'
+                      event.type === 'error' ? 'bg-danger' :
+                      event.type === 'tool_result' && event.status === 'success' ? 'bg-success' :
+                      'bg-primary'
                     }`} />
                     <span className="text-foreground flex-1">
                       {event.type.replace('_', ' ')}

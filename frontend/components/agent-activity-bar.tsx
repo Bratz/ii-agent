@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 /**
- * AgentActivityBar — Floating indicator showing active agent sessions.
+ * AgentActivityBar â€” Floating indicator showing active agent sessions.
  *
  * Appears at the top of the chat when inter-agent events are present,
  * showing all agents involved in the current multi-agent workflow.
@@ -91,19 +91,19 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
           {/* Label */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <div className="relative">
-              <Users className="w-3.5 h-3.5 text-purple-400/60" />
+              <Users className="w-3.5 h-3.5 text-primary/60" />
               <motion.div
-                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-green-400 rounded-full"
+                className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-success rounded-full"
                 animate={{ scale: [1, 1.3, 1], opacity: [1, 0.6, 1] }}
                 transition={{ duration: 2, repeat: Infinity }}
               />
             </div>
-            <span className="text-[10px] font-medium text-purple-400/50 uppercase tracking-wider">
+            <span className="text-[10px] font-medium text-primary/50 uppercase tracking-wider">
               Active Agents
             </span>
           </div>
 
-          <div className="w-px h-4 bg-purple-400/10 flex-shrink-0" />
+          <div className="w-px h-4 bg-primary/10 flex-shrink-0" />
 
           {/* Agent Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">

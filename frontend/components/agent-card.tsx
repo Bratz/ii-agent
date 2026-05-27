@@ -18,8 +18,8 @@ export function AgentCard({ agent, onChat, onEdit, onDelete }: AgentCardProps) {
   const emoji = identity?.emoji || "🤖";
 
   return (
-    <div className="flex flex-col gap-2 p-4 rounded-xl glass-medium
-                    hover:border-primary/40 transition-all duration-200">
+    <div className="flex flex-col gap-2 p-4 surface-1
+                    hover:border-border-2 transition-colors duration-200">
       {/* Header with identity */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2.5">
@@ -63,7 +63,7 @@ export function AgentCard({ agent, onChat, onEdit, onDelete }: AgentCardProps) {
       {/* Meta badges */}
       <div className="flex gap-2 flex-wrap">
         {identity?.creature && (
-          <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 text-xs border border-blue-500/20">
+          <span className="px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs border border-border">
             {identity.creature}
           </span>
         )}
@@ -76,7 +76,7 @@ export function AgentCard({ agent, onChat, onEdit, onDelete }: AgentCardProps) {
           </span>
         )}
         {agent.onboarding_completed === false && agent.bootstrap_prompt_md && (
-          <span className="px-2 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 text-xs border border-yellow-500/20">
+          <span className="px-2 py-0.5 rounded-full bg-warn-bg text-warn text-xs border border-border">
             Onboarding pending
           </span>
         )}

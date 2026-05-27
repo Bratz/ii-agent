@@ -1,4 +1,4 @@
-// components/workflow/WorkflowExecutionMonitor.tsx
+﻿// components/workflow/WorkflowExecutionMonitor.tsx
 import React from 'react';
 import { useSSE } from '@/hooks/useSSE';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,9 +45,9 @@ export function WorkflowExecutionMonitor({
       case 'running':
         return <Activity className="w-4 h-4 animate-pulse" />;
       case 'completed':
-        return <CheckCircle className="w-4 h-4 text-green-500" />;
+        return <CheckCircle className="w-4 h-4 text-success" />;
       case 'failed':
-        return <AlertCircle className="w-4 h-4 text-red-500" />;
+        return <AlertCircle className="w-4 h-4 text-danger" />;
       default:
         return <Clock className="w-4 h-4" />;
     }
@@ -77,7 +77,7 @@ export function WorkflowExecutionMonitor({
               {status}
             </Badge>
             {isConnected && (
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
             )}
           </div>
         </CardTitle>

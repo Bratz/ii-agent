@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useCallback, useEffect } from "react";
 import {
@@ -23,7 +23,7 @@ dayjs.extend(relativeTime);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-// ── Types ────────────────────────────────────────────────────────────
+// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface TaskWithAgent extends ScheduledTaskDefinition {
   agent_name?: string;
@@ -36,22 +36,22 @@ interface SidebarMonitoringProps {
   refreshInterval?: number;
 }
 
-// ── Status helpers ───────────────────────────────────────────────────
+// â”€â”€ Status helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function statusIcon(task: TaskWithAgent) {
   if (task.running_since) {
-    return <Loader2 className="h-3 w-3 text-blue-400 animate-spin" />;
+    return <Loader2 className="h-3 w-3 text-primary animate-spin" />;
   }
   if (!task.is_enabled) {
     return <Clock className="h-3 w-3 text-muted-foreground/50" />;
   }
   switch (task.last_run_status) {
     case "ok":
-      return <CheckCircle2 className="h-3 w-3 text-emerald-400" />;
+      return <CheckCircle2 className="h-3 w-3 text-success" />;
     case "error":
-      return <XCircle className="h-3 w-3 text-red-400" />;
+      return <XCircle className="h-3 w-3 text-danger" />;
     default:
-      return <Clock className="h-3 w-3 text-amber-400" />;
+      return <Clock className="h-3 w-3 text-warn" />;
   }
 }
 
@@ -63,13 +63,13 @@ function statusLabel(task: TaskWithAgent): string {
 }
 
 function nextRunLabel(task: TaskWithAgent): string {
-  if (!task.next_run_at) return "—";
+  if (!task.next_run_at) return "â€”";
   const next = dayjs(task.next_run_at);
   if (next.isBefore(dayjs())) return "Overdue";
   return next.fromNow();
 }
 
-// ── Component ────────────────────────────────────────────────────────
+// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMonitoringProps) {
   const [tasks, setTasks] = useState<TaskWithAgent[]>([]);
@@ -207,12 +207,12 @@ export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMo
         <div className="flex items-center gap-1.5">
           {/* Quick status badges */}
           {runningCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 text-[10px] font-medium">
+            <span className="px-1.5 py-0.5 rounded-full bg-primary/20 text-primary text-[10px] font-medium">
               {runningCount} running
             </span>
           )}
           {errorCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] font-medium">
+            <span className="px-1.5 py-0.5 rounded-full bg-danger/20 text-danger text-[10px] font-medium">
               {errorCount} errors
             </span>
           )}
@@ -259,7 +259,7 @@ export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMo
                     {task.name}
                   </div>
                   <div className="text-[10px] text-muted-foreground truncate">
-                    {task.agent_name} · {nextRunLabel(task)}
+                    {task.agent_name} Â· {nextRunLabel(task)}
                   </div>
                 </div>
 
@@ -290,7 +290,7 @@ export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMo
                       <div>Last: {dayjs(task.last_run_at).fromNow()}</div>
                     )}
                     {task.consecutive_errors > 0 && (
-                      <div className="text-red-400 flex items-center gap-1">
+                      <div className="text-danger flex items-center gap-1">
                         <AlertTriangle className="h-2.5 w-2.5" />
                         {task.consecutive_errors} consecutive errors
                       </div>
@@ -315,9 +315,9 @@ export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMo
                           className="flex items-center gap-1.5 text-[10px] px-1 py-0.5 rounded hover:bg-muted/20"
                         >
                           {run.status === "ok" ? (
-                            <CheckCircle2 className="h-2.5 w-2.5 text-emerald-400 shrink-0" />
+                            <CheckCircle2 className="h-2.5 w-2.5 text-success shrink-0" />
                           ) : (
-                            <XCircle className="h-2.5 w-2.5 text-red-400 shrink-0" />
+                            <XCircle className="h-2.5 w-2.5 text-danger shrink-0" />
                           )}
                           <span className="text-muted-foreground">
                             {dayjs(run.started_at).format("MMM D HH:mm")}
@@ -330,7 +330,7 @@ export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMo
                             </span>
                           )}
                           <span className="flex-1 truncate text-muted-foreground/80">
-                            {run.result_summary || run.error_message || "—"}
+                            {run.result_summary || run.error_message || "â€”"}
                           </span>
                         </div>
                       ))}

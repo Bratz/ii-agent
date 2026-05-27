@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { 
   Brain, 
   Activity, 
@@ -123,22 +123,22 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
 
   const getEventIcon = (type: string) => {
     switch (type) {
-      case 'agent_thinking': return <Brain className="h-4 w-4 text-purple-400" />;
-      case 'tool_call': return <Database className="h-4 w-4 text-blue-400" />;
-      case 'tool_result': return <CheckCircle className="h-4 w-4 text-green-400" />;
-      case 'error': return <XCircle className="h-4 w-4 text-red-400" />;
-      case 'user_message': return <Activity className="h-4 w-4 text-yellow-400" />;
+      case 'agent_thinking': return <Brain className="h-4 w-4 text-primary" />;
+      case 'tool_call': return <Database className="h-4 w-4 text-primary" />;
+      case 'tool_result': return <CheckCircle className="h-4 w-4 text-success" />;
+      case 'error': return <XCircle className="h-4 w-4 text-danger" />;
+      case 'user_message': return <Activity className="h-4 w-4 text-warn" />;
       default: return <Activity className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
   const getToolIcon = (toolName?: string) => {
     if (!toolName) return <Database className="h-4 w-4" />;
-    if (toolName.includes('terminal')) return <TerminalIcon className="h-4 w-4 text-green-400" />;
-    if (toolName.includes('browser')) return <Globe className="h-4 w-4 text-blue-400" />;
-    if (toolName.includes('code')) return <Code className="h-4 w-4 text-purple-400" />;
-    if (toolName.includes('file')) return <FileText className="h-4 w-4 text-yellow-400" />;
-    return <Database className="h-4 w-4 text-orange-400" />;
+    if (toolName.includes('terminal')) return <TerminalIcon className="h-4 w-4 text-success" />;
+    if (toolName.includes('browser')) return <Globe className="h-4 w-4 text-primary" />;
+    if (toolName.includes('code')) return <Code className="h-4 w-4 text-primary" />;
+    if (toolName.includes('file')) return <FileText className="h-4 w-4 text-warn" />;
+    return <Database className="h-4 w-4 text-warn" />;
   };
 
   // Minimized view
@@ -152,14 +152,14 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
           className="flex items-center gap-2 p-3 hover:bg-muted"
           title="Maximize debugger (Ctrl+D)"
         >
-          <Brain className="h-5 w-5 text-purple-400" />
+          <Brain className="h-5 w-5 text-primary" />
           <span className="text-foreground font-semibold">Agent Debugger</span>
           <div className="flex items-center gap-2 ml-4">
             <span className="text-xs text-muted-foreground">
-              {metrics.thoughtSteps} thoughts • {metrics.toolCallCount} tools
+              {metrics.thoughtSteps} thoughts â€¢ {metrics.toolCallCount} tools
             </span>
             {metrics.errorCount > 0 && (
-              <span className="text-xs text-red-400">
+              <span className="text-xs text-danger">
                 {metrics.errorCount} errors
               </span>
             )}
@@ -176,31 +176,31 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/60">
         <div className="flex items-center gap-2">
-          <Brain className="h-5 w-5 text-purple-400" />
+          <Brain className="h-5 w-5 text-primary" />
           <span className="text-foreground font-semibold">Agent Debugger</span>
         </div>
         
         {/* Metrics Bar */}
         <div className="flex items-center gap-4 text-sm">
           <div className="flex items-center gap-1">
-            <Activity className="h-4 w-4 text-blue-400" />
+            <Activity className="h-4 w-4 text-primary" />
             <span className="text-muted-foreground">Tokens:</span>
             <span className="text-foreground font-mono">{metrics.totalTokens.toLocaleString()}</span>
           </div>
           <div className="flex items-center gap-1">
-            <Clock className="h-4 w-4 text-green-400" />
+            <Clock className="h-4 w-4 text-success" />
             <span className="text-muted-foreground">Time:</span>
             <span className="text-foreground font-mono">{(metrics.totalDuration / 1000).toFixed(1)}s</span>
           </div>
           <div className="flex items-center gap-1">
-            <Database className="h-4 w-4 text-yellow-400" />
+            <Database className="h-4 w-4 text-warn" />
             <span className="text-muted-foreground">Tools:</span>
             <span className="text-foreground font-mono">{metrics.toolCallCount}</span>
           </div>
           {metrics.errorCount > 0 && (
             <div className="flex items-center gap-1">
-              <AlertCircle className="h-4 w-4 text-red-400" />
-              <span className="text-red-400 font-mono">{metrics.errorCount}</span>
+              <AlertCircle className="h-4 w-4 text-danger" />
+              <span className="text-danger font-mono">{metrics.errorCount}</span>
             </div>
           )}
           <Button
@@ -306,9 +306,9 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                   </div>
                   {event.status && (
                     <div className={`px-2 py-1 rounded text-xs font-medium ${
-                      event.status === 'success' ? 'bg-green-400/20 text-green-400' :
-                      event.status === 'error' ? 'bg-red-400/20 text-red-400' :
-                      'bg-yellow-400/20 text-yellow-400'
+                      event.status === 'success' ? 'bg-success/20 text-success' :
+                      event.status === 'error' ? 'bg-danger/20 text-danger' :
+                      'bg-warn/20 text-warn'
                     }`}>
                       {event.status}
                     </div>
@@ -347,11 +347,11 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                         <span className="text-xs text-muted-foreground">{event.duration}ms</span>
                       )}
                       {event.status === 'success' ? (
-                        <CheckCircle className="h-4 w-4 text-green-400" />
+                        <CheckCircle className="h-4 w-4 text-success" />
                       ) : event.status === 'error' ? (
-                        <XCircle className="h-4 w-4 text-red-400" />
+                        <XCircle className="h-4 w-4 text-danger" />
                       ) : (
-                        <Loader2 className="h-4 w-4 text-yellow-400 animate-spin" />
+                        <Loader2 className="h-4 w-4 text-warn animate-spin" />
                       )}
                     </div>
                   </div>
@@ -370,11 +370,11 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
           <div className="font-mono text-xs space-y-1">
             {agentEvents.map(event => (
               <div key={event.id} className={`flex items-start gap-2 ${
-                event.type === 'agent_thinking' ? 'text-purple-400' :
-                event.type === 'tool_call' ? 'text-blue-400' :
-                event.type === 'tool_result' && event.status === 'success' ? 'text-green-400' :
-                event.type === 'error' ? 'text-red-400' :
-                'text-yellow-400'
+                event.type === 'agent_thinking' ? 'text-primary' :
+                event.type === 'tool_call' ? 'text-primary' :
+                event.type === 'tool_result' && event.status === 'success' ? 'text-success' :
+                event.type === 'error' ? 'text-danger' :
+                'text-warn'
               }`}>
                 <span className="text-muted-foreground opacity-60">
                   [{new Date(event.timestamp).toLocaleTimeString()}]
@@ -427,9 +427,9 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Success Rate:</span>
                   <span className={`font-mono ${
-                    metrics.successRate >= 90 ? 'text-green-400' : 
-                    metrics.successRate >= 70 ? 'text-yellow-400' : 
-                    'text-red-400'
+                    metrics.successRate >= 90 ? 'text-success' : 
+                    metrics.successRate >= 70 ? 'text-warn' : 
+                    'text-danger'
                   }`}>
                     {metrics.successRate}%
                   </span>
@@ -456,7 +456,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Error Rate:</span>
                   <span className={`font-mono ${
-                    metrics.errorCount === 0 ? 'text-green-400' : 'text-red-400'
+                    metrics.errorCount === 0 ? 'text-success' : 'text-danger'
                   }`}>
                     {toolCalls.length > 0 
                       ? ((metrics.errorCount / toolCalls.length) * 100).toFixed(1) 

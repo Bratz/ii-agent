@@ -1,4 +1,4 @@
-// components/workflow/nodes/AgentNode.tsx
+﻿// components/workflow/nodes/AgentNode.tsx
 import React, { memo } from 'react';
 import { Handle, Position, NodeProps } from 'reactflow';
 import { Brain, Zap, AlertCircle, CheckCircle } from 'lucide-react';
@@ -16,10 +16,10 @@ const statusIcons: Record<NodeStatus, React.ReactElement | null> = {
 
 const statusColors: Record<NodeStatus, string> = {
   idle: 'border-border bg-card',
-  thinking: 'border-yellow-500 bg-yellow-500/10',
-  executing: 'border-blue-500 bg-blue-500/10',
-  error: 'border-red-500 bg-red-500/10',
-  complete: 'border-green-500 bg-green-500/10',
+  thinking: 'border-warn bg-warn/10',
+  executing: 'border-primary bg-primary/10',
+  error: 'border-danger bg-danger/10',
+  complete: 'border-success bg-success/10',
 };
 
 export const AgentNode = memo(({ data, selected }: NodeProps) => {
@@ -30,7 +30,7 @@ export const AgentNode = memo(({ data, selected }: NodeProps) => {
       className={cn(
         'px-4 py-3 rounded-lg border-2 min-w-[200px] transition-all',
         statusColors[status],
-        selected && 'ring-2 ring-blue-500 ring-offset-2'
+        selected && 'ring-2 ring-primary ring-offset-2'
       )}
     >
       <Handle

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,9 +17,9 @@ interface ApprovalDialogProps {
 }
 
 const RISK_COLORS = {
-  low: { bg: "bg-green-500/10", border: "border-green-500/30", text: "text-green-400", badge: "bg-green-500/20" },
-  medium: { bg: "bg-yellow-500/10", border: "border-yellow-500/30", text: "text-yellow-400", badge: "bg-yellow-500/20" },
-  high: { bg: "bg-red-500/10", border: "border-red-500/30", text: "text-red-400", badge: "bg-red-500/20" },
+  low: { bg: "bg-success/10", border: "border-success/30", text: "text-success", badge: "bg-success/20" },
+  medium: { bg: "bg-warn/10", border: "border-warn/30", text: "text-warn", badge: "bg-warn/20" },
+  high: { bg: "bg-danger/10", border: "border-danger/30", text: "text-danger", badge: "bg-danger/20" },
 };
 
 export default function ApprovalDialog({ sendMessage }: ApprovalDialogProps) {
@@ -85,7 +85,7 @@ export default function ApprovalDialog({ sendMessage }: ApprovalDialogProps) {
               <button
                 onClick={() => handleResponse(req.approval_id, true)}
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg
-                           bg-green-600 hover:bg-green-500 text-white text-sm font-medium
+                           bg-success hover:bg-success text-white text-sm font-medium
                            transition-colors"
               >
                 <ShieldCheck className="size-4" />

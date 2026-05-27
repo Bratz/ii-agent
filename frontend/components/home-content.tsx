@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Terminal as XTerm } from "@xterm/xterm";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
@@ -401,10 +401,8 @@ export default function HomeContent() {
     <div className="flex flex-col min-h-screen bg-background">
       {/* Fixed Header for Chat View */}
       {isInChatView && (
-        <motion.header 
-          initial={{ y: -100 }}
-          animate={{ y: 0 }}
-          className="fixed top-0 left-0 right-0 h-16 bg-background/80 backdrop-blur-sm border-b border-border z-40"
+        <motion.header
+          className="fixed top-0 left-0 right-0 h-16 bg-background border-b border-border z-40"
         >
           <div className="h-full px-4 flex items-center justify-between">
             {/* Left section with proper spacing */}
@@ -427,8 +425,8 @@ export default function HomeContent() {
                   className="rounded-sm"
                   style={{ width: '24px', height: 'auto' }}
                 />
-                <h1 className="font-semibold text-xl sm:text-xl tracking-tight">
-                  chatGBP
+                <h1 className="font-semibold text-base tracking-tight">
+                  ii-agent
                 </h1>
               </motion.div>
             </div>
@@ -441,12 +439,12 @@ export default function HomeContent() {
                 className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/50 text-xs"
               >
                 <div className="flex items-center gap-1">
-                  <Zap className="h-3 w-3 text-yellow-400" />
+                  <Zap className="h-3 w-3 text-warn" />
                   <span>{state.toolSettings.simple_model?.split('/').pop()}</span>
                 </div>
-                <span className="text-muted-foreground">↔</span>
+                <span className="text-muted-foreground">â†”</span>
                 <div className="flex items-center gap-1">
-                  <Brain className="h-3 w-3 text-purple-400" />
+                  <Brain className="h-3 w-3 text-primary" />
                   <span>{state.toolSettings.complex_model?.split('/').pop()}</span>
                 </div>
               </motion.div>
@@ -536,15 +534,14 @@ export default function HomeContent() {
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
             className="fixed top-20 right-4 w-[360px] max-h-[400px] bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-2xl z-40 overflow-hidden"
           >
-            {/* Enhanced header with gradient */}
-            <div className="relative bg-gradient-to-r from-blue-500/10 to-purple-500/10 border-b border-border">
-              <div className="absolute inset-0 bg-gradient-to-r from-blue-500/20 to-purple-500/20 animate-pulse opacity-50" />
+            {/* Header */}
+            <div className="bg-surface-alt border-b border-border">
               <div className="relative flex items-center justify-between p-3">
                 <div className="flex items-center gap-2">
                   <div className="relative">
-                    <Brain className="h-5 w-5 text-blue-400" />
+                    <Brain className="h-5 w-5 text-primary" />
                     <motion.div
-                      className="absolute -top-1 -right-1 h-2 w-2 bg-blue-400 rounded-full"
+                      className="absolute -top-1 -right-1 h-2 w-2 bg-primary rounded-full"
                       animate={{
                         scale: [1, 1.5, 1],
                         opacity: [1, 0.5, 1],
@@ -563,7 +560,7 @@ export default function HomeContent() {
                   </span>
                   {hasNewThinking && !showThinking && (
                     <motion.span 
-                      className="h-2 w-2 bg-blue-400 rounded-full"
+                      className="h-2 w-2 bg-primary rounded-full"
                       animate={{ scale: [1, 1.2, 1] }}
                       transition={{ duration: 1, repeat: Infinity }}
                     />
@@ -638,9 +635,9 @@ export default function HomeContent() {
                             
                             <div className="flex items-start gap-2">
                               <div className="mt-1 relative">
-                                <div className="h-1.5 w-1.5 bg-blue-400 rounded-full flex-shrink-0" />
+                                <div className="h-1.5 w-1.5 bg-primary rounded-full flex-shrink-0" />
                                 {index < sortedMessages.length - 1 && !isNewSection && (
-                                  <div className="absolute top-2 left-[3px] w-px h-4 bg-blue-400/30" />
+                                  <div className="absolute top-2 left-[3px] w-px h-4 bg-primary/30" />
                                 )}
                               </div>
                               <div className="flex-1 markdown-compact">
@@ -668,17 +665,17 @@ export default function HomeContent() {
                       <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
                         <div className="flex space-x-1">
                           <motion.div 
-                            className="w-1.5 h-1.5 bg-blue-400 rounded-full"
+                            className="w-1.5 h-1.5 bg-primary rounded-full"
                             animate={{ y: [0, -8, 0] }}
                             transition={{ duration: 0.6, repeat: Infinity, delay: 0 }}
                           />
                           <motion.div 
-                            className="w-1.5 h-1.5 bg-blue-400 rounded-full"
+                            className="w-1.5 h-1.5 bg-primary rounded-full"
                             animate={{ y: [0, -8, 0] }}
                             transition={{ duration: 0.6, repeat: Infinity, delay: 0.2 }}
                           />
                           <motion.div 
-                            className="w-1.5 h-1.5 bg-blue-400 rounded-full"
+                            className="w-1.5 h-1.5 bg-primary rounded-full"
                             animate={{ y: [0, -8, 0] }}
                             transition={{ duration: 0.6, repeat: Infinity, delay: 0.4 }}
                           />
@@ -730,7 +727,7 @@ export default function HomeContent() {
             <div className="relative">
               <Loader2 className="h-12 w-12 text-foreground animate-spin" />
               <motion.div
-                className="absolute inset-0 h-12 w-12 rounded-full border-2 border-blue-500"
+                className="absolute inset-0 h-12 w-12 rounded-full border-2 border-primary"
                 animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0, 0.5] }}
                 transition={{ duration: 2, repeat: Infinity }}
               />
@@ -766,11 +763,11 @@ export default function HomeContent() {
                   
                   <motion.h1
                     className="text-2xl sm:text-3xl font-semibold tracking-tight text-center mb-8"
-                    initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
                     transition={{ delay: 0.2 }}
                   >
-                    chatGBP
+                    ii-agent
                   </motion.h1>
                   
                   <motion.div
@@ -780,7 +777,7 @@ export default function HomeContent() {
                     className="w-full"
                   >
                     <QuestionInput
-                      placeholder="Give chatGBP a task to work on..."
+                      placeholder="Give ii-agent a task to work on..."
                       value={state.currentQuestion}
                       setValue={(value) =>
                         dispatch({ type: "SET_CURRENT_QUESTION", payload: value })
@@ -847,7 +844,7 @@ export default function HomeContent() {
                         animate={{ rotate: showRightPanel ? 180 : 0 }}
                         transition={{ duration: 0.3 }}
                       >
-                        <ChevronUp className="size-4 group-hover:text-blue-500 transition-colors" />
+                        <ChevronUp className="size-4 group-hover:text-primary transition-colors" />
                       </motion.div>
                     </Button>
                   </motion.div>
@@ -873,11 +870,7 @@ export default function HomeContent() {
                                 ].map(({ tab, icon: Icon, label }) => (
                                   <Button
                                     key={tab}
-                                    className={`transition-all ${
-                                      state.activeTab === tab
-                                        ? "bg-gradient-to-r from-blue-500 to-purple-500 text-white shadow-lg"
-                                        : "hover:bg-muted"
-                                    }`}
+                                    size="sm"
                                     variant={state.activeTab === tab ? "default" : "outline"}
                                     onClick={() =>
                                       dispatch({
@@ -1051,7 +1044,7 @@ export default function HomeContent() {
                         console.error('ROWBOATDashboard not found in registry');
                         return (
                           <div className="p-4 text-center">
-                            <p className="text-red-500 mb-2">Error: ROWBOATDashboard component not found</p>
+                            <p className="text-danger mb-2">Error: ROWBOATDashboard component not found</p>
                             <p className="text-sm text-muted-foreground">Check console for details</p>
                           </div>
                         );
@@ -1063,7 +1056,7 @@ export default function HomeContent() {
                       console.error('Error loading ROWBOAT:', error);
                       return (
                         <div className="p-4 text-center">
-                          <p className="text-red-500 mb-2">Error loading ROWBOAT</p>
+                          <p className="text-danger mb-2">Error loading ROWBOAT</p>
                           <p className="text-sm text-muted-foreground">{errorMessage}</p>
                         </div>
                       );

@@ -1,4 +1,4 @@
-// fallback-component.tsx
+﻿// fallback-component.tsx
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
@@ -13,7 +13,7 @@ export function FallbackComponent({ componentType, props, error }: FallbackCompo
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-amber-600">Component Rendering Issue</CardTitle>
+        <CardTitle className="text-warn">Component Rendering Issue</CardTitle>
         <CardDescription>There was an issue rendering the requested component</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

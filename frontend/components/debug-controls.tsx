@@ -1,4 +1,4 @@
-import { Bug, BarChart3 } from "lucide-react";
+﻿import { Bug, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/context/app-context";
 
@@ -11,7 +11,7 @@ export function DebugControls() {
         variant="outline"
         size="icon"
         onClick={() => dispatch({ type: "TOGGLE_DEBUGGER", payload: !state.debuggerEnabled })}
-        className={state.debuggerEnabled ? "bg-purple-500/20 border-purple-500" : ""}
+        className={state.debuggerEnabled ? "bg-primary/20 border-primary" : ""}
         title="Toggle Debugger"
       >
         <Bug className="h-5 w-5" />
@@ -21,7 +21,7 @@ export function DebugControls() {
         variant="outline"
         size="icon"
         onClick={() => dispatch({ type: "TOGGLE_MONITORING", payload: !state.monitoringEnabled })}
-        className={state.monitoringEnabled ? "bg-blue-500/20 border-blue-500" : ""}
+        className={state.monitoringEnabled ? "bg-primary/20 border-primary" : ""}
         title="Toggle Monitoring"
       >
         <BarChart3 className="h-5 w-5" />

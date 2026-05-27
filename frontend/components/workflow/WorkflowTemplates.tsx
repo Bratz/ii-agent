@@ -1,4 +1,4 @@
-// components/rowboat/workflow/WorkflowTemplates.tsx
+﻿// components/rowboat/workflow/WorkflowTemplates.tsx
 
 import React from 'react';
 import { 
@@ -263,10 +263,10 @@ export const WorkflowTemplates: React.FC<WorkflowTemplatesProps> = ({ onSelectTe
                 <button
                   key={template.id}
                   onClick={() => onSelectTemplate(template.workflow)}
-                  className="bg-white border-2 border-border rounded-lg p-6 hover:border-blue-500 hover:shadow-lg transition-all text-left group"
+                  className="bg-white border-2 border-border rounded-lg p-6 hover:border-primary hover:shadow-lg transition-all text-left group"
                 >
                   <div className="flex items-start gap-4">
-                    <div className="p-3 bg-blue-100 rounded-lg text-blue-600 group-hover:bg-blue-200 transition-colors">
+                    <div className="p-3 bg-primary rounded-lg text-primary group-hover:bg-primary transition-colors">
                       {template.icon}
                     </div>
                     <div className="flex-1">

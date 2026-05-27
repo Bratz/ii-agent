@@ -1,4 +1,4 @@
-// components/mcp/CustomServers.tsx
+﻿// components/mcp/CustomServers.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -286,10 +286,10 @@ export function CustomServers({ projectId }: CustomServersProps) {
   return (
     <div className="space-y-6">
       {/* Info Banner */}
-      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-lg p-4">
+      <div className="bg-primary dark:bg-primary/20 border border-primary dark:border-primary rounded-lg p-4">
         <div className="flex gap-3">
-          <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-          <p className="text-sm text-blue-700 dark:text-blue-300">
+          <Info className="h-5 w-5 text-primary dark:text-primary flex-shrink-0" />
+          <p className="text-sm text-primary dark:text-primary">
             Add your own MCP servers here. These servers will be available to agents in the Build view once toggled ON.
           </p>
         </div>

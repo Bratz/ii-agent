@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+﻿import { useState, useMemo, useEffect } from "react";
 import { X, ChevronDown, RotateCcw, Brain, Zap, Bot, Info } from "lucide-react";
 import Cookies from "js-cookie";
 
@@ -178,12 +178,12 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
           </div>
 
           <div className="space-y-6">
-            {/* Agent-aware badge — show when a saved agent is selected */}
+            {/* Agent-aware badge â€” show when a saved agent is selected */}
             {state.selectedAgentId ? (
-              <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-4 space-y-3">
+              <div className="rounded-lg border border-primary/30 bg-primary/10 p-4 space-y-3">
                 <div className="flex items-center gap-2">
-                  <Bot className="size-5 text-blue-400" />
-                  <span className="text-sm font-medium text-blue-300">
+                  <Bot className="size-5 text-primary" />
+                  <span className="text-sm font-medium text-primary">
                     Using saved agent configuration
                   </span>
                 </div>
@@ -200,7 +200,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-full text-xs border-blue-500/30 hover:bg-blue-500/20"
+                  className="w-full text-xs border-primary/30 hover:bg-primary/20"
                   onClick={() => dispatch({ type: "SET_SELECTED_AGENT_ID", payload: null })}
                 >
                   Deselect Agent &amp; Configure Manually
@@ -235,7 +235,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                 onClick={() => setRoutingExpanded(!routingExpanded)}
               >
                 <h3 className="text-lg font-medium text-foreground flex items-center gap-2">
-                  <Brain className="size-5 text-purple-400" />
+                  <Brain className="size-5 text-primary" />
                   Intelligent Routing
                 </h3>
                 <ChevronDown
@@ -268,7 +268,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                       {/* Simple Model Selection */}
                       <div className="space-y-2">
                         <Label className="text-muted-foreground flex items-center gap-2">
-                          <Zap className="size-4 text-yellow-400" />
+                          <Zap className="size-4 text-warn" />
                           Simple Queries Model (Fast)
                         </Label>
                         <p className="text-xs text-muted-foreground mb-2">
@@ -294,7 +294,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
                       {/* Complex Model Selection */}
                       <div className="space-y-2">
                         <Label className="text-muted-foreground flex items-center gap-2">
-                          <Brain className="size-4 text-purple-400" />
+                          <Brain className="size-4 text-primary" />
                           Complex Queries Model (Smart)
                         </Label>
                         <p className="text-xs text-muted-foreground mb-2">

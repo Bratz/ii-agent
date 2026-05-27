@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { motion } from "framer-motion";
 import { Check, CircleStop, Pencil, Folder,Zap,Brain } from "lucide-react";
@@ -157,7 +157,7 @@ const ChatMessage = ({
                           className="inline-block ml-auto bg-secondary text-secondary-foreground rounded-2xl px-4 py-3 border border-border shadow-sm"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl">
+                            <div className="flex items-center justify-center w-12 h-12 bg-primary rounded-xl">
                               <Folder className="size-6 text-foreground" />
                             </div>
                             <div className="flex flex-col">
@@ -294,9 +294,9 @@ const ChatMessage = ({
                 <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted/50">
                   {message.metadata.model_used.includes("Nemotron") || 
                   message.metadata.model_used === state.toolSettings.simple_model ? (
-                    <Zap className="h-3 w-3 text-yellow-400" />
+                    <Zap className="h-3 w-3 text-warn" />
                   ) : (
-                    <Brain className="h-3 w-3 text-purple-400" />
+                    <Brain className="h-3 w-3 text-primary" />
                   )}
                   <span className="font-medium">
                     {message.metadata.model_used.split('/').pop()}
@@ -376,14 +376,14 @@ const ChatMessage = ({
 
         
         {state.isCompleted && (
-          <div className="flex gap-x-2 items-center bg-[#25BA3B1E] text-green-600 text-sm p-2 rounded-full">
+          <div className="flex gap-x-2 items-center bg-[#25BA3B1E] text-success text-sm p-2 rounded-full">
             <Check className="size-4" />
             <span>{brandingConfig.messages.taskCompleted}</span>
           </div>
         )}
 
         {state.isStopped && (
-          <div className="flex gap-x-2 items-center bg-[#ffbf361f] text-yellow-300 text-sm p-2 rounded-full">
+          <div className="flex gap-x-2 items-center bg-[#ffbf361f] text-warn text-sm p-2 rounded-full">
             <CircleStop className="size-4" />
             <span>{brandingConfig.messages.taskStopped}</span>
           </div>

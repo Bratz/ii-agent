@@ -1,4 +1,4 @@
-// components/mcp/HostedServers.tsx
+﻿// components/mcp/HostedServers.tsx
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -330,8 +330,8 @@ export function HostedServers({ projectId, onSwitchTab }: HostedServersProps) {
   if (error) {
     return (
       <div className="text-center py-8">
-        <AlertTriangle className="w-8 h-8 text-red-500 mx-auto mb-4" />
-        <p className="text-red-600 mb-4">{error}</p>
+        <AlertTriangle className="w-8 h-8 text-danger mx-auto mb-4" />
+        <p className="text-danger mb-4">{error}</p>
         <div className="flex gap-4 justify-center">
           <Button variant="outline" onClick={fetchServers}>
             Try Again
@@ -347,10 +347,10 @@ export function HostedServers({ projectId, onSwitchTab }: HostedServersProps) {
   return (
     <div className="space-y-6">
       {/* Info Banner */}
-      <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 rounded-lg p-4">
+      <div className="bg-primary dark:bg-primary/20 border border-primary dark:border-primary rounded-lg p-4">
         <div className="flex gap-3">
-          <Info className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-          <p className="text-sm text-blue-700 dark:text-blue-300">
+          <Info className="h-5 w-5 text-primary dark:text-primary flex-shrink-0" />
+          <p className="text-sm text-primary dark:text-primary">
             To make hosted MCP tools available to agents in the Build view, first toggle the servers ON here. 
             Some tools may require authentication after enabling.
           </p>

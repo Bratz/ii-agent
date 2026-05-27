@@ -1,6 +1,6 @@
-// components/report-selector.tsx
+﻿// components/report-selector.tsx
 // Renders ```report_selector blocks as interactive checkboxes
-// User picks conversation outputs → sends selection as chat message
+// User picks conversation outputs â†’ sends selection as chat message
 
 "use client";
 
@@ -37,10 +37,10 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 const TYPE_COLORS: Record<string, string> = {
-  table: "bg-blue-500/10 text-blue-600 border-blue-200 dark:bg-blue-500/20 dark:text-blue-400 dark:border-blue-800",
-  chart: "bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-800",
-  summary: "bg-amber-500/10 text-amber-600 border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-800",
-  data: "bg-purple-500/10 text-purple-600 border-purple-200 dark:bg-purple-500/20 dark:text-purple-400 dark:border-purple-800",
+  table: "bg-primary/10 text-primary border-primary dark:bg-primary/20 dark:text-primary dark:border-primary",
+  chart: "bg-success/10 text-success border-success dark:bg-success/20 dark:text-success dark:border-success",
+  summary: "bg-warn/10 text-warn border-warn dark:bg-warn/20 dark:text-warn dark:border-warn",
+  data: "bg-primary/10 text-primary border-primary dark:bg-primary/20 dark:text-primary dark:border-primary",
 };
 
 export function ReportSelector({ items, onGenerate, disabled = false }: ReportSelectorProps) {
@@ -147,7 +147,7 @@ export function ReportSelector({ items, onGenerate, disabled = false }: ReportSe
                   {item.preview}
                   {item.item_count && (
                     <span className="ml-1 text-muted-foreground/70">
-                      · {item.item_count} items
+                      Â· {item.item_count} items
                     </span>
                   )}
                 </p>

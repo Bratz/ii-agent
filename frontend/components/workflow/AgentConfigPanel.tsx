@@ -1,4 +1,4 @@
-// components/workflow/AgentConfigPanel.tsx
+﻿// components/workflow/AgentConfigPanel.tsx
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -129,9 +129,9 @@ export function AgentConfigPanel({ node, onUpdate, onClose }: AgentConfigPanelPr
                 {tool}
                 <button
                   onClick={() => removeTool(tool)}
-                  className="ml-2 text-xs hover:text-red-500"
+                  className="ml-2 text-xs hover:text-danger"
                 >
-                  ×
+                  Ã—
                 </button>
               </Badge>
             ))}

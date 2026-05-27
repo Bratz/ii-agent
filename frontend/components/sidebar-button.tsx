@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import { PanelLeft, Clock, Loader2, Bot, MessageSquare, ChevronDown, ChevronRight } from "lucide-react";
@@ -181,7 +181,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
               </div>
 
               <div className="flex-1 overflow-y-auto">
-                {/* ─── Sessions Section ─── */}
+                {/* â”€â”€â”€ Sessions Section â”€â”€â”€ */}
                 <div className="border-b border-border/50">
                   <button
                     onClick={() => setSessionsExpanded(!sessionsExpanded)}
@@ -259,7 +259,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                   </AnimatePresence>
                 </div>
 
-                {/* ─── Agent Library Section ─── */}
+                {/* â”€â”€â”€ Agent Library Section â”€â”€â”€ */}
                 <div>
                   <button
                     onClick={() => setAgentsExpanded(!agentsExpanded)}
@@ -303,7 +303,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                               {agents.map((agent) => {
                                 const identity = agent.identity;
                                 const displayName = identity?.name || agent.name;
-                                const emoji = identity?.emoji || "🤖";
+                                const emoji = identity?.emoji || "ðŸ¤–";
                                 const skillCount = agent.skill_count ?? agent.skills?.length ?? 0;
 
                                 return (
@@ -331,7 +331,7 @@ const SidebarButton = ({ className, workspaceInfo }: SidebarButtonProps) => {
                                         </div>
                                         <div className="flex items-center gap-1.5 mt-0.5">
                                           {identity?.creature && (
-                                            <span className="text-[10px] text-blue-400">
+                                            <span className="text-[10px] text-primary">
                                               {identity.creature}
                                             </span>
                                           )}

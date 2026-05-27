@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { Clock, ChevronDown, Circle, X as XIcon } from "lucide-react";
@@ -8,7 +8,7 @@ import {
   CRON_PRESETS,
 } from "@/typings/agent";
 
-// ── Timezone options ────────────────────────────────────────────────
+// â”€â”€ Timezone options â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const TIMEZONES = [
   "UTC",
   "America/New_York",
@@ -23,7 +23,7 @@ const TIMEZONES = [
   "Australia/Sydney",
 ];
 
-// ── Task templates ──────────────────────────────────────────────────
+// â”€â”€ Task templates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const TASK_TEMPLATES: Record<string, { name: string; instruction: string; cron: string }> = {
   compliance_check: {
     name: "Daily Compliance Check",
@@ -130,7 +130,7 @@ export function ScheduledTasksEditor({
       updated[editingIndex] = { ...updated[editingIndex], ...taskData };
       onTasksChange(updated);
     } else {
-      // Add new (temporary ID for local state — real ID comes from backend)
+      // Add new (temporary ID for local state â€” real ID comes from backend)
       const newTask: ScheduledTaskDefinition = {
         id: `temp-${Date.now()}`,
         agent_id: "",
@@ -163,14 +163,14 @@ export function ScheduledTasksEditor({
   };
 
   const statusColor = (status?: string) => {
-    if (status === "ok") return "text-green-400";
-    if (status === "error") return "text-red-400";
+    if (status === "ok") return "text-success";
+    if (status === "error") return "text-danger";
     return "text-muted-foreground/50";
   };
 
   const statusDot = (status?: string) => {
-    if (status === "ok") return <Circle className="size-3 fill-green-400 text-green-400" />;
-    if (status === "error") return <Circle className="size-3 fill-red-400 text-red-400" />;
+    if (status === "ok") return <Circle className="size-3 fill-success text-success" />;
+    if (status === "error") return <Circle className="size-3 fill-danger text-danger" />;
     return <Circle className="size-3 text-muted-foreground/50" />;
   };
 
@@ -221,7 +221,7 @@ export function ScheduledTasksEditor({
                     onClick={() => toggleTask(idx)}
                     className={`px-2 py-0.5 text-xs rounded border transition-colors ${
                       task.is_enabled
-                        ? "border-green-500/30 bg-green-500/10 text-green-400"
+                        ? "border-success/30 bg-success/10 text-success"
                         : "border-border/30 text-muted-foreground"
                     }`}
                   >
@@ -259,15 +259,15 @@ export function ScheduledTasksEditor({
                   </span>
                 )}
                 {task.consecutive_errors > 0 && (
-                  <span className="text-red-400">
+                  <span className="text-danger">
                     {task.consecutive_errors} error{task.consecutive_errors !== 1 ? "s" : ""}
                   </span>
                 )}
               </div>
               {task.last_error && task.last_run_status === "error" && (
                 <details className="text-xs">
-                  <summary className="text-red-400 cursor-pointer">Show error</summary>
-                  <pre className="mt-1 p-2 rounded bg-red-500/10 text-red-300 overflow-x-auto whitespace-pre-wrap text-xs">
+                  <summary className="text-danger cursor-pointer">Show error</summary>
+                  <pre className="mt-1 p-2 rounded bg-danger/10 text-danger overflow-x-auto whitespace-pre-wrap text-xs">
                     {task.last_error}
                   </pre>
                 </details>
