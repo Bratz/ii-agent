@@ -257,7 +257,7 @@ export function AgentForm({
             className={`flex items-center gap-2 px-5 py-3 text-[13px] font-medium transition-colors
               border-b-2 ${
                 activeTab === tab.id
-                  ? "border-primary text-foreground bg-background/50"
+                  ? "border-primary text-foreground bg-muted/40"
                   : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30"
               }`}
           >

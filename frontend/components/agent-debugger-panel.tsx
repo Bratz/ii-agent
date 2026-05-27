@@ -316,7 +316,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                 </div>
                 
                 {expandedEvents.has(event.id) && (
-                  <div className="border-t border-border bg-background/50 p-3">
+                  <div className="border-t border-border bg-muted/30 p-3">
                     <pre className="text-xs font-mono whitespace-pre-wrap break-all text-muted-foreground">
                       {JSON.stringify(event.content, null, 2)}
                     </pre>

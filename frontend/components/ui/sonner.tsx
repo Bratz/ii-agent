@@ -20,9 +20,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           cancelButton:
             "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground font-medium",
           success:
-            "group-[.toaster]:!bg-background/80 group-[.toaster]:!text-success group-[.toaster]:!border-success/20",
+            "group-[.toaster]:!bg-background group-[.toaster]:!text-success group-[.toaster]:!border-success/20",
           error:
-            "group-[.toaster]:!bg-background/80 group-[.toaster]:!text-destructive group-[.toaster]:!border-destructive/20",
+            "group-[.toaster]:!bg-background group-[.toaster]:!text-destructive group-[.toaster]:!border-destructive/20",
         },
       }}
       {...props}
