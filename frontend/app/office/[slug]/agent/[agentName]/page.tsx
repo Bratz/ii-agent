@@ -190,11 +190,11 @@ export default function AgentTimelinePage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Header */}
-      <header className="border-b border-border bg-card sticky top-0 z-10">
-        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
+      <header className="surface-1 border-b border-border sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 py-2 flex items-center gap-3">
           <Link
             href={`/office/${slug}`}
-            className="p-2 rounded-md hover:bg-accent/50 transition-colors"
+            className="p-2 rounded hover:bg-muted transition-colors"
             aria-label="Back to office"
           >
             <ArrowLeft className="size-4" />
@@ -203,11 +203,22 @@ export default function AgentTimelinePage() {
             <Bot className="size-4 text-muted-foreground" />
           </div>
           <div className="min-w-0 flex-1">
+            {/* Breadcrumb — same pattern as the main office page so deep-linked
+                operators get the spatial orientation they expect. */}
+            <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5 whitespace-nowrap">
+              <Link href="/" className="hover:text-foreground transition-colors flex-shrink-0">chatGBP</Link>
+              <span aria-hidden="true" className="flex-shrink-0">{"›"}</span>
+              <Link href="/?view=offices" className="hover:text-foreground transition-colors flex-shrink-0">Offices</Link>
+              <span aria-hidden="true" className="flex-shrink-0">{"›"}</span>
+              <Link href={`/office/${slug}`} className="hover:text-foreground transition-colors flex-shrink-0">{slug}</Link>
+              <span aria-hidden="true" className="flex-shrink-0">{"›"}</span>
+              <span className="text-foreground font-medium truncate min-w-0">{agentName}</span>
+            </nav>
             <h1 className="text-base font-semibold truncate text-foreground">
               {agentName}
             </h1>
             <p className="text-xs text-muted-foreground truncate">
-              Per-agent timeline · {slug}
+              Per-agent timeline
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
