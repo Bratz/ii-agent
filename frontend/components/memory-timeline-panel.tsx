@@ -181,25 +181,14 @@ export default function MemoryTimelinePanel({
 
   /* â”€â”€ Render â”€â”€ */
   return (
-    <div
-      className="flex flex-col h-full overflow-hidden rounded-lg"
-      style={{
-        background: "rgba(15, 23, 42, 0.65)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
-        border: "1px solid rgba(148, 163, 184, 0.12)",
-      }}
-    >
+    <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
-      <div
-        className="flex items-center gap-2 px-5 py-4 shrink-0"
-        style={{ borderBottom: "1px solid rgba(148, 163, 184, 0.10)" }}
-      >
-        <Activity size={18} className="text-primary" />
-        <span className="text-sm font-semibold text-slate-200 tracking-wide">
+      <div className="flex items-center gap-2 px-5 py-4 shrink-0 border-b border-border">
+        <Activity size={18} className="text-accent" />
+        <span className="text-sm font-semibold text-foreground tracking-wide">
           Memory Timeline
         </span>
-        <span className="ml-auto text-xs text-slate-500">
+        <span className="ml-auto text-xs text-muted-foreground font-mono">
           {entries.length} entries
         </span>
       </div>
@@ -208,19 +197,19 @@ export default function MemoryTimelinePanel({
       <div className="flex-1 overflow-y-auto px-5 py-4 custom-scrollbar">
         {loading && (
           <div className="flex items-center justify-center py-12">
-            <Clock size={20} className="animate-spin text-slate-500" />
-            <span className="ml-2 text-sm text-slate-500">Loading...</span>
+            <Clock size={20} className="animate-spin text-muted-foreground" />
+            <span className="ml-2 text-sm text-muted-foreground">Loading...</span>
           </div>
         )}
 
         {error && !loading && (
-          <div className="text-center py-12 text-sm text-danger/80">
+          <div className="text-center py-12 text-sm text-danger">
             {error}
           </div>
         )}
 
         {!loading && !error && entries.length === 0 && (
-          <div className="text-center py-12 text-sm text-slate-500">
+          <div className="text-center py-12 text-sm text-muted-foreground">
             No activity yet.
           </div>
         )}
@@ -231,23 +220,17 @@ export default function MemoryTimelinePanel({
             <div key={hourKey} className="mb-5">
               {/* Hour header */}
               <div className="flex items-center gap-2 mb-2">
-                <Clock size={12} className="text-slate-500" />
-                <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                <Clock size={12} className="text-muted-foreground" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
                   {hourKey}
                 </span>
-                <div className="flex-1 h-px bg-slate-700/50" />
+                <div className="flex-1 h-px bg-border" />
               </div>
 
               {/* Entries */}
               <div className="relative pl-5">
-                {/* Connecting line */}
-                <div
-                  className="absolute left-[7px] top-1 bottom-1 w-px"
-                  style={{
-                    background:
-                      "linear-gradient(to bottom, rgba(96,165,250,0.35), rgba(96,165,250,0.05))",
-                  }}
-                />
+                {/* Connecting line â€” solid hairline using the border token. */}
+                <div className="absolute left-[7px] top-1 bottom-1 w-px bg-border" />
 
                 {items.map((entry, idx) => (
                   <div key={`${hourKey}-${idx}`} className="relative flex items-start gap-3 mb-3 last:mb-0">
@@ -275,23 +258,23 @@ export default function MemoryTimelinePanel({
                           // render plain.
                           const m = entry.marker.toUpperCase();
                           if (m === "OK") {
-                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-success/15 text-success">OK</span>;
+                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-success-bg text-success border border-success">OK</span>;
                           }
                           if (m === "ERR" || m === "ERROR") {
-                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-danger/15 text-danger">ERR</span>;
+                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-danger-bg text-danger border border-danger">ERR</span>;
                           }
                           if (m === "PROPOSE" || m === "STATUS" || m === "WARN") {
-                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-warn/15 text-warn">{m}</span>;
+                            return <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-warn-bg text-warn border border-warn">{m}</span>;
                           }
                           return (
-                            <span className="text-[10px] text-slate-500 font-mono">
+                            <span className="text-[10px] text-muted-foreground font-mono">
                               ({entry.marker})
                             </span>
                           );
                         })()}
                       </div>
                       {entry.description && (
-                        <p className="text-xs text-slate-300 leading-relaxed mt-0.5 whitespace-pre-wrap line-clamp-3">
+                        <p className="text-xs text-muted-foreground leading-relaxed mt-0.5 whitespace-pre-wrap line-clamp-3">
                           {entry.description}
                         </p>
                       )}
@@ -306,10 +289,10 @@ export default function MemoryTimelinePanel({
         {hasMore && (
           <button
             onClick={() => setVisibleCount((c) => c + 50)}
-            className="flex items-center gap-1.5 mx-auto mt-4 px-4 py-1.5 rounded-lg text-xs
-              text-slate-400 hover:text-slate-200
-              bg-slate-800/50 hover:bg-slate-700/60
-              border border-slate-700/40 hover:border-slate-600/50
+            className="flex items-center gap-1.5 mx-auto mt-4 px-4 py-1.5 rounded text-xs
+              text-muted-foreground hover:text-foreground
+              bg-muted hover:bg-secondary
+              border border-border
               transition-colors duration-200"
           >
             <ChevronDown size={14} />
