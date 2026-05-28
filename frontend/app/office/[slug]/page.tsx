@@ -1034,12 +1034,12 @@ function OfficeChatInner() {
               {/* Breadcrumb â€” spatial orientation for deep-linked entries.
                   Banking ops staff opening /office/{slug} from a bookmark
                   or an alert get a single click back to the office list. */}
-              <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
-                <Link href="/" className="hover:text-foreground transition-colors">chatGBP</Link>
-                <span aria-hidden="true">â€º</span>
-                <Link href="/?view=offices" className="hover:text-foreground transition-colors">Offices</Link>
-                <span aria-hidden="true">â€º</span>
-                <span className="text-foreground font-medium truncate">{office.name}</span>
+              <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5 whitespace-nowrap">
+                <Link href="/" className="hover:text-foreground transition-colors flex-shrink-0">chatGBP</Link>
+                <span aria-hidden="true" className="flex-shrink-0">{"›"}</span>
+                <Link href="/?view=offices" className="hover:text-foreground transition-colors flex-shrink-0">Offices</Link>
+                <span aria-hidden="true" className="flex-shrink-0">{"›"}</span>
+                <span className="text-foreground font-medium truncate min-w-0">{office.name}</span>
               </nav>
               <h1 className="font-semibold text-base tracking-tight truncate flex items-center gap-1.5">
                 {office.agents.length === 1 && getAgentEmoji(office.agents[0]) && (
