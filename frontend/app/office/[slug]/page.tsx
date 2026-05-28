@@ -1190,7 +1190,7 @@ function OfficeChatInner() {
                   <p className="text-xs text-muted-foreground -mt-4 mb-6">
                     {office.agents.length === 1
                       ? `Working with ${getAgentDisplayName(office.agents[0])}`
-                      : `In ${office.name} â€” ${office.agents.length} agents available`}
+                      : `In ${office.name} — ${office.agents.length} agents available`}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-3xl w-full">
@@ -1434,7 +1434,7 @@ function OfficeChatInner() {
                   placeholder={
                     office.agents.length === 1
                       ? `Message ${getAgentDisplayName(office.agents[0])}...`
-                      : "Message the team â€” use @ to address an agent"
+                      : "Message the team — use @ to address an agent"
                   }
                   className="flex-1 min-h-[44px] max-h-[120px] resize-none surface-2 border-border focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                   rows={1}
