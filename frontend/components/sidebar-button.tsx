@@ -15,6 +15,7 @@ import {
   Plus,
   UserCircle,
   Building2,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -45,9 +46,9 @@ interface SidebarButtonProps {
   // Agent Library / Offices as menu BUTTONS (not accordions); clicking
   // them invokes this callback and closes the sidebar. The host owns
   // rendering the grid/list view in the main area.
-  onSelectMainView?: (view: "agents" | "offices" | "sessions" | "chat") => void;
+  onSelectMainView?: (view: "agents" | "offices" | "sessions" | "approvals" | "chat") => void;
   // Currently-active main view; used to highlight the matching menu item.
-  activeMainView?: "agents" | "offices" | "sessions" | "chat";
+  activeMainView?: "agents" | "offices" | "sessions" | "approvals" | "chat";
 }
 
 // Office tiles render as typographic initials (e.g. "TO" for "Treasury
@@ -93,6 +94,10 @@ const SidebarButton = ({
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [sessionsExpanded, setSessionsExpanded] = useState(true);
   const [agentsExpanded, setAgentsExpanded] = useState(true);
+  // Pending approvals count — surfaced as a badge on the Approvals menu
+  // item so the operator knows when something needs attention. Lazy: only
+  // polled while the sidebar is open. count_only=1 keeps the payload tiny.
+  const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
 
   const searchParams = useSearchParams();
   const deviceId = Cookies.get("device_id") || "";
@@ -194,9 +199,26 @@ const SidebarButton = ({
     } catch { /* ignore */ }
   }, [deviceId]);
 
+  // Fetch pending approvals count — count_only=1 keeps the payload at one
+  // integer regardless of how many pending rows exist. Best-effort: a 4xx
+  // or 5xx leaves the badge at zero rather than spamming console errors.
+  const fetchPendingApprovals = useCallback(async () => {
+    if (!deviceId) return;
+    try {
+      const res = await fetch(
+        `${API_URL}/api/approvals?device_id=${encodeURIComponent(deviceId)}&status=pending&count_only=1`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setPendingApprovalsCount(typeof data.count === "number" ? data.count : 0);
+      }
+    } catch { /* ignore */ }
+  }, [deviceId]);
+
   useEffect(() => {
     fetchOffices();
-  }, [fetchOffices]);
+    fetchPendingApprovals();
+  }, [fetchOffices, fetchPendingApprovals]);
 
   const handleSessionClick = (sessionId: string) => {
     window.location.href = `/?id=${sessionId}`;
@@ -419,6 +441,11 @@ const SidebarButton = ({
                       { key: "sessions" as const, icon: <MessageSquare className="size-3.5" />, label: "Sessions", count: sessions.length },
                       { key: "agents" as const, icon: <Bot className="size-3.5" />, label: "Agent Library", count: agents.length },
                       { key: "offices" as const, icon: <Building2 className="size-3.5" />, label: "Offices", count: offices.length },
+                      // Approvals — audit trail of every request_approval
+                      // across every office, grouped by agent in the view.
+                      // Badge shows PENDING count specifically — that's the
+                      // actionable subset; decided rows are history.
+                      { key: "approvals" as const, icon: <ShieldCheck className="size-3.5" />, label: "Approvals", count: pendingApprovalsCount },
                     ].map((item) => {
                       const isActive = activeMainView === item.key;
                       return (

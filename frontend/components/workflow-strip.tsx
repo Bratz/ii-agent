@@ -97,7 +97,7 @@ export default function WorkflowStrip({
           return (
             <span
               className={cn(
-                "text-[10px] font-mono uppercase tracking-wider px-2 py-1 rounded-full flex-shrink-0 border",
+                "text-xs font-mono uppercase tracking-wider px-2 py-1 rounded-full flex-shrink-0 border",
                 isLive
                   ? "bg-accent text-accent-foreground border-accent"
                   : "bg-success-bg text-success border-success",
@@ -182,7 +182,7 @@ export default function WorkflowStrip({
                         {a.name}
                       </div>
                       {inChain && (
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           {inChain.status === "active"
                             ? "● currently working"
                             : inChain.status === "completed"
@@ -251,7 +251,7 @@ function WorkflowNodeCard({
           </span>
         )}
       </div>
-      <span className="text-[10px] font-medium leading-tight max-w-[72px] truncate">
+      <span className="text-xs font-medium leading-tight max-w-[72px] truncate">
         {node.name}
       </span>
     </button>

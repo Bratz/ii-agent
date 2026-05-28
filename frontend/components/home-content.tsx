@@ -72,6 +72,7 @@ import { OfficePanel } from "@/components/office-panel";
 import AgentLibraryView from "@/components/agent-library-view";
 import OfficeListView from "@/components/office-list-view";
 import SessionsListView from "@/components/sessions-list-view";
+import ApprovalsView from "@/components/approvals-view";
 import { FilesPanel } from "@/components/files-panel";
 import SettingsDrawer from "@/components/settings-drawer";
 import { getCurrentUIMode } from '@/utils/ui-mode';
@@ -166,7 +167,7 @@ export default function HomeContent() {
   // "agents" shows the Agent Library grid full-width in main; "offices"
   // shows the Office List grid; "sessions" shows the session-history list.
   // Set by sidebar menu clicks.
-  const [mainView, setMainView] = useState<"chat" | "agents" | "offices" | "sessions">("chat");
+  const [mainView, setMainView] = useState<"chat" | "agents" | "offices" | "sessions" | "approvals">("chat");
   const [showFilesPanel, setShowFilesPanel] = useState(false);
   const [filesBadgeCount, setFilesBadgeCount] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
@@ -983,6 +984,11 @@ export default function HomeContent() {
           <SessionsListView
             onBack={() => setMainView("chat")}
           />
+        ) : mainView === "approvals" && !isInChatView ? (
+          /* â”€â”€ Approvals main view (cross-office, agent-wise rollup) â”€â”€ */
+          <ApprovalsView
+            onBack={() => setMainView("chat")}
+          />
         ) : (
           <LayoutGroup>
             <AnimatePresence mode="wait">
@@ -1501,7 +1507,7 @@ export default function HomeContent() {
           office-detail editor (charter / board / decisions / handoffs /
           drops). Browsing offices is handled by the full-page
           <OfficeListView> in the main area. The mode is set by whoever
-          opened the panel: + New Office â†’ "create"; âœ on a card â†’ "detail". */}
+          opened the panel: + New Office → "create"; âœ on a card → "detail". */}
       <OfficePanel
         isOpen={showOffice}
         onClose={() => setShowOffice(false)}

@@ -16,7 +16,7 @@ import {
   ArrowLeft, ArrowUp, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
   Activity, BookOpen, ListTodo, BrainCircuit, Mic,
-  Bot,
+  Bot, ShieldCheck,
   ChevronDown, ChevronRight, Scroll, Gavel, ArrowRightLeft, Paperclip, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,7 @@ import SkillsBrowserPanel from "@/components/skills-browser-panel";
 import TaskManagerPanel from "@/components/task-manager-panel";
 import SchedulePanel from "@/components/schedule-panel";
 import MemoryTimelinePanel from "@/components/memory-timeline-panel";
+import ApprovalsPanel from "@/components/approvals-panel";
 import TTSToggle from "@/components/tts-toggle";
 import type { TTSHandle } from "@/components/tts-toggle";
 
@@ -105,7 +106,7 @@ interface ChatMessage {
 }
 
 type AgentState = "idle" | "thinking" | "responding";
-type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline" | "drillin";
+type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline" | "drillin" | "approvals";
 
 /* â”€â”€ Inner component (consumes theme context) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
@@ -631,11 +632,22 @@ function OfficeChatInner() {
       eventSource.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          // P6.b — claim this event_id in the shared ledger so the
-          // mount-time /live subscriber skips it (would otherwise
-          // duplicate bubbles when the operator types into THIS page).
+          // P6.b — symmetric dedup against the /live subscriber. The
+          // office bus tees events to BOTH the streaming POST response
+          // (this handler) and the /live SSE feed, so whichever channel
+          // arrives first must claim AND the loser must bail. Previously
+          // this site only claimed without bailing: when /live won the
+          // race (the bus tee runs before the streaming yield, so it
+          // often does), the live arm processed the event AND this arm
+          // also processed it — producing duplicate bubbles + duplicate
+          // workflow-strip cards. Now: first arrival processes, second
+          // arrival returns. Customer-channel / cron events still flow
+          // through /live untouched because no submit handler claims them.
           const _eid = data._event_id;
-          if (typeof _eid === "number") seenEventIdsRef.current.add(_eid);
+          if (typeof _eid === "number") {
+            if (seenEventIdsRef.current.has(_eid)) return;
+            seenEventIdsRef.current.add(_eid);
+          }
           if (data.event === "agent_start") {
             setAgentState("thinking");
             setActiveAgent(data.agent_name || "");
@@ -970,6 +982,7 @@ function OfficeChatInner() {
     { key: "timeline",  icon: <BrainCircuit className="size-3.5" />,   label: "Timeline" },
     { key: "skills",    icon: <BookOpen className="size-3.5" />,       label: "Skills" },
     { key: "drillin",   icon: <ArrowRightLeft className="size-3.5" />, label: "Drill in" },
+    { key: "approvals", icon: <ShieldCheck className="size-3.5" />,    label: "Approvals" },
     { key: "monitor",   icon: <Activity className="size-3.5" />,       label: "Monitor" },
   ];
 
@@ -1657,6 +1670,10 @@ function OfficeChatInner() {
 
               {sidebarTab === "timeline" && deviceId && (
                 <MemoryTimelinePanel deviceId={deviceId} officeSlug={slug} />
+              )}
+
+              {sidebarTab === "approvals" && deviceId && (
+                <ApprovalsPanel deviceId={deviceId} officeSlug={slug} />
               )}
 
               {sidebarTab === "drillin" && (
