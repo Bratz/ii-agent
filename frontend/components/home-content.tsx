@@ -849,13 +849,15 @@ export default function HomeContent() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-background z-50"
+          className="fixed inset-0 bg-black/40 z-50 cursor-pointer"
+          onClick={() => setShowROWBOAT(false)}
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="fixed inset-4 bg-background border rounded-lg shadow-lg overflow-hidden"
+            className="fixed inset-4 bg-background border rounded-lg shadow-lg overflow-hidden cursor-auto"
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="h-full flex flex-col">
               <div className="flex items-center justify-between p-4 border-b">
