@@ -13,7 +13,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Send, ArrowLeft, FileText, Clock, FolderOpen,
+  ArrowLeft, ArrowUp, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
   Activity, BookOpen, ListTodo, BrainCircuit, Mic,
   Bot,
@@ -1370,38 +1370,42 @@ function OfficeChatInner() {
             </div>
           </div>
 
-          {/* Input */}
-          <div className="border-t border-border py-4 flex-shrink-0 px-4 md:px-8 lg:px-8">
-            <div className="max-w-4xl mx-auto">
-              {/* Pending-attachment chips (above the input row) */}
-              {pendingAttachments.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mb-2">
-                  {pendingAttachments.map((file, i) => (
-                    <div
-                      key={`${file.name}-${i}`}
-                      className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-md bg-muted border border-border text-foreground"
-                      title={`${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`}
-                    >
-                      <Paperclip className="size-3 text-muted-foreground" />
-                      <span className="truncate max-w-[200px]">{file.name}</span>
-                      <button
-                        onClick={() =>
-                          setPendingAttachments((prev) =>
-                            prev.filter((_, idx) => idx !== i),
-                          )
-                        }
-                        className="text-muted-foreground hover:text-destructive transition-colors"
-                        title="Remove"
-                        disabled={isUploading || isProcessing}
+          {/* Input â€” surface-1 monolith card matching the home page's
+              QuestionInput composer: textarea on top, divider, footer
+              strip with paperclip on left + Send button on right. */}
+          <div className="py-4 flex-shrink-0 px-4 md:px-8 lg:px-8">
+            <div className="max-w-2xl mx-auto">
+              <div className="relative surface-1">
+                {/* Pending-attachment chips â€” absolute overlay in the top
+                    region of the textarea, identical to QuestionInput's
+                    file-chip overlay so the visual rhythm matches. */}
+                {pendingAttachments.length > 0 && (
+                  <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2 z-10">
+                    {pendingAttachments.map((file, i) => (
+                      <div
+                        key={`${file.name}-${i}`}
+                        className="flex items-center gap-1.5 text-xs px-2 py-1 rounded bg-muted border border-border text-foreground"
+                        title={`${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`}
                       >
-                        <X className="size-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+                        <Paperclip className="size-3 text-muted-foreground" />
+                        <span className="truncate max-w-[180px]">{file.name}</span>
+                        <button
+                          onClick={() =>
+                            setPendingAttachments((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                          title="Remove"
+                          disabled={isUploading || isProcessing}
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-              <div className="flex gap-2 items-end">
                 {/* Hidden file input â€” opened by paperclip button */}
                 <input
                   ref={fileInputRef}
@@ -1416,16 +1420,7 @@ function OfficeChatInner() {
                     e.target.value = "";
                   }}
                 />
-                <Button
-                  onClick={() => fileInputRef.current?.click()}
-                  variant="ghost"
-                  size="icon"
-                  className="h-[44px] w-[44px] flex-shrink-0"
-                  title="Attach file(s)"
-                  disabled={isProcessing || isUploading}
-                >
-                  <Paperclip className="size-4" />
-                </Button>
+
                 <Textarea
                   ref={inputRef}
                   value={input}
@@ -1436,27 +1431,49 @@ function OfficeChatInner() {
                       ? `Message ${getAgentDisplayName(office.agents[0])}...`
                       : "Message the team — use @ to address an agent"
                   }
-                  className="flex-1 min-h-[44px] max-h-[120px] resize-none surface-2 border-border focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-                  rows={1}
+                  className={cn(
+                    "w-full p-4 pb-[56px] resize-none border-0 bg-transparent !text-base focus:ring-0 placeholder:text-muted-foreground",
+                    pendingAttachments.length > 0 ? "pt-14 h-32" : "h-24",
+                  )}
                   disabled={isProcessing}
                 />
-                <Button
-                  onClick={handleSend}
-                  disabled={
-                    (!input.trim() && pendingAttachments.length === 0) ||
-                    isProcessing ||
-                    isUploading
-                  }
-                  className="h-[44px] w-[44px] bg-primary hover:bg-primary/90"
-                  size="icon"
-                  title={isUploading ? "Uploading..." : "Send"}
-                >
-                  {isUploading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Send className="size-4" />
-                  )}
-                </Button>
+
+                {/* Footer strip â€” matches QuestionInput's footer layout:
+                    [paperclip] on left, [send] on right, divided by a
+                    hairline border from the textarea. */}
+                <div className="flex justify-between items-center absolute bottom-0 left-0 right-0 px-3 py-2 border-t border-border">
+                  <div className="flex items-center gap-x-2">
+                    <Button
+                      onClick={() => fileInputRef.current?.click()}
+                      variant="ghost"
+                      size="icon"
+                      title="Attach file(s)"
+                      disabled={isProcessing || isUploading}
+                    >
+                      <Paperclip className="size-5 text-muted-foreground" />
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-x-2">
+                    <Button
+                      size="sm"
+                      disabled={
+                        (!input.trim() && pendingAttachments.length === 0) ||
+                        isProcessing ||
+                        isUploading
+                      }
+                      onClick={handleSend}
+                      title={isUploading ? "Uploading..." : "Send"}
+                    >
+                      {isUploading ? (
+                        <Loader2 className="size-4 animate-spin" />
+                      ) : (
+                        <ArrowUp className="size-4" />
+                      )}
+                      Send
+                    </Button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
