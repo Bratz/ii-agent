@@ -40,10 +40,10 @@ export interface BrandingConfig {
 
 // Default branding configuration
 export const defaultBranding: BrandingConfig = {
-  appName: "ii-agent",
-  appShortName: "ii-agent",
-  agentName: "ii-agent",
-  appDescription: "ii-agent — agent platform for operations teams.",
+  appName: "chatGBP",
+  appShortName: "chatGBP",
+  agentName: "II-Agent",
+  appDescription: "chatGBP is a tool for in-depth analysis and research powered by II-Agent.",
 
   logos: {
     main: "/logo-only.png",
@@ -52,15 +52,15 @@ export const defaultBranding: BrandingConfig = {
   },
 
   messages: {
-    welcome: "Welcome to ii-agent.",
-    taskCompleted: "ii-agent has completed the current task.",
-    taskStopped: "ii-agent has stopped. Send a new message to continue.",
-    connectionEstablished: "Connected to agent server.",
+    welcome: "Welcome to chatGBP!",
+    taskCompleted: "chatGBP has completed the current task.",
+    taskStopped: "chatGBP has stopped, send a new message to continue.",
+    connectionEstablished: "Connected to Agent WebSocket Server",
   },
 
   filesystem: {
-    rootFolderName: "ii-agent",
-    workspaceName: "ii-agent workspace",
+    rootFolderName: "chatGBP",
+    workspaceName: "chatGBP Workspace",
   },
 };
 

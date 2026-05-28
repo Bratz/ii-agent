@@ -51,7 +51,7 @@ export function DeviceAuthFlow() {
   return (
     <div className="min-h-screen flex items-center justify-center">
       <div className="surface-floating p-8">
-        <h2 className="text-2xl font-bold mb-4">Welcome to ii-agent</h2>
+        <h2 className="text-2xl font-bold mb-4">Welcome to chatGBP</h2>
         <p className="mb-4">Enter your email to continue</p>
         {/* Simple email form */}
       </div>
