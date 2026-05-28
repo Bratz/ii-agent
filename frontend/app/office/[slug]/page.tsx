@@ -40,6 +40,7 @@ import Markdown from "@/components/markdown";
 import { escapeUnknownTags } from "@/utils/content-cleaner";
 import MarkdownEditModal from "@/components/markdown-edit-modal";
 import { useDeviceId } from "@/hooks/use-device-id";
+import { cn } from "@/lib/utils";
 import SidebarButton from "@/components/sidebar-button";
 
 // Workbench panels
@@ -989,7 +990,7 @@ function OfficeChatInner() {
     return (
       <div className="flex items-center justify-center h-screen bg-background dark:bg-transparent">
         <div className="flex flex-col items-center gap-3">
-          <div className="size-12 rounded-full surface-2 flex items-center justify-center ring-1 ring-inset ring-border/30">
+          <div className="size-12 rounded-full surface-2 flex items-center justify-center">
             <Loader2 className="size-5 animate-spin text-muted-foreground" />
           </div>
           <p className="text-xs text-muted-foreground">Loading office...</p>
@@ -1185,7 +1186,7 @@ function OfficeChatInner() {
                     onPromptsReady={setAiPrompts}
                   />
 
-                  <p className="text-xs text-muted-foreground/70 -mt-4 mb-6">
+                  <p className="text-xs text-muted-foreground -mt-4 mb-6">
                     {office.agents.length === 1
                       ? `Working with ${getAgentDisplayName(office.agents[0])}`
                       : `In ${office.name} â€” ${office.agents.length} agents available`}
@@ -1260,7 +1261,7 @@ function OfficeChatInner() {
                           setInput(item.prompt);
                           inputRef.current?.focus();
                         }}
-                        className="text-left p-3 surface-2 hover:bg-muted/50 hover:border-border transition-all group"
+                        className="text-left p-3 surface-2 hover:bg-muted hover:border-border transition-all group"
                       >
                         <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{item.title}</p>
                         <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{item.prompt}</p>
@@ -1275,7 +1276,7 @@ function OfficeChatInner() {
                 if (msg.role === "user") {
                   return (
                     <div key={msg.id} className="flex justify-end animate-fadeIn">
-                      <div className="inline-block text-left rounded-lg bg-secondary p-3 max-w-[80%] text-secondary-foreground border border-border shadow-sm whitespace-pre-wrap">
+                      <div className="inline-block text-left rounded bg-secondary p-3 max-w-[80%] text-secondary-foreground border border-border whitespace-pre-wrap">
                         {/* text-sm matches assistant bubble (office is messenger-style,
                             14px reads tighter in dense chat bubbles than the 16px main
                             chat default). */}
@@ -1295,7 +1296,7 @@ function OfficeChatInner() {
                     <div key={msg.id} className={isFileMsg || isA2uiMsg ? "flex gap-2 items-start animate-fadeIn" : "flex justify-center animate-fadeIn"}>
                       {isA2uiMsg ? (
                         <div className="max-w-[75%] min-w-[200px] cursor-pointer" onClick={() => setA2uiPanelOpen(true)}>
-                          <div className="surface-2 bg-card/70 border border-border/40 rounded-2xl px-4 py-3 shadow-sm hover:bg-card/90 transition-colors">
+                          <div className="surface-2 rounded px-4 py-3 hover:bg-secondary transition-colors">
                             <div className="office-chat-md max-w-none text-sm text-foreground">
                               <MessageContent>{msg.text}</MessageContent>
                               <p className="text-xs text-muted-foreground mt-1">Click to view dashboard</p>
@@ -1304,14 +1305,14 @@ function OfficeChatInner() {
                         </div>
                       ) : isFileMsg ? (
                         <div className="max-w-[75%] min-w-[200px]">
-                          <div className="surface-2 bg-card/70 border border-border/40 rounded-2xl px-4 py-3 shadow-sm">
+                          <div className="surface-2 rounded px-4 py-3">
                             <div className="office-chat-md max-w-none text-sm text-foreground">
                               <MessageContent>{msg.text}</MessageContent>
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <span className="text-xs text-muted-foreground surface-2 px-3 py-1 rounded-full ring-1 ring-inset ring-border/20">
+                        <span className="text-xs text-muted-foreground surface-2 px-3 py-1 rounded">
                           {msg.text}
                         </span>
                       )}
@@ -1331,7 +1332,7 @@ function OfficeChatInner() {
                       <p className="text-sm font-medium mb-1 text-foreground">
                         {msg.agentName || "Agent"}
                       </p>
-                      <div className="surface-2 bg-card/70 border border-border/40 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
+                      <div className="surface-2 rounded px-4 py-3">
                         {msg.text ? (
                           <div className="office-chat-md max-w-none text-sm text-foreground">
                             <MessageContent>{msg.text}</MessageContent>
@@ -1339,7 +1340,7 @@ function OfficeChatInner() {
                         ) : (
                           <p className="text-sm text-muted-foreground italic">Generating response...</p>
                         )}
-                        <p className="text-xs text-muted-foreground/60 mt-1.5">
+                        <p className="text-xs text-muted-foreground mt-1.5">
                           {new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </p>
                       </div>
@@ -1351,14 +1352,14 @@ function OfficeChatInner() {
               {/* Typing indicator */}
               {isProcessing && !messages.some((m) => m.id.startsWith("typing-")) && (
                 <div className="flex gap-2 items-start">
-                  <div className="size-8 rounded-full surface-2 flex items-center justify-center ring-1 ring-inset ring-white/10 shadow-sm">
+                  <div className="size-8 rounded-full surface-2 flex items-center justify-center">
                     <Loader2 className="size-4 animate-spin text-muted-foreground" />
                   </div>
-                  <div className="surface-2 bg-card/70 border border-border/40 rounded-2xl rounded-tl-sm px-4 py-2.5 shadow-sm">
+                  <div className="surface-2 rounded px-4 py-2.5">
                     <div className="flex gap-1.5">
-                      <div className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce" />
-                      <div className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce" style={{ animationDelay: "0.1s" }} />
-                      <div className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
+                      <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" />
+                      <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.1s" }} />
+                      <div className="w-2 h-2 bg-muted-foreground rounded-full animate-bounce" style={{ animationDelay: "0.2s" }} />
                     </div>
                   </div>
                 </div>
@@ -1369,7 +1370,7 @@ function OfficeChatInner() {
           </div>
 
           {/* Input */}
-          <div className="border-t border-border/40 py-4 flex-shrink-0 px-4 md:px-8 lg:px-8">
+          <div className="border-t border-border py-4 flex-shrink-0 px-4 md:px-8 lg:px-8">
             <div className="max-w-4xl mx-auto">
               {/* Pending-attachment chips (above the input row) */}
               {pendingAttachments.length > 0 && (
@@ -1377,7 +1378,7 @@ function OfficeChatInner() {
                   {pendingAttachments.map((file, i) => (
                     <div
                       key={`${file.name}-${i}`}
-                      className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-md bg-muted/60 border border-border text-foreground"
+                      className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-md bg-muted border border-border text-foreground"
                       title={`${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`}
                     >
                       <Paperclip className="size-3 text-muted-foreground" />
@@ -1434,7 +1435,7 @@ function OfficeChatInner() {
                       ? `Message ${getAgentDisplayName(office.agents[0])}...`
                       : "Message the team â€” use @ to address an agent"
                   }
-                  className="flex-1 min-h-[44px] max-h-[120px] resize-none surface-2 border-border/40 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+                  className="flex-1 min-h-[44px] max-h-[120px] resize-none surface-2 border-border focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
                   rows={1}
                   disabled={isProcessing}
                 />
@@ -1468,8 +1469,8 @@ function OfficeChatInner() {
 
           {/* â”€â”€ PDF Viewer Overlay â”€â”€ */}
           {pdfUrl && (
-            <div className="absolute inset-0 z-modal surface-floating bg-background/90 flex flex-col">
-              <div className="flex items-center justify-between px-4 py-2 border-b border-border/40 flex-shrink-0">
+            <div className="absolute inset-0 z-modal surface-floating flex flex-col">
+              <div className="flex items-center justify-between px-4 py-2 border-b border-border flex-shrink-0">
                 <span className="text-sm font-medium text-foreground flex items-center gap-2">
                   <FileText className="size-4" />
                   PDF Preview
@@ -1510,11 +1511,11 @@ function OfficeChatInner() {
             const headerLabel = friendlyTitle || "Agent Dashboard";
             return (
               <div className="absolute inset-0 z-modal bg-background flex flex-col">
-                <div className="flex items-center justify-between px-4 py-2 border-b border-border/40 flex-shrink-0 bg-background">
+                <div className="flex items-center justify-between px-4 py-2 border-b border-border flex-shrink-0 bg-background">
                   <span className="text-sm font-medium text-foreground flex items-center gap-2 min-w-0">
                     <Activity className="size-4 flex-shrink-0" />
                     <span className="truncate">{headerLabel}</span>
-                    <span className="text-xs text-muted-foreground/50 bg-muted/50 border border-border/50 px-1.5 py-0.5 rounded flex-shrink-0">
+                    <span className="text-xs text-muted-foreground bg-muted border border-border px-1.5 py-0.5 rounded flex-shrink-0">
                       A2UI v0.9
                     </span>
                   </span>
@@ -1522,7 +1523,7 @@ function OfficeChatInner() {
                     <X className="size-4" />
                   </Button>
                 </div>
-                <div className="flex-1 overflow-auto p-4 bg-muted/30">
+                <div className="flex-1 overflow-auto p-4 bg-muted">
                   <DirectA2UIForm
                     messages={a2uiMessages}
                     surfaceId={a2uiSurfaceId}
@@ -1535,15 +1536,15 @@ function OfficeChatInner() {
           {/* â”€â”€ Approval Dialog Overlay â”€â”€ */}
           {pendingApproval && (
             <div className="absolute inset-0 z-notification bg-black/50 flex items-center justify-center">
-              <div className="surface-floating bg-card/80 border border-border/40 rounded-2xl shadow-2xl max-w-md w-full mx-4 overflow-hidden ring-1 ring-inset ring-white/10 animate-scaleIn">
-                <div className={`px-6 py-4 border-b border-border/20 ${
-                  pendingApproval.risk_level === "high" ? "bg-destructive/10" :
-                  pendingApproval.risk_level === "medium" ? "bg-[var(--color-warning-light)]/10" :
-                  "bg-[var(--color-success-light)]/10"
+              <div className="surface-floating max-w-md w-full mx-4 overflow-hidden animate-scaleIn">
+                <div className={`px-6 py-4 border-b border-border ${
+                  pendingApproval.risk_level === "high" ? "bg-danger-bg" :
+                  pendingApproval.risk_level === "medium" ? "bg-warn-bg" :
+                  "bg-success-bg"
                 }`}>
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    {pendingApproval.risk_level === "high" ? <ShieldAlert className="size-4 text-destructive" /> :
-                     pendingApproval.risk_level === "medium" ? <ShieldMinus className="size-4 text-[var(--color-warning-light)]" /> : <ShieldCheck className="size-4 text-[var(--color-success-light)]" />}
+                    {pendingApproval.risk_level === "high" ? <ShieldAlert className="size-4 text-danger" /> :
+                     pendingApproval.risk_level === "medium" ? <ShieldMinus className="size-4 text-warn" /> : <ShieldCheck className="size-4 text-success" />}
                     Approval Required
                   </h3>
                   <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
@@ -1553,12 +1554,12 @@ function OfficeChatInner() {
                 <div className="px-6 py-4 space-y-3">
                   <p className="text-sm text-foreground">{pendingApproval.action_description}</p>
                   {pendingApproval.command && (
-                    <pre className="text-xs surface-2 px-3 py-2 overflow-x-auto text-muted-foreground font-mono border border-border/20">
+                    <pre className="text-xs surface-2 px-3 py-2 overflow-x-auto text-muted-foreground font-mono border border-border">
                       {pendingApproval.command}
                     </pre>
                   )}
                 </div>
-                <div className="px-6 py-4 border-t border-border/30 flex gap-3 justify-end">
+                <div className="px-6 py-4 border-t border-border flex gap-3 justify-end">
                   <Button
                     variant="outline"
                     size="sm"
@@ -1576,11 +1577,7 @@ function OfficeChatInner() {
                   </Button>
                   <Button
                     size="sm"
-                    className={
-                      pendingApproval.risk_level === "high"
-                        ? "bg-destructive hover:bg-destructive/90 text-white"
-                        : "bg-primary hover:bg-primary/90"
-                    }
+                    variant={pendingApproval.risk_level === "high" ? "destructive" : "default"}
                     onClick={() => handleApprovalResponse("allow-once")}
                   >
                     Approve
@@ -1603,44 +1600,51 @@ function OfficeChatInner() {
               onClick={() => setSidebarOpen(false)}
               aria-hidden="true"
             />
-            {/* Slide-over panel */}
+            {/* Slide-over panel â€” surface-floating owns background, border,
+                and shadow tokens. No bespoke RGBA shadows. */}
             <div
-              className="fixed right-0 top-0 h-full w-full max-w-2xl z-[60] flex flex-col overflow-hidden bg-background border-l border-border shadow-[-4px_0_24px_rgba(0,0,0,0.15)] animate-slideInRight"
+              className="fixed right-0 top-0 h-full w-full max-w-2xl z-[60] flex flex-col overflow-hidden surface-floating border-l border-border-2 animate-slideInRight"
             >
               {/* Header bar â€” matches AgentForm header */}
-              <div className="flex items-center justify-between px-5 py-3 border-b border-border/40 flex-shrink-0">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-border flex-shrink-0">
                 <h2 className="text-lg font-semibold text-foreground">
                   Workbench
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     {office.name}
                   </span>
                 </h2>
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setSidebarOpen(false)}
-                  className="p-1.5 rounded-md hover:bg-muted/60 transition-colors text-muted-foreground hover:text-foreground"
                   title="Close (Esc)"
                   aria-label="Close workbench"
                 >
                   <X className="size-5" />
-                </button>
+                </Button>
               </div>
-            {/* Sidebar tab bar â€” single row, no wrap. */}
-            <div className="flex border-b border-border/40 px-1 pt-1 gap-0.5 flex-shrink-0">
-              {sidebarTabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  onClick={() => setSidebarTab(tab.key)}
-                  className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-xs rounded-t-md transition-colors ${
-                    sidebarTab === tab.key
-                      ? "surface-2 bg-card/60 text-foreground font-medium border border-b-0 border-border/20"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                  }`}
-                  title={tab.label}
-                >
-                  {tab.icon}
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              ))}
+            {/* Sidebar tab bar â€” single row, no wrap. Active tab gets a
+                navy bottom border; inactive tabs are ghost buttons. */}
+            <div className="flex border-b border-border px-1 pt-1 gap-0.5 flex-shrink-0">
+              {sidebarTabs.map((tab) => {
+                const isActive = sidebarTab === tab.key;
+                return (
+                  <Button
+                    key={tab.key}
+                    onClick={() => setSidebarTab(tab.key)}
+                    variant={isActive ? "secondary" : "ghost"}
+                    size="sm"
+                    className={cn(
+                      "flex-1 rounded-none border-b-2 transition-colors",
+                      isActive ? "border-accent" : "border-transparent",
+                    )}
+                    title={tab.label}
+                  >
+                    {tab.icon}
+                    <span className="ml-1.5 truncate">{tab.label}</span>
+                  </Button>
+                );
+              })}
             </div>
 
             {/* Sidebar content */}
@@ -1730,7 +1734,7 @@ function OfficeChatInner() {
                     }) => {
                       const open = !!openSections[keyName];
                       return (
-                        <div className="border-b border-border/40 pb-2">
+                        <div className="border-b border-border pb-2">
                           <button
                             onClick={() => toggleSection(keyName)}
                             className="w-full flex items-center gap-1.5 py-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
@@ -1738,7 +1742,7 @@ function OfficeChatInner() {
                             {open ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
                             <Icon className="size-3.5" /> {label}
                             {typeof count === "number" && (
-                              <span className="ml-auto text-[10px] font-mono text-muted-foreground/60">
+                              <span className="ml-auto text-[10px] font-mono text-muted-foreground">
                                 {count}
                               </span>
                             )}
@@ -1753,7 +1757,7 @@ function OfficeChatInner() {
                       content, maxH, onEdit,
                     }: { content: string; maxH: string; onEdit?: () => void }) => (
                       <div className="space-y-1.5">
-                        <div className={`bg-muted/20 rounded p-2.5 ${maxH} overflow-y-auto`}>
+                        <div className={`bg-muted rounded p-2.5 ${maxH} overflow-y-auto`}>
                           {content ? (
                             <div className="prose prose-xs dark:prose-invert max-w-none text-xs leading-relaxed">
                               <Markdown>{escapeUnknownTags(content)}</Markdown>
@@ -1863,13 +1867,13 @@ function OfficeChatInner() {
                                 const body = d.task || d.message || "";
                                 const turn = d.turn;
                                 return (
-                                  <div key={i} className="text-xs bg-muted/20 rounded p-2">
+                                  <div key={i} className="text-xs bg-muted rounded p-2">
                                     <div className="flex items-center gap-1.5 text-muted-foreground">
-                                      <span className="font-mono font-medium text-foreground/80">{from}</span>
+                                      <span className="font-mono font-medium text-foreground">{from}</span>
                                       <ArrowRightLeft className="size-3" />
-                                      <span className="font-mono font-medium text-foreground/80">{to}</span>
+                                      <span className="font-mono font-medium text-foreground">{to}</span>
                                       {typeof turn === "number" && (
-                                        <span className="text-[10px] text-muted-foreground/60">
+                                        <span className="text-[10px] text-muted-foreground">
                                           Â· turn {turn}
                                         </span>
                                       )}
@@ -1880,11 +1884,11 @@ function OfficeChatInner() {
                                       )}
                                     </div>
                                     {body && (
-                                      <p className="mt-1 text-muted-foreground/80 line-clamp-2 whitespace-pre-wrap">
+                                      <p className="mt-1 text-muted-foreground line-clamp-2 whitespace-pre-wrap">
                                         {String(body).slice(0, 200)}
                                       </p>
                                     )}
-                                    <p className="mt-1 text-[10px] text-muted-foreground/40 font-mono truncate" title={h.name}>
+                                    <p className="mt-1 text-[10px] text-muted-foreground font-mono truncate" title={h.name}>
                                       {h.name}
                                     </p>
                                   </div>
