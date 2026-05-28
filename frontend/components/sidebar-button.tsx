@@ -347,7 +347,7 @@ const SidebarButton = ({
                     <MessageSquare className="size-3.5" />
                     <span>Recent Sessions</span>
                     {sessions.length > 0 && (
-                      <span className="ml-auto text-xs bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full border border-border">
+                      <span className="ml-auto text-xs font-mono bg-muted text-muted-foreground px-1.5 py-0.5 rounded border border-border">
                         {sessions.length}
                       </span>
                     )}
@@ -449,9 +449,9 @@ const SidebarButton = ({
                           <span className="flex-1">{item.label}</span>
                           {item.count > 0 && (
                             <span className={cn(
-                              "text-xs px-1.5 py-0.5 rounded border",
+                              "text-xs font-mono px-1.5 py-0.5 rounded border",
                               isActive
-                                ? "bg-background text-foreground border-border"
+                                ? "bg-background text-accent border-accent"
                                 : "bg-muted text-muted-foreground border-border"
                             )}>
                               {item.count}
@@ -485,7 +485,7 @@ const SidebarButton = ({
                     <Bot className="size-3.5" />
                     <span>Agent Library</span>
                     {agents.length > 0 && (
-                      <span className="ml-auto text-xs bg-accent text-primary px-1.5 py-0.5 rounded-full border border-accent">
+                      <span className="ml-auto text-xs font-mono bg-background text-accent px-1.5 py-0.5 rounded border border-accent">
                         {agents.length}
                       </span>
                     )}
@@ -604,7 +604,7 @@ const SidebarButton = ({
                                             <span
                                               className={cn(
                                                 "text-xs px-1.5 py-0.5 rounded",
-                                                "bg-accent text-primary",
+                                                "bg-background text-accent",
                                                 "border border-accent"
                                               )}
                                             >
@@ -616,7 +616,7 @@ const SidebarButton = ({
                                             <span
                                               className={cn(
                                                 "text-xs px-1.5 py-0.5 rounded",
-                                                "bg-secondary text-success",
+                                                "bg-success-bg text-success",
                                                 "border border-success"
                                               )}
                                             >
@@ -696,7 +696,7 @@ const SidebarButton = ({
                     <Building2 className="size-3.5" />
                     <span>Offices</span>
                     {offices.length > 0 && (
-                      <span className="ml-auto text-xs bg-accent text-primary px-1.5 py-0.5 rounded-full border border-accent">
+                      <span className="ml-auto text-xs font-mono bg-background text-accent px-1.5 py-0.5 rounded border border-accent">
                         {offices.length}
                       </span>
                     )}
@@ -809,7 +809,7 @@ const SidebarButton = ({
                       <span
                         className={cn(
                           "w-5 h-5 rounded-full flex items-center justify-center",
-                          "bg-accent text-primary border border-accent",
+                          "bg-primary text-primary-foreground",
                           "text-[10px] font-semibold"
                         )}
                       >
