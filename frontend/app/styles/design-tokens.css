@@ -11,7 +11,10 @@
   --color-surface-alt: oklch(0.97 0.003 80);     /* zebra rows, muted blocks */
   --color-ink:         oklch(0.20 0.008 250);    /* primary text */
   --color-ink-2:       oklch(0.38 0.008 250);    /* secondary text */
-  --color-muted:       oklch(0.54 0.01 250);     /* placeholder, meta */
+  --color-text-meta:   oklch(0.54 0.01 250);     /* placeholder, meta — renamed
+                                                    from --color-muted because
+                                                    Tailwind's @theme uses
+                                                    --color-muted for bg-muted */
   --color-border:      oklch(0.90 0.005 250);    /* hairline */
   --color-border-2:    oklch(0.84 0.005 250);    /* stronger hairline */
 
@@ -67,7 +70,7 @@
   --secondary:            var(--color-surface-alt);
   --secondary-foreground: var(--color-ink);
   --muted:                var(--color-surface-alt);
-  --muted-foreground:     var(--color-muted);
+  --muted-foreground:     var(--color-text-meta);
   --accent:               var(--color-accent-bg);
   --accent-foreground:    var(--color-accent);
   --destructive:          var(--color-danger);
@@ -93,7 +96,7 @@
   --color-surface-alt: oklch(0.25 0.008 250);
   --color-ink:         oklch(0.97 0.003 80);
   --color-ink-2:       oklch(0.78 0.008 250);
-  --color-muted:       oklch(0.60 0.01 250);
+  --color-text-meta:   oklch(0.60 0.01 250);
   --color-border:      oklch(0.32 0.008 250);
   --color-border-2:    oklch(0.40 0.008 250);
 
@@ -116,7 +119,7 @@
   --primary-foreground: var(--color-accent-fg);
   --secondary:          var(--color-surface-alt);
   --muted:              var(--color-surface-alt);
-  --muted-foreground:   var(--color-muted);
+  --muted-foreground:   var(--color-text-meta);
   --accent:             var(--color-accent-bg);
   --accent-foreground:  var(--color-accent);
   --destructive:        oklch(0.65 0.18 28);
