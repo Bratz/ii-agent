@@ -14,11 +14,17 @@ import { useParams, useRouter } from "next/navigation";
 import {
   Send, ArrowLeft, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
-  Activity, BookOpen, ListTodo, BrainCircuit,
+  Activity, BookOpen, ListTodo, BrainCircuit, Mic,
   Bot, ShieldAlert, ShieldCheck, ShieldMinus,
   ChevronDown, ChevronRight, Scroll, Gavel, ArrowRightLeft, Paperclip, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import { MessageContent } from "@/components/message-content";
 import { DynamicGreeting, type AIPrompt } from "@/components/dynamic-greeting";
@@ -1041,19 +1047,44 @@ function OfficeChatInner() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Voice Input */}
-            <VoiceInput
-              onTranscript={handleVoiceTranscript}
-              disabled={isProcessing}
-              accentColor={accentColor}
-            />
-
-            {/* TTS Toggle */}
-            <TTSToggle
-              ref={ttsRef}
-              enabled={ttsEnabled}
-              onToggle={setTtsEnabled}
-            />
+            {/* Voice mode â€” single dropdown containing Voice Input + TTS
+                Toggle. Was three header controls (voice / TTS / orb-toggle);
+                now collapsed since the orb is gone and voice/TTS are
+                infrequent toggles that don't deserve permanent header chrome. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  title="Voice mode"
+                  aria-label="Voice and audio options"
+                >
+                  <Mic className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>Voice mode</DropdownMenuLabel>
+                <div className="p-2 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">Voice input</span>
+                    <VoiceInput
+                      onTranscript={handleVoiceTranscript}
+                      disabled={isProcessing}
+                      accentColor={accentColor}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">Read replies aloud</span>
+                    <TTSToggle
+                      ref={ttsRef}
+                      enabled={ttsEnabled}
+                      onToggle={setTtsEnabled}
+                    />
+                  </div>
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {/* Agent count badge REMOVED â€” duplicated by the WorkflowStrip's
                 "N members â–¾" dropdown (interactive, shows each agent +
