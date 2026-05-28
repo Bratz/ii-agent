@@ -1,23 +1,23 @@
 ﻿"use client";
 
 /**
- * WorkflowStrip â€” n8n-flavoured visualisation of an in-progress / most-recent
+ * WorkflowStrip — n8n-flavoured visualisation of an in-progress / most-recent
  * agent chain. Replaces the static pill row in office chat.
  *
  * Visual model:
  *   â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”    â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”
- *   â”‚ ðŸ“‹     â”‚ â”€â–¶ â”‚ ðŸ”§     â”‚ â”€â–¶ â”‚ ðŸ”     â”‚
+ *   â”‚ ðŸ“‹     â”‚ â”€–¶ â”‚ ðŸ”§     â”‚ â”€–¶ â”‚ ðŸ”     â”‚
  *   â”‚ Intake â”‚    â”‚ Repair â”‚    â”‚ Status â”‚
- *   â”‚   âœ“    â”‚    â”‚ active â”‚    â”‚ pendingâ”‚
+ *   â”‚   ✓    â”‚    â”‚ active â”‚    â”‚ pendingâ”‚
  *   â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜    â””â”€â”€â”€â”€â”€â”€â”€â”€â”˜
- *                                     Â· Â· Â·  All members â–¾  (7)
+ *                                     · · ·  All members –¾  (7)
  *
  * Status semantics:
- *   - completed: agent already replied this chain (muted + âœ“)
+ *   - completed: agent already replied this chain (muted + ✓)
  *   - active:    agent currently processing (glow + pulse)
- *   - pending:   agent expected next (ghost outline) â€” not used yet
+ *   - pending:   agent expected next (ghost outline) — not used yet
  *
- * Idle state: when there's no chain, render a quiet "All members â–¾"
+ * Idle state: when there's no chain, render a quiet "All members –¾"
  * roster button only.
  */
 
@@ -42,11 +42,11 @@ interface RosterAgent {
 }
 
 interface WorkflowStripProps {
-  /** The chain in execution order â€” empty when idle. */
+  /** The chain in execution order — empty when idle. */
   chain: WorkflowNode[];
   /** Full office roster for the "All members" dropdown. */
   roster: RosterAgent[];
-  /** When user clicks an agent (in chain or in roster) â€” insert @mention. */
+  /** When user clicks an agent (in chain or in roster) — insert @mention. */
   onMention: (agentId: string) => void;
 }
 
@@ -70,7 +70,7 @@ export default function WorkflowStrip({
     return () => document.removeEventListener("mousedown", handler);
   }, [rosterOpen]);
 
-  // Idle state collapses entirely â€” no chain, no chrome. The strip only
+  // Idle state collapses entirely — no chain, no chrome. The strip only
   // appears while a chain is actively running, freeing vertical space for
   // the chat itself. The members @-mention dropdown that lived in this
   // strip's right side is reachable while the strip is visible; from idle
@@ -80,16 +80,16 @@ export default function WorkflowStrip({
   return (
     // Outer row: NO overflow here so the roster popover (absolute-positioned)
     // isn't clipped. The chain area on the left has its OWN scroll container
-    // â€” popover lives in the right column as a sibling, free of any
+    // — popover lives in the right column as a sibling, free of any
     // overflow ancestor.
     <div className="py-2 border-b border-border/40 px-4 md:px-8 lg:px-8 flex items-center gap-3 flex-shrink-0">
-      {/* LEFT â€” chain (this is the only thing that scrolls horizontally).
+      {/* LEFT — chain (this is the only thing that scrolls horizontally).
           Idle state is handled by the early return at the top of the
-          component â€” by the time we get here, the chain has at least one
+          component — by the time we get here, the chain has at least one
           node. */}
       <div className="flex items-center gap-3 overflow-x-auto scrollbar-none flex-1 min-w-0">
-        {/* Progress label: "M/N agents Â· current agent name" while live,
-            "N agents responded âœ“" once frozen */}
+        {/* Progress label: "M/N agents · current agent name" while live,
+            "N agents responded ✓" once frozen */}
         {(() => {
           const completed = chain.filter((n) => n.status === "completed").length;
           const active = chain.find((n) => n.status === "active");
@@ -105,8 +105,8 @@ export default function WorkflowStrip({
               title={isLive ? `${active.name} is currently working` : "Chain complete"}
             >
               {isLive
-                ? `${completed}/${chain.length} Â· ${active.name}`
-                : `${chain.length} agent${chain.length === 1 ? "" : "s"} âœ“`}
+                ? `${completed}/${chain.length} · ${active.name}`
+                : `${chain.length} agent${chain.length === 1 ? "" : "s"} ✓`}
             </span>
           );
         })()}
@@ -131,7 +131,7 @@ export default function WorkflowStrip({
       </div>
       {/* /LEFT chain column */}
 
-      {/* RIGHT â€” All-members dropdown. Sits OUTSIDE the overflow container
+      {/* RIGHT — All-members dropdown. Sits OUTSIDE the overflow container
           so its absolute-positioned popover doesn't get clipped. */}
       <div className="relative flex-shrink-0" ref={dropdownRef}>
         <button
@@ -184,9 +184,9 @@ export default function WorkflowStrip({
                       {inChain && (
                         <div className="text-[10px] text-muted-foreground">
                           {inChain.status === "active"
-                            ? "â— currently working"
+                            ? "● currently working"
                             : inChain.status === "completed"
-                              ? "âœ“ replied"
+                              ? "✓ replied"
                               : "pending"}
                         </div>
                       )}
@@ -229,7 +229,7 @@ function WorkflowNodeCard({
         isCompleted && "bg-card border-border text-muted-foreground hover:text-foreground",
         isPending && "bg-muted border-border border-dashed text-muted-foreground",
       )}
-      title={`${node.name} â€” ${node.status === "active" ? "currently working" : node.status === "completed" ? "replied" : "pending"} (click to @mention)`}
+      title={`${node.name} — ${node.status === "active" ? "currently working" : node.status === "completed" ? "replied" : "pending"} (click to @mention)`}
     >
       <div className="relative">
         <AgentAvatar name={node.name} emoji={node.emoji} size="sm" />

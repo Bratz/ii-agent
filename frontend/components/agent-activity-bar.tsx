@@ -1,7 +1,7 @@
 ﻿"use client";
 
 /**
- * AgentActivityBar â€” Floating indicator showing active agent sessions.
+ * AgentActivityBar — Floating indicator showing active agent sessions.
  *
  * Appears at the top of the chat when inter-agent events are present,
  * showing all agents involved in the current multi-agent workflow.
@@ -126,7 +126,7 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
 
   // Hide the bar entirely in solo (1:1) chats. The bar exists to surface
   // multi-agent activity (mentions, sub-agent spawns, inter-agent messages).
-  // When there are no agents detected, the only thing it shows is "â€” none",
+  // When there are no agents detected, the only thing it shows is "— none",
   // which is meaningless to a user in a 1:1 chat.
   if (agents.length === 0) return null;
 
@@ -141,7 +141,7 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
         <div
           className="flex items-center gap-2 px-3 py-2 overflow-x-auto scrollbar-none surface-2 shadow-sm"
         >
-          {/* Label â€” always visible */}
+          {/* Label — always visible */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <div className="relative">
               <Users className="size-3.5 text-muted-foreground/60" />
@@ -157,7 +157,7 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
               Active Agents
             </span>
             {agents.length === 0 && (
-              <span className="text-xs text-muted-foreground/40">â€” none</span>
+              <span className="text-xs text-muted-foreground/40">— none</span>
             )}
           </div>
 

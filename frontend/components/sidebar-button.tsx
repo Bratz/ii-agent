@@ -318,7 +318,7 @@ const SidebarButton = ({
               {/* ─── Scrollable content ─── */}
               <div className="flex-1 overflow-y-auto scrollbar-thin">
                 {/* â”â”â” Sessions Section (legacy inline accordion) â”â”â”
-                    Hidden when onSelectMainView is set â€” the menu button
+                    Hidden when onSelectMainView is set — the menu button
                     above replaces it. */}
                 {!onSelectMainView && (
                 <div className="border-b border-border">
@@ -455,7 +455,7 @@ const SidebarButton = ({
                 )}
 
                 {/* â”â”â” Agent Library Section (legacy inline list) â”â”â”
-                    Hidden when onSelectMainView is set â€” the menu button
+                    Hidden when onSelectMainView is set — the menu button
                     above replaces it. Kept inline for hosts that don't
                     opt-in to the main-view router. */}
                 {!onSelectMainView && (
@@ -667,7 +667,7 @@ const SidebarButton = ({
                 )}
 
                 {/* â”â”â” Offices Section (legacy inline list) â”â”â”
-                    Hidden when onSelectMainView is set â€” the menu button
+                    Hidden when onSelectMainView is set — the menu button
                     above replaces it. Kept for backward compat. */}
                 {!onSelectMainView && (
                 <div>
@@ -760,7 +760,7 @@ const SidebarButton = ({
                                           </span>
                                           {fileCount > 0 && (
                                             <span className="text-xs text-muted-foreground">
-                                              Â· {fileCount} {fileCount === 1 ? "file" : "files"}
+                                              · {fileCount} {fileCount === 1 ? "file" : "files"}
                                             </span>
                                           )}
                                         </div>

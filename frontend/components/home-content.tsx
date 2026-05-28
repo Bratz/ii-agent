@@ -12,7 +12,13 @@ import {
   Network,
   ChevronDown,
   ChevronUp,
-  Zap
+  Zap,
+  Bot,
+  UserCircle,
+  FileText,
+  Building2,
+  Folder,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -22,6 +28,7 @@ import { useSearchParams } from "next/navigation";
 
 import { useDeviceId } from "@/hooks/use-device-id";
 import { brandingConfig } from "@/config/branding";
+import { AgentAvatar } from "@/components/inter-agent-thread";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useSessionManager } from "@/hooks/use-session-manager";
 import { useAppEvents } from "@/hooks/use-app-events";
@@ -34,16 +41,39 @@ import CodeEditor from "@/components/code-editor";
 import QuestionInput from "@/components/question-input";
 import SearchBrowser from "@/components/search-browser";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@/components/ui/tooltip";
 import ChatMessage from "@/components/chat-message";
 import ImageBrowser from "@/components/image-browser";
-import { Message, TAB, TOOL } from "@/typings/agent";
+import { Message, TAB, TOOL, AgentDefinition, CreateAgentRequest, SkillDefinition, ScheduledTaskDefinition } from "@/typings/agent";
 import Markdown from "@/components/markdown";
+import { AgentForm } from "@/components/agent-form";
+import { useAgentApi } from "@/hooks/use-agent-api";
 import { TypingMarkdown } from '@/components/typing-markdown';
 import AgentDebuggerPanel from "@/components/agent-debugger-panel";
 import AgentMonitoringDashboard from "@/components/agent-monitoring-dashboard";
 import { DebugControls } from "@/components/debug-controls";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UIModeToggle } from "@/components/ui-mode-toggle";
+import { ProfileModal } from "@/components/profile-modal";
+import { DynamicGreeting, type AIPrompt } from "@/components/dynamic-greeting";
+import { OfficePanel } from "@/components/office-panel";
+import AgentLibraryView from "@/components/agent-library-view";
+import OfficeListView from "@/components/office-list-view";
+import SessionsListView from "@/components/sessions-list-view";
+import { FilesPanel } from "@/components/files-panel";
+import SettingsDrawer from "@/components/settings-drawer";
 import { getCurrentUIMode } from '@/utils/ui-mode';
 import React from "react";
 
@@ -51,6 +81,14 @@ const Terminal = dynamic(() => import("@/components/terminal"), {
   ssr: false,
 });
 
+const A2UISurface = dynamic(() => import("@/components/a2ui-surface").then(mod => mod.A2UISurface || mod.default), {
+  ssr: false,
+  loading: () => <div className="flex items-center justify-center h-full text-muted-foreground">Loading form...</div>,
+});
+
+const PdfViewer = dynamic(() => import("@/components/pdf-viewer"), {
+  ssr: false,
+});
 
 export default function HomeContent() {
   const xtermRef = useRef<XTerm | null>(null);
@@ -79,6 +117,194 @@ export default function HomeContent() {
   const [showThinking, setShowThinking] = useState(false);
   const [showRightPanel, setShowRightPanel] = useState(false);
 
+  // Auto-show right panel when A2UI surface arrives (Form tab)
+  const a2uiMessages = (state as any).a2uiMessages;
+  useEffect(() => {
+    if (a2uiMessages && a2uiMessages.length > 0) {
+      setShowRightPanel(true);
+    }
+  }, [a2uiMessages]);
+
+  // â”€â”€ Listen for "open-pdf" events from markdown link clicks â”€â”€
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const url = (e as CustomEvent).detail?.url;
+      if (url) {
+        dispatch({ type: "SET_PDF_URL", payload: url });
+        dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.PDF });
+        setShowRightPanel(true);
+      }
+    };
+    window.addEventListener("open-pdf", handler);
+    return () => window.removeEventListener("open-pdf", handler);
+  }, [dispatch]);
+
+  // â”€â”€ OAuth re-auth notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      toast.error(detail?.message || "OAuth token expired. Please re-authenticate.", {
+        duration: 10000,
+        id: "reauth-required",
+      });
+    };
+    window.addEventListener("reauth_required", handler);
+    return () => window.removeEventListener("reauth_required", handler);
+  }, []);
+
+  // â”€â”€ Agent Edit / Create Panel state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const [editingAgent, setEditingAgent] = useState<AgentDefinition | undefined>();
+  const [showAgentPanel, setShowAgentPanel] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [showOffice, setShowOffice] = useState(false);
+  // OfficePanel mode + target. "create" opens the new-office form;
+  // "detail" opens a specific office's view/edit (charter / board /
+  // decisions / handoffs / drops). Both close back to the main view.
+  const [officePanelMode, setOfficePanelMode] = useState<"create" | "detail">("create");
+  const [viewOfficeSlug, setViewOfficeSlug] = useState<string | undefined>(undefined);
+  // Main content area router. "chat" is the default landing/chat view.
+  // "agents" shows the Agent Library grid full-width in main; "offices"
+  // shows the Office List grid; "sessions" shows the session-history list.
+  // Set by sidebar menu clicks.
+  const [mainView, setMainView] = useState<"chat" | "agents" | "offices" | "sessions">("chat");
+  const [showFilesPanel, setShowFilesPanel] = useState(false);
+  const [filesBadgeCount, setFilesBadgeCount] = useState(0);
+  const [showSettings, setShowSettings] = useState(false);
+  // AI-tailored starter prompts (populated by DynamicGreeting); falls back to
+  // the hardcoded set below when empty.
+  const [aiPrompts, setAiPrompts] = useState<AIPrompt[]>([]);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [connectedAgent, setConnectedAgent] = useState<AgentDefinition | null>(null);
+  const { getAgent, updateAgent, createAgent, createSkill, updateSkill } = useAgentApi();
+
+  const handleSidebarEditAgent = async (agentId: string) => {
+    try {
+      const agent = await getAgent(agentId);
+      setEditingAgent(agent);
+      setShowAgentPanel(true);
+    } catch (err) {
+      console.error("Failed to load agent for editing:", err);
+      toast.error("Failed to load agent details");
+    }
+  };
+
+  const handleSidebarCreateAgent = () => {
+    setEditingAgent(undefined); // no agent = create mode
+    setShowAgentPanel(true);
+  };
+
+  // Track the connected agent ID to prevent URL mount from overwriting skills
+  const activeAgentIdRef = useRef<string | null>(null);
+
+  const handleSidebarChatWithAgent = async (agentId: string) => {
+    try {
+      activeAgentIdRef.current = agentId; // Mark this as the active agent
+      const agent = await getAgent(agentId);
+      setConnectedAgent(agent);
+      dispatch({ type: "SET_SELECTED_AGENT_ID", payload: agentId });
+      // Clear old skills immediately so stale data doesn't show
+      dispatch({ type: "SET_SKILLS", payload: [] });
+      // Update URL without full page reload
+      window.history.pushState({}, "", `/?agent_id=${agentId}`);
+      toast.success(`Connected to ${agent.identity?.name || agent.name}`);
+      // Pre-fetch skills for /slash commands (don't wait for agent_initialized)
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
+      fetch(`${apiUrl}/api/agents/${agentId}/skills?enabled_only=true`)
+        .then(r => r.json())
+        .then(resp => {
+          // Only apply if this is still the active agent (prevent race with URL mount)
+          if (activeAgentIdRef.current === agentId) {
+            const skills = resp.skills || [];
+            console.log("[skills] Loaded", skills.length, "skills for agent", agentId, agent.name);
+            dispatch({ type: "SET_SKILLS", payload: skills });
+          }
+        })
+        .catch(err => console.warn("[skills] Pre-fetch failed:", err));
+    } catch (err) {
+      console.error("Failed to connect to agent:", err);
+      toast.error("Failed to connect to agent");
+    }
+  };
+
+  // Read agent_id from URL on mount and load agent config
+  useEffect(() => {
+    const agentIdParam = searchParams.get("agent_id");
+    if (agentIdParam && !connectedAgent) {
+      getAgent(agentIdParam)
+        .then((agent) => {
+          setConnectedAgent(agent);
+          dispatch({ type: "SET_SELECTED_AGENT_ID", payload: agentIdParam });
+          // Pre-fetch skills for /slash commands (only if no manual Chat click overrode)
+          if (!activeAgentIdRef.current) {
+            activeAgentIdRef.current = agentIdParam;
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
+            fetch(`${apiUrl}/api/agents/${agentIdParam}/skills?enabled_only=true`)
+              .then(r => r.json())
+              .then(resp => {
+                if (activeAgentIdRef.current === agentIdParam) {
+                  const skills = resp.skills || [];
+                  console.log("[skills] Pre-loaded", skills.length, "skills (URL mount)", agentIdParam);
+                  dispatch({ type: "SET_SKILLS", payload: skills });
+                }
+              })
+              .catch(() => {});
+          }
+        })
+        .catch((err) => {
+          console.error("Failed to load agent from URL:", err);
+        });
+    }
+  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleAgentFormSubmit = async (
+    data: CreateAgentRequest,
+    skills: SkillDefinition[],
+    _scheduledTasks: ScheduledTaskDefinition[]
+  ) => {
+    if (editingAgent) {
+      // Edit mode — update agent AND skills
+      // Strip skills from agent payload; skills are saved individually below
+      const { skills: _skipSkills, ...agentOnlyFields } = data as any;
+      await updateAgent(editingAgent.id, agentOnlyFields);
+      // Also update skills that have an id (existing skills)
+      for (const skill of skills) {
+        if (skill.id) {
+          await updateSkill(editingAgent.id, skill.id, {
+            name: skill.name,
+            description: skill.description,
+            skill_text: skill.skill_text,
+          });
+        } else if (skill.name && skill.skill_text) {
+          // New skill added in edit mode
+          await createSkill(editingAgent.id, {
+            name: skill.name,
+            description: skill.description || "",
+            skill_text: skill.skill_text,
+          });
+        }
+      }
+      toast.success("Agent and skills updated successfully");
+    } else {
+      // Create mode
+      const agent = await createAgent(data);
+      for (const skill of skills) {
+        await createSkill(agent.id, {
+          name: skill.name,
+          description: skill.description,
+          skill_text: skill.skill_text,
+        });
+      }
+      toast.success("Agent created successfully");
+    }
+    setShowAgentPanel(false);
+    setEditingAgent(undefined);
+  };
+
+  const handleAgentFormCancel = () => {
+    setShowAgentPanel(false);
+    setEditingAgent(undefined);
+  };
+
   // Use the Session Manager hook
   const { sessionId, isLoadingSession, isReplayMode, setSessionId } =
     useSessionManager({
@@ -92,6 +318,39 @@ export default function HomeContent() {
     isReplayMode,
     handleEvent
   );
+
+  // Lightweight badge: count workspace files for the active session.
+  // Refreshes on session change, on file_generated events, and (cheaply)
+  // every 15s so the badge reflects new artifacts without opening the panel.
+  useEffect(() => {
+    if (!sessionId || !deviceId) {
+      setFilesBadgeCount(0);
+      return;
+    }
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
+    let cancelled = false;
+    const fetchCount = () => {
+      fetch(
+        `${apiUrl}/api/sessions/${encodeURIComponent(sessionId)}/files?owner_id=${encodeURIComponent(deviceId)}`
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && data && Array.isArray(data.files)) {
+            setFilesBadgeCount(data.files.length);
+          }
+        })
+        .catch(() => { /* ignore */ });
+    };
+    fetchCount();
+    const onFileGenerated = () => fetchCount();
+    window.addEventListener("file_generated", onFileGenerated);
+    const poll = window.setInterval(fetchCount, 15000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("file_generated", onFileGenerated);
+      window.clearInterval(poll);
+    };
+  }, [sessionId, deviceId]);
 
   const handleEnhancePrompt = () => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
@@ -135,7 +394,8 @@ export default function HomeContent() {
     dispatch({ type: "SET_STOPPED", payload: false });
 
     if (!sessionId) {
-      const id = `${state.workspaceInfo}`.split("/").pop();
+      // Path-separator-agnostic — workspaceInfo may use \ on Windows
+      const id = `${state.workspaceInfo}`.split(/[\\/]/).pop();
       if (id) {
         setSessionId(id);
       }
@@ -197,6 +457,18 @@ export default function HomeContent() {
           sse_endpoint: process.env.NEXT_PUBLIC_MCP_SSE_ENDPOINT || "http://localhost:8084/mcp",
           api_key: process.env.NEXT_PUBLIC_MCP_API_KEY || "test-api-key-123"
         };
+      }
+
+      // If connected to a specific agent, pass its config
+      if (connectedAgent) {
+        initContent.agent_id = connectedAgent.id;
+        initContent.agent_name = connectedAgent.identity?.name || connectedAgent.name;
+        initContent.system_prompt = connectedAgent.system_prompt;
+        initContent.tool_config = connectedAgent.tool_config;
+        // Override model if agent has one configured
+        if (connectedAgent.model) {
+          initContent.model_name = connectedAgent.model;
+        }
       }
 
       sendMessage({
@@ -284,7 +556,8 @@ export default function HomeContent() {
 
   const getRemoteURL = (path: string | undefined) => {
     if (!path || !state.workspaceInfo) return "";
-    const workspaceId = state.workspaceInfo.split("/").pop();
+    // Path-separator-agnostic — workspaceInfo may use \ on Windows
+    const workspaceId = state.workspaceInfo.split(/[\\/]/).pop();
     return `${process.env.NEXT_PUBLIC_API_URL}/workspace/${workspaceId}/${path}`;
   };
 
@@ -399,7 +672,7 @@ export default function HomeContent() {
   }, [thinkingMessages.length, showThinking]);
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-background dark:bg-transparent">
       {/* Fixed Header for Chat View */}
       {isInChatView && (
         <motion.header
@@ -418,21 +691,26 @@ export default function HomeContent() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.1 }}
               >
-                <Image
-                  src="/logo-only.png"
-                  alt="chatGBP Logo"
-                  width={24}
-                  height={24}
-                  className="rounded"
-                  style={{ width: '24px', height: 'auto' }}
-                />
                 <h1 className="font-semibold text-base tracking-tight">
                   {brandingConfig.appName}
                 </h1>
               </motion.div>
             </div>
             
-            {/* Center section - Routing indicator */}
+            {/* Center section - Agent indicator or Routing indicator */}
+            {connectedAgent && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted border border-border text-xs"
+              >
+                <AgentAvatar name={connectedAgent.identity?.name || connectedAgent.name} emoji={connectedAgent.identity?.emoji} size="sm" />
+                <span className="font-medium text-foreground">
+                  {connectedAgent.identity?.name || connectedAgent.name}
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+              </motion.div>
+            )}
             {state.toolSettings.use_routing && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
@@ -440,12 +718,12 @@ export default function HomeContent() {
                 className="flex items-center gap-2 px-3 py-1 rounded-full bg-muted/50 text-xs"
               >
                 <div className="flex items-center gap-1">
-                  <Zap className="h-3 w-3 text-warn" />
+                  <Zap className="size-3 text-warn" />
                   <span>{state.toolSettings.simple_model?.split('/').pop()}</span>
                 </div>
                 <span className="text-muted-foreground">â†”</span>
                 <div className="flex items-center gap-1">
-                  <Brain className="h-3 w-3 text-primary" />
+                  <Brain className="size-3 text-primary" />
                   <span>{state.toolSettings.complex_model?.split('/').pop()}</span>
                 </div>
               </motion.div>
@@ -458,25 +736,69 @@ export default function HomeContent() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowROWBOAT(true)}
-                title="Open Multi-Agent Workflows"
-              >
-                <Network className="h-4 w-4 mr-2" />
-                Multi-Agent
-              </Button>
-              <Button 
-                className="h-9" 
-                variant="outline"
-                onClick={handleResetChat}
-              >
-                <X className="h-4 w-4" />
-              </Button>
+              {/* Multi-Agent Workflow button hidden — replaced by Office Chat */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    className="h-9"
+                    variant="outline"
+                    onClick={() => setShowResetConfirm(true)}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>End Session</TooltipContent>
+              </Tooltip>
               <div className="ml-2 h-6 w-px bg-border" />
               <UIModeToggle isCopilot={false} compact={true} />
               <div className="ml-2 h-6 w-px bg-border" />
+              {/* Top-bar Offices icon REMOVED — entry point is the sidebar
+                  menu (LHS) which routes to the full-page Office List view.
+                  Kept the divider above for visual rhyme with neighbours. */}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowFilesPanel(true)}
+                    className="h-9 w-9 relative"
+                  >
+                    <Folder className="size-4" />
+                    {filesBadgeCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center leading-none">
+                        {filesBadgeCount > 99 ? "99+" : filesBadgeCount}
+                      </span>
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Workspace Files</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowSettings(true)}
+                    className="h-9 w-9"
+                  >
+                    <SettingsIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Settings</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowProfile(true)}
+                    className="h-9 w-9"
+                  >
+                    <UserCircle className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Profile</TooltipContent>
+              </Tooltip>
               <ThemeToggle />
             </motion.div>
           </div>
@@ -488,7 +810,19 @@ export default function HomeContent() {
         <div className="flex items-start justify-between p-4">
           {/* Left side controls */}
           <div className="flex flex-col gap-2 pointer-events-auto">
-            <SidebarButton />
+            <SidebarButton
+              onEditAgent={handleSidebarEditAgent}
+              onChatWithAgent={handleSidebarChatWithAgent}
+              onCreateAgent={handleSidebarCreateAgent}
+              onCreateOffice={() => {
+                setOfficePanelMode("create");
+                setViewOfficeSlug(undefined);
+                setShowOffice(true);
+              }}
+              onOpenProfile={() => setShowProfile(true)}
+              onSelectMainView={setMainView}
+              activeMainView={mainView}
+            />
             {isInChatView && (
               <motion.div
                 initial={{ opacity: 0, x: -20 }}
@@ -508,15 +842,63 @@ export default function HomeContent() {
           >
             {!isInChatView && (
               <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowROWBOAT(true)}
-                  title="Open Multi-Agent Workflows"
-                >
-                  <Network className="h-4 w-4 mr-2" />
-                  Multi-Agent
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setMainView("offices")}
+                      className="h-9 w-9"
+                    >
+                      <Building2 className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Offices</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setShowFilesPanel(true)}
+                      className="h-9 w-9 relative"
+                    >
+                      <Folder className="size-4" />
+                      {filesBadgeCount > 0 && (
+                        <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-semibold flex items-center justify-center leading-none">
+                          {filesBadgeCount > 99 ? "99+" : filesBadgeCount}
+                        </span>
+                      )}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Workspace Files</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setShowSettings(true)}
+                      className="h-9 w-9"
+                    >
+                      <SettingsIcon className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Settings</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setShowProfile(true)}
+                      className="h-9 w-9"
+                    >
+                      <UserCircle className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Profile</TooltipContent>
+                </Tooltip>
                 <UIModeToggle isCopilot={false} compact={true} />
                 <div className="ml-2 h-6 w-px bg-border" />
               </>
@@ -564,7 +946,7 @@ export default function HomeContent() {
             className="flex flex-col items-center justify-center p-8"
           >
             <div className="relative">
-              <Loader2 className="h-12 w-12 text-foreground animate-spin" />
+              <Loader2 className="size-12 text-foreground animate-spin" />
               <motion.div
                 className="absolute inset-0 h-12 w-12 rounded-full border-2 border-primary"
                 animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0, 0.5] }}
@@ -573,6 +955,34 @@ export default function HomeContent() {
             </div>
             <p className="text-foreground text-lg mt-4">Loading session history...</p>
           </motion.div>
+        ) : mainView === "agents" && !isInChatView ? (
+          /* â”€â”€ Agent Library main view â”€â”€ */
+          <AgentLibraryView
+            onChat={handleSidebarChatWithAgent}
+            onEdit={handleSidebarEditAgent}
+            onCreate={handleSidebarCreateAgent}
+            onBack={() => setMainView("chat")}
+          />
+        ) : mainView === "offices" && !isInChatView ? (
+          /* â”€â”€ Office List main view â”€â”€ */
+          <OfficeListView
+            onCreate={() => {
+              setOfficePanelMode("create");
+              setViewOfficeSlug(undefined);
+              setShowOffice(true);
+            }}
+            onView={(slug) => {
+              setOfficePanelMode("detail");
+              setViewOfficeSlug(slug);
+              setShowOffice(true);
+            }}
+            onBack={() => setMainView("chat")}
+          />
+        ) : mainView === "sessions" && !isInChatView ? (
+          /* â”€â”€ Sessions main view â”€â”€ */
+          <SessionsListView
+            onBack={() => setMainView("chat")}
+          />
         ) : (
           <LayoutGroup>
             <AnimatePresence mode="wait">
@@ -583,23 +993,8 @@ export default function HomeContent() {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="flex flex-col items-center justify-center w-full max-w-4xl px-4 mx-auto"
+                  className="flex flex-col items-center justify-center w-full max-w-4xl px-4 mx-auto relative"
                 >
-                  <motion.div
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ duration: 0.5 }}
-                  >
-                    <Image
-                      src="/logo-only.png"
-                      alt="chatGBP Logo"
-                      width={50}
-                      height={50}
-                      className="rounded mb-6"
-                      style={{ width: '50px', height: 'auto' }}
-                    />
-                  </motion.div>
-                  
                   <motion.h1
                     className="text-2xl sm:text-3xl font-semibold tracking-tight text-center mb-8"
                     initial={{ opacity: 0 }}
@@ -608,15 +1003,115 @@ export default function HomeContent() {
                   >
                     {brandingConfig.appName}
                   </motion.h1>
-                  
+
+                  {/* Connected-agent indicator now lives as a slim chip
+                      docked right above the input (see below), not as a hero
+                      card. Greeting + prompt cards get all the vertical
+                      breathing room. */}
+
+                  {state.messages.length === 0 && !isInChatView && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex flex-col items-center justify-center flex-1 px-4 pb-8"
+                    >
+                      <DynamicGreeting
+                        agentId={connectedAgent?.id || ""}
+                        onPromptsReady={setAiPrompts}
+                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl w-full">
+                        {aiPrompts.length >= 4 ? (
+                          aiPrompts.slice(0, 4).map((item) => (
+                            <button
+                              key={item.title}
+                              onClick={() => {
+                                dispatch({ type: "SET_CURRENT_QUESTION", payload: item.prompt });
+                              }}
+                              className="text-left p-4 surface-1 hover:bg-muted/50 transition-all group"
+                            >
+                              <p className="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{item.title}</p>
+                              <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.prompt}</p>
+                            </button>
+                          ))
+                        ) : (
+                          // Skeleton: 4 shimmering placeholders while /api/greeting
+                          // is in flight. No more wrong-domain hardcoded prompts —
+                          // if the API fails, we just show nothing here (the
+                          // input box is still fully usable).
+                          Array.from({ length: 4 }).map((_, i) => (
+                            <div
+                              key={i}
+                              className="p-4 surface-1 animate-pulse"
+                              aria-hidden
+                            >
+                              <div className="h-3.5 w-2/5 bg-muted/60 rounded mb-2" />
+                              <div className="h-3 w-full bg-muted/40 rounded mb-1.5" />
+                              <div className="h-3 w-4/5 bg-muted/40 rounded" />
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+
                   <motion.div
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ delay: 0.3 }}
-                    className="w-full"
+                    className="w-full flex flex-col items-center"
                   >
+                    {/* Slim "Connected to {agent}" chip docked just above the
+                        input. Replaces the old hero card. ~24px tall, no card
+                        chrome, X reveals on hover. Tooltip on the green dot
+                        explains "Connected". */}
+                    {connectedAgent && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25 }}
+                        className="group flex items-center gap-2 max-w-2xl w-full px-2 mb-1.5 text-xs"
+                      >
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full bg-success animate-pulse"
+                            title="Connected"
+                          />
+                          <span className="text-muted-foreground/70">Chatting with</span>
+                        </span>
+                        {connectedAgent.identity?.avatar ? (
+                          <img
+                            src={connectedAgent.identity.avatar}
+                            alt={connectedAgent.identity?.name || connectedAgent.name}
+                            className="w-4 h-4 rounded-full object-cover"
+                          />
+                        ) : connectedAgent.identity?.emoji ? (
+                          <span className="text-sm leading-none">
+                            {connectedAgent.identity.emoji}
+                          </span>
+                        ) : null}
+                        <span className="font-medium text-foreground/90 truncate">
+                          {connectedAgent.identity?.name || connectedAgent.name}
+                        </span>
+                        <button
+                          onClick={() => {
+                            setConnectedAgent(null);
+                            dispatch({ type: "SET_SELECTED_AGENT_ID", payload: null });
+                            window.history.pushState({}, "", "/");
+                          }}
+                          className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity p-0.5 rounded hover:bg-muted/60 text-muted-foreground hover:text-foreground cursor-pointer"
+                          title="Disconnect"
+                          aria-label="Disconnect agent"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </motion.div>
+                    )}
                     <QuestionInput
-                      placeholder={`Give ${brandingConfig.appName} a task to work on...`}
+                      placeholder={
+                        connectedAgent
+                          ? `Ask ${connectedAgent.identity?.name || connectedAgent.name} a question...`
+                          : `Give ${brandingConfig.appName} a task to work on...`
+                      }
                       value={state.currentQuestion}
                       setValue={(value) =>
                         dispatch({ type: "SET_CURRENT_QUESTION", payload: value })
@@ -705,7 +1200,9 @@ export default function HomeContent() {
                                 {[
                                   { tab: TAB.BROWSER, icon: Globe, label: "Browser" },
                                   { tab: TAB.CODE, icon: Code, label: "Code" },
-                                  { tab: TAB.TERMINAL, icon: TerminalIcon, label: "Terminal" }
+                                  { tab: TAB.TERMINAL, icon: TerminalIcon, label: "Terminal" },
+                                  { tab: TAB.FORM, icon: FileText, label: "Form" },
+                                  { tab: TAB.PDF, icon: FileText, label: "PDF" }
                                 ].map(({ tab, icon: Icon, label }) => (
                                   <Button
                                     key={tab}
@@ -829,6 +1326,47 @@ export default function HomeContent() {
                                   <Terminal ref={xtermRef} />
                                 </motion.div>
                               )}
+
+                              {state.activeTab === TAB.FORM && (
+                                <motion.div
+                                  key="form"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  className="h-full"
+                                >
+                                  <A2UISurface
+                                    onAction={(action) => {
+                                      // Send form action to server via WebSocket
+                                      sendMessage({
+                                        type: "a2ui_action",
+                                        content: {
+                                          action_name: action.action_name,
+                                          surface_id: action.surface_id,
+                                          source_component_id: action.source_component_id,
+                                          timestamp: action.timestamp,
+                                          context: action.context,
+                                        },
+                                      });
+                                    }}
+                                    onClear={() => {
+                                      dispatch({ type: "CLEAR_A2UI_MESSAGES" });
+                                    }}
+                                  />
+                                </motion.div>
+                              )}
+
+                              {state.activeTab === TAB.PDF && (
+                                <motion.div
+                                  key="pdf"
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  exit={{ opacity: 0 }}
+                                  className="h-full"
+                                >
+                                  <PdfViewer url={state.pdfUrl} />
+                                </motion.div>
+                              )}
                             </AnimatePresence>
                           </div>
                         </div>
@@ -862,7 +1400,7 @@ export default function HomeContent() {
             <div className="h-full flex flex-col">
               <div className="flex items-center justify-between p-4 border-b">
                 <div className="flex items-center gap-2">
-                  <Network className="h-5 w-5 text-primary" />
+                  <Network className="size-5 text-primary" />
                   <h2 className="text-lg font-semibold">Workflow Studio</h2>
                 </div>
                 <Button
@@ -870,7 +1408,7 @@ export default function HomeContent() {
                   size="icon"
                   onClick={() => setShowROWBOAT(false)}
                 >
-                  <X className="h-4 w-4" />
+                  <X className="size-4" />
                 </Button>
               </div>
               <div className="flex-1 overflow-hidden">
@@ -909,6 +1447,94 @@ export default function HomeContent() {
           </motion.div>
         </motion.div>
       )}
+
+      {/* â”€â”€ Agent Edit / Create Slide-Over Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      <AnimatePresence>
+        {showAgentPanel && (
+          <>
+            {/* Backdrop — frosted */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/40 z-[60] cursor-pointer"
+              onClick={handleAgentFormCancel}
+            />
+            {/* Slide-over panel — glassmorphism */}
+            <motion.div
+              initial={{ x: "100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+              className="fixed right-0 top-0 h-full w-full max-w-2xl z-[60] overflow-y-auto surface-floating border-l border-border-2 shadow-2xl"
+            >
+              <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-lg font-semibold text-foreground">
+                    {editingAgent
+                      ? `Edit Agent \u2014 ${editingAgent.identity?.name || editingAgent.name}`
+                      : "Create New Agent"}
+                  </h2>
+                  <button
+                    onClick={handleAgentFormCancel}
+                    className="p-1.5 rounded hover:bg-white/[0.08] transition-colors cursor-pointer"
+                  >
+                    <X className="size-5 text-muted-foreground" />
+                  </button>
+                </div>
+                <AgentForm
+                  agent={editingAgent}
+                  ownerId={deviceId}
+                  workspacePath={state.workspaceInfo || undefined}
+                  onSubmit={handleAgentFormSubmit}
+                  onCancel={handleAgentFormCancel}
+                />
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Profile Modal */}
+      <ProfileModal isOpen={showProfile} onClose={() => setShowProfile(false)} />
+      {/* OfficePanel is used for the create-office form AND the
+          office-detail editor (charter / board / decisions / handoffs /
+          drops). Browsing offices is handled by the full-page
+          <OfficeListView> in the main area. The mode is set by whoever
+          opened the panel: + New Office â†’ "create"; âœ on a card â†’ "detail". */}
+      <OfficePanel
+        isOpen={showOffice}
+        onClose={() => setShowOffice(false)}
+        initialMode={officePanelMode}
+        initialOfficeSlug={viewOfficeSlug}
+      />
+      <FilesPanel
+        isOpen={showFilesPanel}
+        onClose={() => setShowFilesPanel(false)}
+        sessionId={sessionId}
+        deviceId={deviceId}
+      />
+      <SettingsDrawer isOpen={showSettings} onClose={() => setShowSettings(false)} />
+
+      {/* Reset Chat Confirmation Dialog */}
+      <Dialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>End this session?</DialogTitle>
+            <DialogDescription>
+              Your conversation history will be cleared. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex gap-2 sm:justify-end">
+            <Button variant="outline" onClick={() => setShowResetConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleResetChat}>
+              End Session
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
