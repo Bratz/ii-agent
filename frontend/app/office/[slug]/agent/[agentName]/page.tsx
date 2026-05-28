@@ -5,7 +5,7 @@
  *
  * Operator-only chronological feed of everything ONE agent is doing,
  * across ALL customers currently active in the office. Bubbles are
- * coloured by customer_device_id (stable hash â†’ palette) so the operator
+ * coloured by customer_device_id (stable hash → palette) so the operator
  * can visually correlate which customer each bubble belongs to without
  * splitting the timeline into lanes.
  *

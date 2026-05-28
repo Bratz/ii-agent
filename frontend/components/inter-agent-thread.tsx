@@ -6,7 +6,7 @@
  * Groups consecutive inter-agent messages and sub-agent notifications into
  * a conversation-style thread with:
  * - Agent-specific avatar colors (deterministic hash)
- * - Directional arrows (inbound â† / outbound â†’)
+ * - Directional arrows (inbound â† / outbound →)
  * - Timeline connector lines
  * - Collapsible sub-agent activity cards
  * - Reply chain visualization
@@ -164,7 +164,7 @@ function InterAgentBubble({ item, isFirst, isLast }: {
       {isFirst && <AgentAvatar name={agentName} />}
       {!isFirst && <div className="w-6 flex-shrink-0" />}
 
-      {/* Bubble â€” monochrome surface; identity comes from header (You â†’ Name)
+      {/* Bubble â€” monochrome surface; identity comes from header (You → Name)
           and the avatar above, not from a per-agent tint. */}
       <div
         className={`max-w-[80%] rounded overflow-hidden bg-muted border border-border text-foreground ${

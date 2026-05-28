@@ -154,7 +154,7 @@ export default function SchedulePanel({
           <Clock className="size-8 mx-auto mb-2 opacity-30" />
           No scheduled tasks across this office's agents.
           <p className="mt-1 text-muted-foreground/60 not-italic">
-            Add one via Agent â†’ Edit â†’ Tools & Skills â†’ Scheduled Tasks.
+            Add one via Agent → Edit → Tools & Skills → Scheduled Tasks.
           </p>
         </div>
       ) : (

@@ -130,7 +130,7 @@ interface DynamicGreetingProps {
   officeDescription?: string;
   agentNames?: string[];
   /** Optional single-agent context â€” when set, prompts/subtitle are tailored
-   *  to this agent's soul + skills (e.g. Cut-off Concierge â†’ cut-off prompts). */
+   *  to this agent's soul + skills (e.g. Cut-off Concierge → cut-off prompts). */
   agentId?: string;
   /** Callback fired when the AI returns prompt cards. Parent renders them. */
   onPromptsReady?: (prompts: AIPrompt[]) => void;
@@ -168,7 +168,7 @@ export function DynamicGreeting({
   // AI-generated greeting + subtitle + hint. Fetched async; if any field
   // comes back non-empty, we replace the template version with the AI one
   // (per-field fallback, so a partial response degrades gracefully).
-  // Backend caches per (device_id, hour) â†’ cost negligible (~$0.001/user/hour).
+  // Backend caches per (device_id, hour) → cost negligible (~$0.001/user/hour).
   const { deviceId } = useDeviceId();
   const [ai, setAi] = useState<{ greeting?: string; subtitle?: string; hint?: string }>({});
 

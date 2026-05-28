@@ -130,9 +130,9 @@ function OfficeChatInner() {
   const [charterContent, setCharterContent] = useState("");
   // (Legacy pill row removed in favour of WorkflowStrip.)
   // Workflow strip — n8n-style chain visualisation. Updated by SSE events:
-  //   agent_start          â†’ upsert as 'active', mark previous as 'completed'
-  //   agent_response_end   â†’ mark as 'completed' (in case chain stops here)
-  //   thread_complete      â†’ mark all as 'completed' (frozen)
+  //   agent_start          → upsert as 'active', mark previous as 'completed'
+  //   agent_response_end   → mark as 'completed' (in case chain stops here)
+  //   thread_complete      → mark all as 'completed' (frozen)
   // Idle until first chain runs; then keeps last chain visible.
   const [workflowChain, setWorkflowChain] = useState<WorkflowNode[]>([]);
   // Files staged for upload alongside the next message. Cleared on send.
@@ -342,7 +342,7 @@ function OfficeChatInner() {
         // Earlier version included agent_name in the key — that BROKE
         // text_delta lookups because server-side text_delta frames do
         // NOT carry agent_name. The bubble is created by
-        // agent_response_start (which has agent_name â†’ correct display
+        // agent_response_start (which has agent_name → correct display
         // label) and subsequent text_delta / agent_response_end frames
         // find it by id and update text only. Same pattern as the
         // submit handler at line 510.
@@ -1201,7 +1201,7 @@ function OfficeChatInner() {
                       //   3. Hardcoded generic fallback (last resort)
                       // Recent prompts are parsed from the office decisions
                       // log: each chain produces an entry like
-                      //   [2026-04-30 13:26] [Office Chain] User asked: "..." â†’ N agents...
+                      //   [2026-04-30 13:26] [Office Chain] User asked: "..." → N agents...
                       // Dedupe by trimmed prompt, keep most recent 4.
                       const recent: AIPrompt[] = [];
                       if (office.decisions && office.decisions.length) {
@@ -1223,7 +1223,7 @@ function OfficeChatInner() {
                           // that shouldn't create a separate Resume card.
                           return norm.split(" ").slice(0, 8).join(" ");
                         };
-                        // Walk newest â†’ oldest (decisions are appended chronologically)
+                        // Walk newest → oldest (decisions are appended chronologically)
                         for (let i = office.decisions.length - 1; i >= 0 && recent.length < 4; i--) {
                           const line = office.decisions[i];
                           const m = line.match(/User asked:\s*"([^"]+)"/);

@@ -4,8 +4,8 @@
  * Office List â€” full-width main-content view.
  *
  * Replaces the right-side <OfficePanel> slide-in for the list path. Mounted
- * by <HomeContent> when `mainView === "offices"`. Click an office â†’ navigate
- * to /office/{slug} (the office chat). New Office â†’ reuse the existing
+ * by <HomeContent> when `mainView === "offices"`. Click an office → navigate
+ * to /office/{slug} (the office chat). New Office → reuse the existing
  * OfficePanel create flow via onCreate.
  */
 
