@@ -71,6 +71,20 @@
   --radius-md: 3px;
   --radius-lg: 4px;
   --radius-xl: 6px;
+
+  /* Font-size scale — banking density. These BIND the design-token sizes
+     into Tailwind v4's text-* utility namespace. Without this block,
+     `text-sm`/`text-base`/`text-xl`/etc. resolve to Tailwind defaults
+     (12/14/16/20/24px) which are looser than the banking scale.
+     With this block they resolve to (11/13/15/17/22/28px) matching the
+     :root --font-size-* variables already declared in design-tokens.css
+     and consumed by raw h1-h6 elements in @layer base. */
+  --text-xs:   0.6875rem;   /* 11px — labels, meta, hour headers */
+  --text-sm:   0.8125rem;   /* 13px — body, chat, table cells */
+  --text-base: 0.9375rem;   /* 15px — section titles, composer */
+  --text-lg:   1.0625rem;   /* 17px — emphasised body */
+  --text-xl:   1.375rem;    /* 22px — page titles */
+  --text-2xl:  1.75rem;     /* 28px — hero */
 }
 
 /* CSS variables live in design-tokens.css (single source of truth). */
@@ -98,14 +112,12 @@
 
   body {
     @apply bg-background text-foreground;
-    margin: 0;
-    padding: 0;
-    overflow-x: hidden;
   }
 
   /* Typography */
   h1, h2, h3, h4, h5, h6 {
     @apply font-sans font-semibold;
+    letter-spacing: var(--letter-spacing-tight, -0.015em);
   }
 
   /* Banking type scale — bare headings (markdown, embedded HTML) inherit
@@ -161,61 +173,39 @@
   z-index: 50 !important;
 }
 
-/* ===================================
-   Scrollbar Styles
-   =================================== */
-.scrollbar-thin {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(59, 130, 246, 0.3) transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar {
-  width: 4px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  background-color: rgba(59, 130, 246, 0.3);
-  border-radius: 2px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(59, 130, 246, 0.5);
-}
+/* Scrollbar styles live in utilities.css (.scrollbar-thin uses tokens). */
 
 /* ===================================
    Markdown Styles
    =================================== */
 .markdown-body {
   @apply text-foreground;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.6;
+  line-height: 1.625;
   transition: all 0.1s ease-out;
   white-space: pre-wrap;
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
 
-/* Typography in markdown */
+/* Typography in markdown — chat-scaled */
 .markdown-body h1 {
-  @apply text-2xl font-bold mt-6 mb-4;
+  @apply text-base font-bold mt-3 mb-1.5;
 }
 
 .markdown-body h2 {
-  @apply text-xl font-bold mt-5 mb-3;
+  @apply text-sm font-bold mt-2.5 mb-1;
 }
 
 .markdown-body h3 {
-  @apply text-lg font-bold mt-4 mb-2;
+  @apply text-sm font-semibold mt-2 mb-1;
 }
 
 .markdown-body p {
-  @apply my-2 leading-relaxed;
+  @apply my-1 leading-relaxed;
 }
 
 .markdown-body p:first-child {
@@ -226,9 +216,9 @@
   margin-bottom: 0;
 }
 
-/* Lists */
+/* Lists — chat-scaled */
 .markdown-body ul {
-  @apply my-3 space-y-1;
+  @apply my-1.5 space-y-0.5;
   list-style: none;
   padding-left: 0;
 }
@@ -236,7 +226,7 @@
 .markdown-body ul li {
   @apply relative;
   padding-left: 1.5em;
-  margin-bottom: 0.5em;
+  margin-bottom: 0.25em;
 }
 
 .markdown-body ul li::before {
@@ -245,17 +235,17 @@
 }
 
 .markdown-body ol {
-  @apply list-decimal list-inside my-4 space-y-2 pl-6;
+  @apply list-decimal list-inside my-1.5 space-y-0.5 pl-6;
 }
 
 /* Code blocks */
 .markdown-body pre {
-  @apply bg-muted rounded-lg p-4 overflow-x-auto my-4;
+  @apply bg-muted rounded-lg p-3 overflow-x-auto my-1.5;
   white-space: pre;
 }
 
 .markdown-body pre code {
-  @apply text-sm;
+  @apply text-sm font-mono;
   background: transparent !important;
   white-space: pre;
 }
@@ -302,14 +292,54 @@
 }
 
 /* ===================================
+   Office Chat Markdown Theme Overrides
+   Forces markdown-body inside chat bubbles to inherit theme colors
+   =================================== */
+.office-chat-md .markdown-body {
+  background: transparent !important;
+  color: var(--foreground) !important;
+  --fgColor-default: var(--foreground);
+  --fgColor-muted: var(--muted-foreground);
+  --bgColor-default: transparent;
+  --bgColor-muted: var(--muted);
+  --borderColor-default: var(--border);
+}
+
+.office-chat-md .markdown-body h1,
+.office-chat-md .markdown-body h2,
+.office-chat-md .markdown-body h3,
+.office-chat-md .markdown-body h4,
+.office-chat-md .markdown-body p,
+.office-chat-md .markdown-body li,
+.office-chat-md .markdown-body td,
+.office-chat-md .markdown-body th,
+.office-chat-md .markdown-body strong,
+.office-chat-md .markdown-body em,
+.office-chat-md .markdown-body span,
+.office-chat-md .markdown-body blockquote {
+  color: var(--foreground) !important;
+}
+
+.office-chat-md .markdown-body a {
+  color: var(--primary) !important;
+}
+
+.office-chat-md .markdown-body code {
+  background: var(--muted) !important;
+  color: var(--foreground) !important;
+}
+
+.office-chat-md .markdown-body pre {
+  background: var(--muted) !important;
+}
+
+/* ===================================
    Component Specific Styles
    =================================== */
 
-/* Thinking box glass effect */
-.thinking-glass {
-  background: rgba(30, 31, 35, 0.95);
-  backdrop-filter: blur(10px);
-}
+/* .thinking-glass removed — the floating thinking box that consumed it
+   was deleted in Phase 3 (§3.4). InlineThinkingBlock in chat-message.tsx
+   uses semantic tokens directly. */
 
 /* Stream cursor animation */
 @keyframes stream-pulse {
@@ -351,6 +381,9 @@ img[alt*="Logo"] {
 
 /* ===================================
    React Flow Customizations
+   TODO Phase 3 — the .react-flow-n8n-style block below still uses hex
+   values from the n8n dark canvas. Migrate to tokens when the workflow
+   editor consolidation lands (handoff Phase 3).
    =================================== */
 .agent-node {
   cursor: pointer;
@@ -495,7 +528,7 @@ img[alt*="Logo"] {
     min-width: 44px;
     min-height: 44px;
   }
-  
+
   .workflow-builder-wrapper {
     padding: 1rem;
   }
@@ -512,18 +545,4 @@ img[alt*="Logo"] {
   transition: none !important;
 }
 
-/* Pulse animation */
-@keyframes pulse {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.2);
-    opacity: 0.7;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
+/* @keyframes pulse lives in animations.css (single source of truth). */
