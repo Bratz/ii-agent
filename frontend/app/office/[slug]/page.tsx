@@ -4,8 +4,7 @@
  * Office Chat
  *
  * Multi-agent group chat with @mention routing, SSE streaming,
- * 3D Orb with audio reactivity, Thought Stream, Audio Visualizer,
- * Theme system, Notifications, Voice Input, and sidebar panels.
+ * Thought Stream, Notifications, Voice Input, and sidebar panels.
  *
  * Route: /office/[slug]
  */
@@ -13,11 +12,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
-  Building2, Send, ArrowLeft, FileText, Clock, FolderOpen,
-  Edit3, Loader2, Users, X, PanelRightOpen, PanelRightClose,
-  Activity, BookOpen, ListTodo, BrainCircuit, Sliders, Music,
-  MessageCircle, Bot, Wrench, CircleDot, ShieldAlert, ShieldCheck, ShieldMinus,
-  Hourglass, CheckCircle, XCircle, Sparkles,
+  Send, ArrowLeft, FileText, Clock, FolderOpen,
+  Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
+  Activity, BookOpen, ListTodo, BrainCircuit,
+  Bot, ShieldAlert, ShieldCheck, ShieldMinus,
   ChevronDown, ChevronRight, Scroll, Gavel, ArrowRightLeft, Paperclip, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -52,13 +50,9 @@ import MemoryTimelinePanel from "@/components/memory-timeline-panel";
 import TTSToggle from "@/components/tts-toggle";
 import type { TTSHandle } from "@/components/tts-toggle";
 
-// Orb / voice subsystem
+// Voice / streaming
 import ThoughtStream from "@/components/thought-stream";
-import AudioVisualizer from "@/components/audio-visualizer";
-import OrbMessages from "@/components/orb-messages";
-import type { OrbMessage } from "@/components/orb-messages";
 import VoiceInput from "@/components/voice-input";
-import WorkbenchControls from "@/components/workbench-controls";
 import { OfficeThemeProvider, useOfficeTheme } from "@/components/office-theme-provider";
 import {
   NotificationProvider,
@@ -71,16 +65,6 @@ const PdfViewer = dynamic(() => import("@/components/pdf-viewer"), { ssr: false 
 // A2UI Surface â€” for rendering agent-generated dashboards
 import { DirectA2UIForm } from "@/components/a2ui-surface";
 import type { A2UIMessage } from "@/typings/agent";
-
-// 3D Orb â€” dynamic import to avoid SSR issues with Three.js
-const OfficeOrb = dynamic(() => import("@/components/office-orb"), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-full flex items-center justify-center">
-      <div className="size-16 rounded-full bg-gradient-to-br from-primary/20 to-accent/20 animate-pulse" />
-    </div>
-  ),
-});
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
@@ -112,8 +96,8 @@ interface ChatMessage {
   timestamp: number;
 }
 
-type OrbState = "idle" | "thinking" | "responding";
-type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline" | "controls" | "audio";
+type AgentState = "idle" | "thinking" | "responding";
+type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline";
 
 /* â”€â”€ Inner component (consumes theme context) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
@@ -159,22 +143,17 @@ function OfficeChatInner() {
   // the DynamicGreeting fetch; falls back to hardcoded set when empty.
   const [aiPrompts, setAiPrompts] = useState<AIPrompt[]>([]);
 
-  /* â”€â”€ Workbench / orb state â”€â”€ */
-  const [orbState, setOrbState] = useState<OrbState>("idle");
+  /* â”€â”€ Workbench / agent state â”€â”€ */
+  const [agentState, setAgentState] = useState<AgentState>("idle");
   const [activeAgent, setActiveAgent] = useState<string>("");
-  const [activeAgentColor, setActiveAgentColor] = useState<string>("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Default to "files" â€” most office-relevant tab. Was "monitor" but
   // monitor is system telemetry, not workflow context.
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("files");
   const [ttsEnabled, setTtsEnabled] = useState(false);
 
-  /* â”€â”€ Phase 2 state â”€â”€ */
+  /* â”€â”€ Thought stream state â”€â”€ */
   const [thoughtEntries, setThoughtEntries] = useState<string[]>([]);
-  const [orbMessages, setOrbMessages] = useState<OrbMessage[]>([]);
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [orbSettings, setOrbSettings] = useState({ distortion: 1, speed: 1, particles: 1 });
-  const [orbEnabled, setOrbEnabled] = useState(false); // Off by default â€” toggle via the orb button in the header
 
   /* â”€â”€ PDF viewer state â”€â”€ */
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -295,23 +274,6 @@ function OfficeChatInner() {
     return () => window.removeEventListener("file_generated", handler);
   }, [deviceId, slug]);
 
-  /* â”€â”€ Simulate audio level from agent activity â”€â”€ */
-  useEffect(() => {
-    if (orbState === "responding") {
-      const iv = setInterval(() => {
-        setAudioLevel(0.3 + Math.random() * 0.5);
-      }, 100);
-      return () => { clearInterval(iv); setAudioLevel(0); };
-    } else if (orbState === "thinking") {
-      const iv = setInterval(() => {
-        setAudioLevel(0.1 + Math.random() * 0.2);
-      }, 150);
-      return () => { clearInterval(iv); setAudioLevel(0); };
-    } else {
-      setAudioLevel(0);
-    }
-  }, [orbState]);
-
   /* â”€â”€ P6.b â€” mount-time /live subscription â”€â”€
    *
    * Opens a persistent EventSource to /api/offices/{device}/{slug}/live
@@ -320,9 +282,9 @@ function OfficeChatInner() {
    * scheduled-task daemon, sub-agent handoff).
    *
    * Handler is a focused subset of the per-turn `/chat-stream` handler:
-   * it updates the operator-visible state (orb messages, thought stream,
-   * workflow strip, chat bubbles for streaming agent replies, A2UI
-   * surface panel) but skips submit-only side-effects like notify(),
+   * it updates the operator-visible state (thought stream, workflow
+   * strip, chat bubbles for streaming agent replies, A2UI surface
+   * panel) but skips submit-only side-effects like notify(),
    * TTS, isProcessing toggles, and approval prompts (those still live
    * on the submit-time handler so the operator's own turns behave
    * unchanged).
@@ -364,7 +326,6 @@ function OfficeChatInner() {
 
         // Handshake â€” confirm the live stream is wired.
         if (data.event === "live_subscribed") {
-          addOrbMessage(`Live monitor connected Â· ${slug}`, "info");
           return;
         }
 
@@ -381,10 +342,8 @@ function OfficeChatInner() {
           `live-${data._office || slug}-${turn ?? 0}`;
 
         if (data.event === "agent_start") {
-          setOrbState("thinking");
+          setAgentState("thinking");
           setActiveAgent(data.agent_name || "");
-          setActiveAgentColor(getAgentColor(data.agent_name || "").text);
-          addOrbMessage(`Routing to ${data.agent_name || "agent"}`, "info");
           // Mirror the workflow strip update so the live monitor shows
           // the same chain visualisation as a submit-time turn.
           const sName = data.agent_name || "";
@@ -410,8 +369,7 @@ function OfficeChatInner() {
           });
 
         } else if (data.event === "agent_response_start") {
-          setOrbState("responding");
-          addOrbMessage("Generating responseâ€¦", "thinking");
+          setAgentState("responding");
           const id = liveBubbleId(data.turn);
           // Bubble owns the agent name â€” set on creation, never overwritten.
           setMessages((prev) => {
@@ -479,10 +437,8 @@ function OfficeChatInner() {
               timestamp: Date.now(),
             }];
           });
-          addOrbMessage(`${data.agent_name || "Agent"} responded`, "complete");
 
         } else if (data.event === "tool_call") {
-          addOrbMessage(`tool: ${data.tool_name || "?"}`, "tool");
           setThoughtEntries((prev) => [
             ...prev,
             `TOOL: ${data.tool_name} ${(data.input_preview || "").slice(0, 60)}`,
@@ -494,7 +450,6 @@ function OfficeChatInner() {
         } else if (data.event === "thought") {
           setThoughtEntries((prev) => [...prev, data.text || ""]);
           if (data.type === "info" || data.type === "complete") {
-            addOrbMessage(data.text || "", data.type);
           }
 
         } else if (data.event === "a2ui_surface") {
@@ -503,7 +458,6 @@ function OfficeChatInner() {
             setA2uiMessages(surfaceMessages);
             setA2uiSurfaceId(data.surface_id || "dashboard");
             setA2uiPanelOpen(true);
-            addOrbMessage(`ðŸ“Š surface: ${data.surface_id || "dashboard"}`, "complete");
           }
 
         } else if (data.event === "file_generated") {
@@ -516,17 +470,15 @@ function OfficeChatInner() {
             text: `**${data.agent_name || "agent"}** generated: [${fname}](${API_URL}${fpath})`,
             timestamp: Date.now(),
           }]);
-          addOrbMessage(`FILE: ${fname}`, "complete");
           window.dispatchEvent(new CustomEvent("file_generated", { detail: { filename: fname } }));
 
         } else if (data.event === "thread_complete") {
-          setOrbState("idle");
+          setAgentState("idle");
           setActiveAgent("");
           setWorkflowChain((prev) =>
             prev.map((n) => ({ ...n, status: "completed" as const })),
           );
           // Don't close the EventSource â€” keep listening for the next turn.
-          addOrbMessage(`turn complete (${data.turns || 1})`, "complete");
         }
         // Other events (agent_error, approval_required, error) intentionally
         // not mirrored here â€” they're operator-action affordances handled by
@@ -566,16 +518,6 @@ function OfficeChatInner() {
     return a?.identity?.name || a?.name || agentId.slice(0, 8);
   };
 
-  /* â”€â”€ Add orb message helper â”€â”€ */
-  const addOrbMessage = useCallback((text: string, type: OrbMessage["type"]) => {
-    const msg: OrbMessage = { id: `orb-${Date.now()}-${Math.random()}`, text, type };
-    setOrbMessages((prev) => [...prev.slice(-2), msg]); // Keep max 3 in state
-    // Auto-remove after 6s (matches visual orbit lifetime)
-    setTimeout(() => {
-      setOrbMessages((prev) => prev.filter((m) => m.id !== msg.id));
-    }, 6000);
-  }, []);
-
   /* â”€â”€ Upload pending attachments (if any) to the office's uploads/ dir.
         Returns the saved filenames so they can be referenced in the
         outgoing message. Throws on hard failure so handleSend can abort. */
@@ -613,7 +555,6 @@ function OfficeChatInner() {
       attachedNames = await uploadPendingAttachments();
     } catch (err) {
       console.error("Attachment upload failed:", err);
-      addOrbMessage(`Upload failed: ${err instanceof Error ? err.message : "unknown"}`, "error");
       return;
     }
 
@@ -688,10 +629,8 @@ function OfficeChatInner() {
           const _eid = data._event_id;
           if (typeof _eid === "number") seenEventIdsRef.current.add(_eid);
           if (data.event === "agent_start") {
-            setOrbState("thinking");
+            setAgentState("thinking");
             setActiveAgent(data.agent_name || "");
-            setActiveAgentColor(getAgentColor(data.agent_name || "").text);
-            addOrbMessage(`Routing to ${data.agent_name}`, "info");
 
             // Update workflow strip â€” append this agent as active, mark
             // previous active as completed. Resets the strip if this is
@@ -744,13 +683,10 @@ function OfficeChatInner() {
           } else if (data.event === "thought") {
             // Thought Stream entries from backend
             setThoughtEntries((prev) => [...prev, data.text || ""]);
-            // Also show as orb message
-            addOrbMessage(data.text || "", data.type || "info");
 
           } else if (data.event === "agent_response_start") {
             const agentMsgId = `agent-${reqId}-${data.turn}`;
-            setOrbState("responding");
-            addOrbMessage("Generating response...", "thinking");
+            setAgentState("responding");
             setMessages((prev) => {
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
               return [...filtered, {
@@ -765,7 +701,7 @@ function OfficeChatInner() {
 
           } else if (data.event === "text_delta") {
             const agentMsgId = `agent-${reqId}-${data.turn}`;
-            setOrbState("responding");
+            setAgentState("responding");
             setMessages((prev) => {
               const existing = prev.find((m) => m.id === agentMsgId);
               if (existing) {
@@ -795,7 +731,6 @@ function OfficeChatInner() {
                 ? { ...m, text: data.text || m.text }
                 : m
             ));
-            addOrbMessage("Response complete", "complete");
 
             // Notification
             notify({
@@ -820,7 +755,7 @@ function OfficeChatInner() {
 
           } else if (data.event === "agent_response") {
             // Legacy fallback
-            setOrbState("responding");
+            setAgentState("responding");
             setMessages((prev) => {
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
               return [...filtered, {
@@ -834,7 +769,7 @@ function OfficeChatInner() {
             });
 
           } else if (data.event === "agent_error") {
-            setOrbState("idle");
+            setAgentState("idle");
             notify({ type: "error", title: "Agent Error", message: data.error });
             setMessages((prev) => {
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
@@ -854,7 +789,6 @@ function OfficeChatInner() {
               setA2uiMessages(surfaceMessages);
               setA2uiSurfaceId(surfaceId);
               setA2uiPanelOpen(true);
-              addOrbMessage(`ðŸ“Š Dashboard: ${surfaceId}`, "complete");
               setMessages((prev) => [...prev, {
                 id: `a2ui-${Date.now()}`,
                 role: "system",
@@ -879,7 +813,6 @@ function OfficeChatInner() {
               text: `**${data.agent_name}** generated: [${fname}](${API_URL}${fpath})`,
               timestamp: Date.now(),
             }]);
-            addOrbMessage(`FILE: ${fname}`, "complete");
             notify({
               type: "success",
               title: "File Generated",
@@ -892,7 +825,6 @@ function OfficeChatInner() {
           } else if (data.event === "tool_call") {
             // Real-time tool call visibility
             const toolName = data.tool_name || "tool";
-            addOrbMessage(`TOOL: ${toolName}`, "tool");
             setThoughtEntries((prev) => [...prev, `TOOL: ${toolName} ${(data.input_preview || "").slice(0, 60)}`]);
 
           } else if (data.event === "tool_result") {
@@ -907,7 +839,6 @@ function OfficeChatInner() {
               command: data.command,
               risk_level: data.risk_level || "medium",
             });
-            addOrbMessage("Awaiting approval", "info");
             notify({
               type: "agent",
               title: "Approval Required",
@@ -915,7 +846,7 @@ function OfficeChatInner() {
             });
 
           } else if (data.event === "thread_complete") {
-            setOrbState("idle");
+            setAgentState("idle");
             setActiveAgent("");
             // Freeze the workflow strip in fully-completed state.
             setWorkflowChain((prev) =>
@@ -933,7 +864,7 @@ function OfficeChatInner() {
             setIsProcessing(false);
 
           } else if (data.event === "error") {
-            setOrbState("idle");
+            setAgentState("idle");
             notify({ type: "error", title: "Error", message: data.detail });
             setMessages((prev) => [...prev, {
               id: `err-${Date.now()}`,
@@ -962,14 +893,14 @@ function OfficeChatInner() {
         }
         // Real error â€” retry once before giving up
         console.warn("SSE error, closing:", ev);
-        setOrbState("idle");
+        setAgentState("idle");
         eventSource.close();
         setIsProcessing(false);
       };
 
       return;
     } catch (e) {
-      setOrbState("idle");
+      setAgentState("idle");
       setMessages((prev) => [...prev, {
         id: `err-${Date.now()}`,
         role: "system",
@@ -1015,35 +946,23 @@ function OfficeChatInner() {
           office_slug: slug,
         }),
       });
-      const label = decision === "deny" ? "Denied" : decision === "always" ? "Always Allow" : "Approved";
-      addOrbMessage(label, decision === "deny" ? "info" : "complete");
     } catch { /* ignore */ }
     setPendingApproval(null);
-  }, [pendingApproval, deviceId, slug, addOrbMessage]);
+  }, [pendingApproval, deviceId, slug]);
 
   /* â”€â”€ Sidebar tab definitions â”€â”€
-   * Two tiers (Option B restructure):
-   *   PRIMARY  â€” work-focused, top tab row, fits in ONE line at panel width:
-   *              Files Â· Tasks Â· Timeline Â· Skills
-   *   SECONDARY â€” aesthetic / debug, hidden behind a âš™ gear at the bottom:
-   *              Monitor Â· Audio Â· Controls
-   * Files goes first because it's the most office-relevant artifact set
-   * (Charter, Board, Decisions, Drops, Handoffs, Activity).
+   * Single tier â€” work-focused, top tab row. Files first because it's the
+   * most office-relevant artifact set (Charter, Board, Decisions, Drops,
+   * Handoffs, Activity). Monitor (system telemetry) is end-of-row.
    */
-  const primarySidebarTabs: { key: SidebarTab; icon: React.ReactNode; label: string }[] = [
+  const sidebarTabs: { key: SidebarTab; icon: React.ReactNode; label: string }[] = [
     { key: "files",     icon: <FolderOpen className="size-3.5" />,   label: "Files" },
     { key: "checklist", icon: <ListTodo className="size-3.5" />,     label: "Checklist" },
     { key: "schedule",  icon: <Clock className="size-3.5" />,        label: "Schedule" },
     { key: "timeline",  icon: <BrainCircuit className="size-3.5" />, label: "Timeline" },
     { key: "skills",    icon: <BookOpen className="size-3.5" />,     label: "Skills" },
+    { key: "monitor",   icon: <Activity className="size-3.5" />,     label: "Monitor" },
   ];
-  const secondarySidebarTabs: { key: SidebarTab; icon: React.ReactNode; label: string }[] = [
-    { key: "monitor",  icon: <Activity className="size-3.5" />, label: "Monitor" },
-    { key: "audio",    icon: <Music className="size-3.5" />,    label: "Audio" },
-    { key: "controls", icon: <Sliders className="size-3.5" />,  label: "Controls" },
-  ];
-  // Local state for the gear-menu popover at the panel bottom
-  const [gearMenuOpen, setGearMenuOpen] = useState(false);
 
   // Markdown edit modal state â€” opened from Charter / Board edit buttons
   const [mdEditTarget, setMdEditTarget] = useState<null | "charter" | "board">(null);
@@ -1091,39 +1010,18 @@ function OfficeChatInner() {
               <ArrowLeft className="size-4" />
             </Button>
 
-            {/* Orb in header â€” compact, with floating messages (toggleable) */}
-            {orbEnabled ? (
-              <div className="relative size-10 rounded-full overflow-hidden flex-shrink-0">
-                <OfficeOrb
-                  state={orbState}
-                  agentName={activeAgent}
-                  agentColor={activeAgentColor || accentColor}
-                  audioLevel={audioLevel}
-                  distortion={orbSettings.distortion}
-                  rotationSpeed={orbSettings.speed}
-                />
-              </div>
-            ) : (
-              // Compact status dot replaces the redundant chat-icon circle.
-              // Subtitle ("X is respondingâ€¦") already conveys state textually.
-              <div
-                className={`size-2 rounded-full flex-shrink-0 transition-colors ${
-                  orbState === "thinking"
-                    ? "bg-warn animate-pulse"
-                    : orbState === "responding"
-                    ? "bg-success animate-pulse"
-                    : "bg-muted-foreground/30"
-                }`}
-                aria-label={`Agent state: ${orbState}`}
-              />
-            )}
-
-            {/* Orb floating messages â€” only when 3D orb is enabled */}
-            {orbEnabled && (
-              <div className="relative w-48 h-10 flex-shrink-0 hidden lg:block">
-                <OrbMessages messages={orbMessages} maxMessages={2} />
-              </div>
-            )}
+            {/* Compact status dot. Subtitle ("X is respondingâ€¦") already
+                conveys state textually; the dot is a glanceable indicator. */}
+            <div
+              className={`size-2 rounded-full flex-shrink-0 transition-colors ${
+                agentState === "thinking"
+                  ? "bg-warn animate-pulse"
+                  : agentState === "responding"
+                  ? "bg-success animate-pulse"
+                  : "bg-muted-foreground"
+              }`}
+              aria-label={`Agent state: ${agentState}`}
+            />
 
             <div className="min-w-0">
               <h1 className="font-semibold text-base tracking-tight truncate flex items-center gap-1.5">
@@ -1135,8 +1033,8 @@ function OfficeChatInner() {
                   : office.name}
               </h1>
               <p className="text-xs text-muted-foreground truncate">
-                {orbState === "thinking" ? `${activeAgent} is thinking...` :
-                 orbState === "responding" ? `${activeAgent} is responding...` :
+                {agentState === "thinking" ? `${activeAgent} is thinking...` :
+                 agentState === "responding" ? `${activeAgent} is responding...` :
                  office.agents.length === 1 ? office.name : office.description}
               </p>
             </div>
@@ -1156,17 +1054,6 @@ function OfficeChatInner() {
               enabled={ttsEnabled}
               onToggle={setTtsEnabled}
             />
-
-            {/* Orb toggle */}
-            <Button
-              variant={orbEnabled ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setOrbEnabled(!orbEnabled)}
-              className="text-xs h-9 px-2"
-              title={orbEnabled ? "Disable 3D orb" : "Enable 3D orb"}
-            >
-              {orbEnabled ? <Sparkles className="size-4" /> : <MessageCircle className="size-4" />}
-            </Button>
 
             {/* Agent count badge REMOVED â€” duplicated by the WorkflowStrip's
                 "N members â–¾" dropdown (interactive, shows each agent +
@@ -1286,14 +1173,6 @@ function OfficeChatInner() {
                   push the greeting halfway down the screen. */}
               {messages.length === 0 && (
                 <div className="flex flex-col items-center px-4 pt-2 pb-6">
-                  {/* Large Orb still rendered when orb mode is on */}
-                  {orbEnabled && (
-                    <div className="w-40 h-40 mb-6 relative">
-                      <OfficeOrb state="idle" agentColor={accentColor} audioLevel={0} />
-                      <OrbMessages messages={orbMessages} maxMessages={3} />
-                    </div>
-                  )}
-
                   <DynamicGreeting
                     officeSlug={office.slug}
                     officeName={office.name}
@@ -1740,11 +1619,9 @@ function OfficeChatInner() {
                   <X className="size-5" />
                 </button>
               </div>
-            {/* Sidebar tab bar â€” PRIMARY tabs only (single row, no wrap).
-                Aesthetic/debug tabs (Audio, Controls, Monitor) live behind
-                the gear menu at the panel bottom. */}
+            {/* Sidebar tab bar â€” single row, no wrap. */}
             <div className="flex border-b border-border/40 px-1 pt-1 gap-0.5 flex-shrink-0">
-              {primarySidebarTabs.map((tab) => (
+              {sidebarTabs.map((tab) => (
                 <button
                   key={tab.key}
                   onClick={() => setSidebarTab(tab.key)}
@@ -1784,24 +1661,6 @@ function OfficeChatInner() {
 
               {sidebarTab === "timeline" && deviceId && (
                 <MemoryTimelinePanel deviceId={deviceId} officeSlug={slug} />
-              )}
-
-              {sidebarTab === "audio" && (
-                <div className="p-3 space-y-3">
-                  <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Audio Visualizer</h3>
-                  <AudioVisualizer
-                    audioLevel={audioLevel}
-                    agentActive={orbState !== "idle"}
-                    accentColor={accentColor}
-                    height={140}
-                  />
-                </div>
-              )}
-
-              {sidebarTab === "controls" && (
-                <WorkbenchControls
-                  onOrbSettingsChange={setOrbSettings}
-                />
               )}
 
               {sidebarTab === "files" && (
@@ -1993,53 +1852,6 @@ function OfficeChatInner() {
               )}
             </div>
 
-            {/* â”€â”€â”€ Gear menu footer â€” secondary tabs (Monitor, Audio, Controls)
-                live here so they don't crowd the primary tab strip. */}
-            <div className="border-t border-border/40 px-2 py-1.5 flex-shrink-0 relative">
-              <button
-                onClick={() => setGearMenuOpen((o) => !o)}
-                className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-xs transition-colors ${
-                  secondarySidebarTabs.some((t) => t.key === sidebarTab)
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                }`}
-                title="Aesthetic / debug surfaces"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Sliders className="size-3.5" />
-                  {(() => {
-                    const active = secondarySidebarTabs.find((t) => t.key === sidebarTab);
-                    return active ? `${active.label} (active)` : "More";
-                  })()}
-                </span>
-                <ChevronDown className={`size-3 transition-transform ${gearMenuOpen ? "rotate-180" : ""}`} />
-              </button>
-              {gearMenuOpen && (
-                <div
-                  className="absolute bottom-full left-2 right-2 mb-1 rounded-md bg-popover border border-border shadow-lg z-50 py-1 animate-in fade-in-0 zoom-in-95 duration-100"
-                  role="menu"
-                >
-                  {secondarySidebarTabs.map((tab) => (
-                    <button
-                      key={tab.key}
-                      onClick={() => {
-                        setSidebarTab(tab.key);
-                        setGearMenuOpen(false);
-                      }}
-                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left transition-colors ${
-                        sidebarTab === tab.key
-                          ? "bg-primary/10 text-primary"
-                          : "text-foreground hover:bg-muted/60"
-                      }`}
-                      role="menuitem"
-                    >
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
             </div>
           </>
         )}
