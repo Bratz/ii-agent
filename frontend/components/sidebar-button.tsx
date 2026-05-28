@@ -53,8 +53,8 @@ interface SidebarButtonProps {
 // Office tiles render as typographic initials (e.g. "TO" for "Treasury
 // Office"). The rainbow OFFICE_ACCENTS palette was retired in the banking
 // redirection — banking surfaces don't carry decorative colour, they carry
-// identity through type. inter-agent-thread.tsx still uses AGENT_COLORS for
-// agent bubbles; that's intentionally out of scope here.
+// identity through type. AGENT_COLORS in inter-agent-thread.tsx was retired
+// in the same sweep for the same reason.
 function officeInitials(name: string): string {
   return name
     .split(/\s+/)

@@ -38,7 +38,6 @@ import NotificationsBell from "@/components/notifications-bell";
 import Markdown from "@/components/markdown";
 import { escapeUnknownTags } from "@/utils/content-cleaner";
 import MarkdownEditModal from "@/components/markdown-edit-modal";
-import { getAgentColor, AgentAvatar } from "@/components/inter-agent-thread";
 import { useDeviceId } from "@/hooks/use-device-id";
 import SidebarButton from "@/components/sidebar-button";
 
@@ -1349,12 +1348,13 @@ function OfficeChatInner() {
                 // Agent message
                 return (
                   <div key={msg.id} className="flex gap-2 items-start animate-fadeIn">
-                    <div className="size-8 rounded-full flex items-center justify-center text-sm flex-shrink-0"
-                      style={{ background: getAgentColor(msg.agentName || "").bg }}>
-                      {msg.agentEmoji ? <span>{msg.agentEmoji}</span> : <Bot className="size-4" style={{ color: getAgentColor(msg.agentName || "").text }} />}
+                    <div className="size-8 rounded-full flex items-center justify-center text-sm flex-shrink-0 bg-muted border border-border text-foreground">
+                      {msg.agentEmoji
+                        ? <span>{msg.agentEmoji}</span>
+                        : <Bot className="size-4 text-muted-foreground" />}
                     </div>
                     <div className="max-w-[75%] min-w-[200px]">
-                      <p className="text-sm font-medium mb-1" style={{ color: getAgentColor(msg.agentName || "").text }}>
+                      <p className="text-sm font-medium mb-1 text-foreground">
                         {msg.agentName || "Agent"}
                       </p>
                       <div className="surface-2 bg-card/70 border border-border/40 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm">
