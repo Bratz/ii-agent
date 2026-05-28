@@ -19,29 +19,17 @@ import { cn } from "@/lib/utils";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-// 16-colour accent palette. Doubled from 8 to lower the
-// birthday-paradox collision rate when many offices share a slug-hash.
-// Each row is roughly a hue family for visual variety:
-//   row 1: purples/blues   row 2: pinks/reds
-//   row 3: warms (amber/orange/lime)  row 4: cools (cyan/teal/emerald)
-const ACCENTS = [
-  "#6366f1", "#8b5cf6", "#a855f7", "#3b82f6",
-  "#ec4899", "#f43f5e", "#ef4444", "#d946ef",
-  "#f59e0b", "#f97316", "#eab308", "#84cc16",
-  "#06b6d4", "#14b8a6", "#10b981", "#22c55e",
-];
-
-function hashString(str: string): number {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = ((hash << 5) - hash) + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash);
-}
-
-function accentFor(key: string): string {
-  return ACCENTS[hashString(key) % ACCENTS.length];
+// The 16-colour ACCENTS rainbow + accentFor() were retired in the banking
+// redirection — banking surfaces don't carry decorative colour, they carry
+// identity through type. Mirrors the sidebar-button.tsx office-tile
+// treatment (Phase 22). Two-letter initials over the standard monochrome
+// avatar surface uniquely identify the office without per-office tint.
+function officeInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("") || "?";
 }
 
 interface OfficeSummary {
@@ -151,7 +139,6 @@ export default function OfficeListView({ onCreate, onBack, onView }: OfficeListV
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {offices.map((office) => {
-            const accent = accentFor(office.slug || office.name || "");
             const agentCount = office.agents?.length || 0;
             const fileCount = office.drops_count || 0;
             return (
@@ -159,23 +146,18 @@ export default function OfficeListView({ onCreate, onBack, onView }: OfficeListV
                 key={office.slug}
                 className={cn(
                   // flex-col so the action row pins to the bottom of every
-                  // card regardless of description length â€” keeps the row's
+                  // card regardless of description length — keeps the row's
                   // CTAs horizontally aligned across the grid.
-                  "p-4 rounded-lg transition-all group flex flex-col",
-                  "bg-card border border-border",
-                  "hover:border-foreground/60 hover:ring-2 hover:ring-foreground/15 hover:shadow-lg",
+                  "p-4 rounded transition-colors group flex flex-col",
+                  "surface-1",
+                  "hover:bg-muted",
                 )}
               >
                 <div className="flex items-start gap-3 mb-3">
-                  <div
-                    className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
-                    style={{
-                      borderColor: `${accent}55`,
-                      borderWidth: 1,
-                      background: `linear-gradient(135deg, ${accent}26, ${accent}0A)`,
-                    }}
-                  >
-                    <Building2 className="size-5" style={{ color: accent }} />
+                  {/* Office avatar — monochrome typographic initials, mirroring
+                      the sidebar-button.tsx office-tile pattern (Phase 22). */}
+                  <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-muted border border-border text-foreground text-sm font-semibold tracking-tight">
+                    {officeInitials(office.name)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-base font-semibold text-foreground truncate">
