@@ -16,7 +16,7 @@ import {
   Send, ArrowLeft, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
   Activity, BookOpen, ListTodo, BrainCircuit, Mic,
-  Bot, ShieldAlert, ShieldCheck, ShieldMinus,
+  Bot,
   ChevronDown, ChevronRight, Scroll, Gavel, ArrowRightLeft, Paperclip, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,7 @@ import NotificationsBell from "@/components/notifications-bell";
 import Markdown from "@/components/markdown";
 import { escapeUnknownTags } from "@/utils/content-cleaner";
 import MarkdownEditModal from "@/components/markdown-edit-modal";
+import { ControlledApprovalDialog } from "@/components/approval-dialog";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { cn } from "@/lib/utils";
 import SidebarButton from "@/components/sidebar-button";
@@ -1533,59 +1534,28 @@ function OfficeChatInner() {
             );
           })()}
 
-          {/* â”€â”€ Approval Dialog Overlay â”€â”€ */}
-          {pendingApproval && (
-            <div className="absolute inset-0 z-notification bg-black/50 flex items-center justify-center">
-              <div className="surface-floating max-w-md w-full mx-4 overflow-hidden animate-scaleIn">
-                <div className={`px-6 py-4 border-b border-border ${
-                  pendingApproval.risk_level === "high" ? "bg-danger-bg" :
-                  pendingApproval.risk_level === "medium" ? "bg-warn-bg" :
-                  "bg-success-bg"
-                }`}>
-                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    {pendingApproval.risk_level === "high" ? <ShieldAlert className="size-4 text-danger" /> :
-                     pendingApproval.risk_level === "medium" ? <ShieldMinus className="size-4 text-warn" /> : <ShieldCheck className="size-4 text-success" />}
-                    Approval Required
-                  </h3>
-                  <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">
-                    {pendingApproval.risk_level} risk
-                  </span>
-                </div>
-                <div className="px-6 py-4 space-y-3">
-                  <p className="text-sm text-foreground">{pendingApproval.action_description}</p>
-                  {pendingApproval.command && (
-                    <pre className="text-xs surface-2 px-3 py-2 overflow-x-auto text-muted-foreground font-mono border border-border">
-                      {pendingApproval.command}
-                    </pre>
-                  )}
-                </div>
-                <div className="px-6 py-4 border-t border-border flex gap-3 justify-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleApprovalResponse("deny")}
-                  >
-                    Deny
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleApprovalResponse("always")}
-                    title="Approve and remember for future similar commands"
-                  >
-                    Always Allow
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={pendingApproval.risk_level === "high" ? "destructive" : "default"}
-                    onClick={() => handleApprovalResponse("allow-once")}
-                  >
-                    Approve
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* â”€â”€ Approval Dialog (canonical ControlledApprovalDialog) â”€â”€
+              The office HTTP flow uses the 3-tier (allow-once / always /
+              deny) protocol and posts to /api/office-approval-response.
+              The canonical dialog's WebSocket flow is bypassed via the
+              controlled wrapper â€” we own pendingApproval state and
+              pass the user's decision to handleApprovalResponse. The
+              scopeLabel surfaces the office name in the dialog header
+              so operators can never mistake which office they're
+              approving an action for. */}
+          <ControlledApprovalDialog
+            request={pendingApproval ? {
+              approval_id: pendingApproval.approval_id,
+              action_description: pendingApproval.action_description,
+              command: pendingApproval.command,
+              risk_level: pendingApproval.risk_level as "low" | "medium" | "high",
+            } : null}
+            onRespond={handleApprovalResponse}
+            allowAlways
+            scopeLabel={office.name}
+            confirmHighRisk={false}
+            autoDenyMs={0}
+          />
         </div>
 
         {/* â”€â”€ Workbench slide-over (matches AgentForm modal pattern) â”€â”€
