@@ -21,6 +21,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
 import { useDeviceId } from "@/hooks/use-device-id";
+import { brandingConfig } from "@/config/branding";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useSessionManager } from "@/hooks/use-session-manager";
 import { useAppEvents } from "@/hooks/use-app-events";
@@ -426,7 +427,7 @@ export default function HomeContent() {
                   style={{ width: '24px', height: 'auto' }}
                 />
                 <h1 className="font-semibold text-base tracking-tight">
-                  ii-agent
+                  {brandingConfig.appName}
                 </h1>
               </motion.div>
             </div>
@@ -605,7 +606,7 @@ export default function HomeContent() {
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.2 }}
                   >
-                    ii-agent
+                    {brandingConfig.appName}
                   </motion.h1>
                   
                   <motion.div
@@ -615,7 +616,7 @@ export default function HomeContent() {
                     className="w-full"
                   >
                     <QuestionInput
-                      placeholder="Give ii-agent a task to work on..."
+                      placeholder={`Give ${brandingConfig.appName} a task to work on...`}
                       value={state.currentQuestion}
                       setValue={(value) =>
                         dispatch({ type: "SET_CURRENT_QUESTION", payload: value })
