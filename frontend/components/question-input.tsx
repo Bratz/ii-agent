@@ -9,6 +9,7 @@ import {
   Bot,
   Zap,
   Moon,
+  Square,
 } from "lucide-react";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
@@ -650,7 +651,7 @@ const QuestionInput = ({
       )}
 
       <motion.div
-        className="relative rounded-lg"
+        className="relative surface-1"
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.1 }}
@@ -748,7 +749,7 @@ const QuestionInput = ({
           </div>
         )}
         <Textarea
-          className={`w-full p-4 pb-[72px] rounded-lg !text-lg focus:ring-0 resize-none !placeholder-gray-400 !bg-secondary border-[#ffffff0f] shadow-[0px_0px_10px_0px_rgba(0,0,0,0.02)] ${
+          className={`w-full p-4 pb-[64px] resize-none border-0 bg-transparent !text-base focus:ring-0 placeholder:text-muted-foreground ${
             files.length > 0 ? "pt-24 h-60" : "h-50"
           } ${textareaClassName}`}
           placeholder={
@@ -857,14 +858,14 @@ const QuestionInput = ({
           )}
         </AnimatePresence>
 
-        <div className="flex justify-between items-center absolute bottom-0 py-4 m-px w-[calc(100%-4px)] rounded-b-xl bg-secondary px-4">
+        <div className="flex justify-between items-center absolute bottom-0 left-0 right-0 px-3 py-2 border-t border-border">
           <div className="flex items-center gap-x-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="hover:bg-muted/50 size-10 rounded-full cursor-pointer border border-border shadow-sm"
+                  className="cursor-pointer"
                   disabled={
                     state.isUploading ||
                     state.isLoading ||
@@ -872,7 +873,7 @@ const QuestionInput = ({
                     files.some((f) => f.loading)
                   }
                 >
-                  <Plus className="size-6 text-muted-foreground" />
+                  <Plus className="size-5 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -970,13 +971,16 @@ const QuestionInput = ({
             </Tooltip>
             {state.isLoading && handleCancel ? (
               <Button
+                size="sm"
+                variant="outline"
                 onClick={handleCancel}
-                className="cursor-pointer size-10 font-bold p-0 !bg-black rounded-full hover:scale-105 active:scale-95 transition-transform shadow-[0_4px_10px_rgba(0,0,0,0.2)]"
               >
-                <div className="size-3 rounded-xs bg-white" />
+                <Square className="size-3 fill-current" />
+                Stop
               </Button>
             ) : (
               <Button
+                size="sm"
                 disabled={
                   !value.trim() ||
                   isDisabled ||
@@ -984,9 +988,9 @@ const QuestionInput = ({
                   state.isUploading
                 }
                 onClick={() => handleSubmit(value)}
-                className="cursor-pointer !border !border-red p-4 size-10 font-bold bg-gradient-skyblue-lavender rounded-full hover:scale-105 active:scale-95 transition-transform shadow-[0_4px_10px_rgba(0,0,0,0.2)]"
               >
-                <ArrowUp className="size-5" />
+                <ArrowUp className="size-4" />
+                Send
               </Button>
             )}
           </div>

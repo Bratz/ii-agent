@@ -69,11 +69,12 @@ const EditQuestion = ({
             </Button>
 
             <Button
+              size="sm"
               disabled={!value.trim()}
               onClick={() => handleEditMessage(value)}
-              className="cursor-pointer !border !border-red p-4 size-10 font-bold bg-gradient-skyblue-lavender rounded-full hover:scale-105 active:scale-95 transition-transform shadow-[0_4px_10px_rgba(0,0,0,0.2)]"
             >
-              <ArrowUp className="size-5" />
+              <ArrowUp className="size-4" />
+              Send
             </Button>
           </div>
         </div>
