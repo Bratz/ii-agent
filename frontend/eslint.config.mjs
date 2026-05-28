@@ -11,11 +11,14 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
-  // Banking redirection — three regression-prevention rules:
+  // Banking redirection — five regression-prevention rules:
   //
   //   1. Primitive Tailwind colours       (Phase 4)   — no text-blue-500 etc.
   //   2. backdrop-blur-* utilities        (Phase 8)   — no glass surfaces
   //   3. Alpha-suffixed surface tokens    (Phase 8)   — no bg-card/80 panels
+  //   4. bg-gradient-* utilities          (Phase 12)  — no gradients on chrome
+  //   5. Arbitrary RGBA shadows           (Phase 12)  — no bespoke rgba()
+  //                                                     shadows on UI controls
   //
   // The hex-literal rule from the original handoff is deliberately omitted —
   // ~270 inline-style hex colours exist in legacy workflow-canvas code
@@ -32,12 +35,6 @@ const eslintConfig = [
   //   characters `\\b` become the regex word-boundary `\b`. The four
   //   characters `\\\\b` become a literal backslash+b and never match.
   //   Use `\\b` here (and not `\\\\b`). Same for `\\d+`.
-  //
-  // SLASH-ESCAPE LESSON (Phase 8):
-  //   The selector parser uses `/` as the regex delimiter and chokes on
-  //   both `\/` (premature end of pattern) and `[/]` (unterminated char
-  //   class). Encode forward slashes as `\\u002F` — the runtime regex
-  //   engine resolves the Unicode escape back to `/` cleanly.
   {
     files: ["**/*.{ts,tsx,jsx,js}"],
     // Quarantined paths: _legacy/ is handoff-blessed dead code.
@@ -65,10 +62,9 @@ const eslintConfig = [
             "Use semantic colour tokens (text-primary, bg-danger, text-warn, etc.) instead of primitive Tailwind colours. See Banking Direction §2.",
         },
         // Rule 2 — backdrop-blur-* (Phase 8 / Modals 3).
-        // Catches: backdrop-blur-sm/md/lg/xl/2xl/3xl, the bare `backdrop-blur`
-        // (no suffix), and arbitrary `backdrop-blur-[Xpx]`. Hover/focus/dark
-        // variants (hover:backdrop-blur-*) are also caught — there's no
-        // legitimate use for backdrop-blur in the banking design.
+        // Catches: backdrop-blur-sm/md/lg/xl/2xl/3xl and arbitrary [Xpx].
+        // Hover/focus/dark variants (hover:backdrop-blur-*) also caught —
+        // there's no legitimate use for backdrop-blur in the banking design.
         {
           selector:
             "Literal[value=/\\bbackdrop-blur(?:-(?:sm|md|lg|xl|2xl|3xl|\\[[^\\]]+\\]))?\\b/]",
@@ -84,15 +80,39 @@ const eslintConfig = [
         // positives across legitimate chip/badge code.
         //
         // The (?<!:) lookbehind exempts hover:/focus:/dark: variants.
-        // Forward slash encoded as `/` because the ESLint selector
-        // parser chokes on both `\/` and `[/]` — see SLASH-ESCAPE LESSON
-        // above. Banking direction: panels are opaque on hairline borders,
-        // never translucent fills.
+        // The forward slash is encoded as `/` because the ESLint
+        // selector parser uses `/` as the regex delimiter and chokes on
+        // both `\/` (premature end) and `[/]` (unterminated char class).
+        // The runtime regex engine resolves `/` back to `/` cleanly.
+        // Banking direction: panels are opaque on hairline borders, never
+        // translucent fills.
         {
           selector:
             "Literal[value=/(?<!:)\\b(?:bg|border)-(?:background|card|popover)\\u002F\\d+\\b/]",
           message:
             "No alpha-suffixed panel surface colours (bg-card/80, bg-background/70, bg-popover/N). Banking panels are opaque on hairline borders. Use `bg-card`, `bg-background`, or one of the .surface-* utilities. Hover states (hover:bg-card/N) are exempt.",
+        },
+        // Rule 4 — bg-gradient-* utilities (Phase 12 / Sidebar & Chatbox 3).
+        // Catches: bg-gradient-to-r, bg-gradient-skyblue-lavender,
+        // bg-gradient-brand, etc. Variant prefixes also caught — there's
+        // no legitimate use for gradients on banking chrome. The
+        // `[a-z0-9-]+` catchall makes the whole alternation broad.
+        {
+          selector:
+            "Literal[value=/\\bbg-gradient-(?:to-|from-|via-|brand|primary|skyblue-lavender|[a-z0-9-]+)\\b/]",
+          message:
+            "No gradient backgrounds. Banking direction is flat surfaces. Use bg-accent / bg-card / bg-muted from design-tokens.",
+        },
+        // Rule 5 — Arbitrary RGBA shadows (Phase 12 / Sidebar & Chatbox 3).
+        // Catches: shadow-[0_4px_10px_rgba(0,0,0,0.2)],
+        // shadow-[0_8px_32px_rgba(...)], etc. The chatbox and sidebar
+        // both carried bespoke shadows that didn't read in light mode;
+        // the token system (shadow-sm/md/lg) is the single source.
+        {
+          selector:
+            "Literal[value=/\\bshadow-\\[[^\\]]*rgba?\\(/]",
+          message:
+            "No bespoke RGBA shadows. Use shadow-sm / shadow-md / shadow-lg from the token system, or no shadow.",
         },
       ],
     },

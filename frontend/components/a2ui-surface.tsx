@@ -480,7 +480,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         <motion.div
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="p-4 rounded-lg bg-white/[0.04] border border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
+          className="p-4 rounded-lg bg-muted/30 border border-border shadow-md"
         >
           <LayoutGrid className="h-10 w-10 text-muted-foreground" />
         </motion.div>
@@ -511,9 +511,9 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         className="h-full flex flex-col"
       >
         {/* Surface header â€” glassmorphism bar */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-white/[0.08] bg-white/[0.03] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+        <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30">
           <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-primary animate-pulse shadow-[0_0_6px_rgba(96,165,250,0.5)]" />
+            <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
             <span className="text-xs font-medium text-muted-foreground truncate max-w-[200px]">
               {a2uiSurfaceId}
             </span>

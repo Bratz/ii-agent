@@ -295,8 +295,8 @@ const SidebarButton = ({
               className={cn(
                 "fixed left-0 top-0 h-full w-[300px] z-50 overflow-hidden flex flex-col",
                 "surface-floating",
-                "border-r border-border dark:border-border",
-                "shadow-[4px_0_24px_rgba(0,0,0,0.15)]"
+                "border-r border-border",
+                "shadow-lg"
               )}
             >
               {/* ─── Header ─── */}
