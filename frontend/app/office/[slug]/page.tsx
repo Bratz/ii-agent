@@ -29,7 +29,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { MessageContent } from "@/components/message-content";
 import { DynamicGreeting, type AIPrompt } from "@/components/dynamic-greeting";
-// AgentPill replaced by WorkflowStrip â€” keep import commented out in case
+// AgentPill replaced by WorkflowStrip — keep import commented out in case
 // we want to fall back. import { AgentPill } from "@/components/agent-pill";
 import WorkflowStrip, { type WorkflowNode } from "@/components/workflow-strip";
 // IntegrationHealthBanner replaced by NotificationsBell in the top toolbar.
@@ -67,10 +67,10 @@ import {
   useNotifications,
 } from "@/components/notification-provider";
 
-// PDF Viewer â€” dynamic import
+// PDF Viewer — dynamic import
 const PdfViewer = dynamic(() => import("@/components/pdf-viewer"), { ssr: false });
 
-// A2UI Surface â€” for rendering agent-generated dashboards
+// A2UI Surface — for rendering agent-generated dashboards
 import { DirectA2UIForm } from "@/components/a2ui-surface";
 import type { A2UIMessage } from "@/typings/agent";
 
@@ -121,7 +121,7 @@ function OfficeChatInner() {
   const [office, setOffice] = useState<Office | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  // P10.f â€” customer device_ids seen on /live, most-recent first.
+  // P10.f — customer device_ids seen on /live, most-recent first.
   // Drives the "recent sessions" drill-in strip.
   const [recentCustomers, setRecentCustomers] = useState<string[]>([]);
   const [input, setInput] = useState("");
@@ -129,7 +129,7 @@ function OfficeChatInner() {
   const [boardContent, setBoardContent] = useState("");
   const [charterContent, setCharterContent] = useState("");
   // (Legacy pill row removed in favour of WorkflowStrip.)
-  // Workflow strip â€” n8n-style chain visualisation. Updated by SSE events:
+  // Workflow strip — n8n-style chain visualisation. Updated by SSE events:
   //   agent_start          â†’ upsert as 'active', mark previous as 'completed'
   //   agent_response_end   â†’ mark as 'completed' (in case chain stops here)
   //   thread_complete      â†’ mark all as 'completed' (frozen)
@@ -139,7 +139,7 @@ function OfficeChatInner() {
   const [pendingAttachments, setPendingAttachments] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Collapsible state for the files sidebar â€” each section auto-opens on
+  // Collapsible state for the files sidebar — each section auto-opens on
   // first paint when its content is non-empty (see effect below).
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     board: true, charter: false, drops: false, activity: false,
@@ -155,7 +155,7 @@ function OfficeChatInner() {
   const [agentState, setAgentState] = useState<AgentState>("idle");
   const [activeAgent, setActiveAgent] = useState<string>("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  // Default to "files" â€” most office-relevant tab. Was "monitor" but
+  // Default to "files" — most office-relevant tab. Was "monitor" but
   // monitor is system telemetry, not workflow context.
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("files");
   const [ttsEnabled, setTtsEnabled] = useState(false);
@@ -182,7 +182,7 @@ function OfficeChatInner() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const ttsRef = useRef<TTSHandle>(null);
-  // P6.b â€” shared de-dup ledger across the two SSE consumers:
+  // P6.b — shared de-dup ledger across the two SSE consumers:
   //   1) the per-turn EventSource opened inside `sendMessage` when the
   //      operator submits a message themselves (`/api/office-chat-stream`)
   //   2) the mount-time `/api/offices/.../live` EventSource that mirrors
@@ -282,7 +282,7 @@ function OfficeChatInner() {
     return () => window.removeEventListener("file_generated", handler);
   }, [deviceId, slug]);
 
-  /* â”€â”€ P6.b â€” mount-time /live subscription â”€â”€
+  /* â”€â”€ P6.b — mount-time /live subscription â”€â”€
    *
    * Opens a persistent EventSource to /api/offices/{device}/{slug}/live
    * so this tab sees every event from every turn in the office, no
@@ -297,7 +297,7 @@ function OfficeChatInner() {
    * on the submit-time handler so the operator's own turns behave
    * unchanged).
    *
-   * De-dup against the submit-time handler via `seenEventIdsRef` â€” when
+   * De-dup against the submit-time handler via `seenEventIdsRef` — when
    * the operator types into THIS page, both consumers receive the same
    * events; whichever sees an `_event_id` first wins.
    */
@@ -311,7 +311,7 @@ function OfficeChatInner() {
       try {
         const data = JSON.parse(event.data);
 
-        // De-dup ledger â€” events without an _event_id (the local
+        // De-dup ledger — events without an _event_id (the local
         // prelude `live_subscribed`) always pass through.
         const eid = data._event_id;
         if (typeof eid === "number") {
@@ -319,7 +319,7 @@ function OfficeChatInner() {
           seenEventIdsRef.current.add(eid);
         }
 
-        // P10.f â€” track customer device_ids seen on this feed so the
+        // P10.f — track customer device_ids seen on this feed so the
         // operator can drill into a per-customer view. Bus injects
         // `_customer` on every published event (P10.a). Keep last 10,
         // most-recent first, de-duplicated.
@@ -332,14 +332,14 @@ function OfficeChatInner() {
           });
         }
 
-        // Handshake â€” confirm the live stream is wired.
+        // Handshake — confirm the live stream is wired.
         if (data.event === "live_subscribed") {
           return;
         }
 
         // Stable bubble id per (office, turn). One agent per turn in
         // the SSE stream, so (office, turn) uniquely identifies a reply.
-        // Earlier version included agent_name in the key â€” that BROKE
+        // Earlier version included agent_name in the key — that BROKE
         // text_delta lookups because server-side text_delta frames do
         // NOT carry agent_name. The bubble is created by
         // agent_response_start (which has agent_name â†’ correct display
@@ -379,7 +379,7 @@ function OfficeChatInner() {
         } else if (data.event === "agent_response_start") {
           setAgentState("responding");
           const id = liveBubbleId(data.turn);
-          // Bubble owns the agent name â€” set on creation, never overwritten.
+          // Bubble owns the agent name — set on creation, never overwritten.
           setMessages((prev) => {
             if (prev.some((m) => m.id === id)) return prev;
             return [...prev, {
@@ -393,7 +393,7 @@ function OfficeChatInner() {
           });
 
         } else if (data.event === "text_delta") {
-          // text_delta doesn't carry agent_name â€” look up by (office, turn)
+          // text_delta doesn't carry agent_name — look up by (office, turn)
           // and append text. If the bubble was already created by
           // agent_response_start, its agentName stays correct.
           const id = liveBubbleId(data.turn);
@@ -404,7 +404,7 @@ function OfficeChatInner() {
                 m.id === id ? { ...m, text: m.text + (data.delta || "") } : m,
               );
             }
-            // No agent_response_start seen yet (rare race) â€” create a
+            // No agent_response_start seen yet (rare race) — create a
             // placeholder bubble; its name will be set when the
             // subsequent agent_response_end fires with agent_name.
             return [...prev, {
@@ -435,7 +435,7 @@ function OfficeChatInner() {
                   : m,
               );
             }
-            // No prior text_delta â€” create a fresh bubble with the final text.
+            // No prior text_delta — create a fresh bubble with the final text.
             return [...prev, {
               id,
               role: "agent" as const,
@@ -453,7 +453,7 @@ function OfficeChatInner() {
           ]);
 
         } else if (data.event === "tool_result") {
-          setThoughtEntries((prev) => [...prev, `RESULT: ${data.tool_name} âœ“`]);
+          setThoughtEntries((prev) => [...prev, `RESULT: ${data.tool_name} ✓`]);
 
         } else if (data.event === "thought") {
           setThoughtEntries((prev) => [...prev, data.text || ""]);
@@ -469,7 +469,7 @@ function OfficeChatInner() {
           }
 
         } else if (data.event === "file_generated") {
-          // Same handling as the submit-time handler â€” show a download link.
+          // Same handling as the submit-time handler — show a download link.
           const fname = data.filename || "file";
           const fpath = data.path || "";
           setMessages((prev) => [...prev, {
@@ -486,10 +486,10 @@ function OfficeChatInner() {
           setWorkflowChain((prev) =>
             prev.map((n) => ({ ...n, status: "completed" as const })),
           );
-          // Don't close the EventSource â€” keep listening for the next turn.
+          // Don't close the EventSource — keep listening for the next turn.
         }
         // Other events (agent_error, approval_required, error) intentionally
-        // not mirrored here â€” they're operator-action affordances handled by
+        // not mirrored here — they're operator-action affordances handled by
         // the submit-time handler.
       } catch (err) {
         console.warn("/live SSE parse error:", err);
@@ -499,12 +499,12 @@ function OfficeChatInner() {
     es.onerror = () => {
       // EventSource auto-reconnects on transient errors; no manual
       // handling needed. Closed-state errors mean the server ended
-      // the stream â€” also fine for a mount-time subscriber.
+      // the stream — also fine for a mount-time subscriber.
     };
 
     return () => {
       es.close();
-      // Clear the de-dup ledger when the operator navigates away â€” fresh
+      // Clear the de-dup ledger when the operator navigates away — fresh
       // mount gets a fresh subscription and a fresh seen-set.
       seenEventIdsRef.current.clear();
     };
@@ -553,7 +553,7 @@ function OfficeChatInner() {
   /* â”€â”€ Send message with SSE streaming â”€â”€ */
   const handleSend = async () => {
     const text = input.trim();
-    // Allow send when there are attachments even if the text is empty â€”
+    // Allow send when there are attachments even if the text is empty —
     // an attached file with no caption is still a meaningful message.
     if ((!text && pendingAttachments.length === 0) || !deviceId || !office) return;
 
@@ -567,7 +567,7 @@ function OfficeChatInner() {
     }
 
     // Prepend an [Attached: ...] preamble so agents see the filename in
-    // their context. Files live in $OFFICE_DIR/uploads/{name} â€” agents
+    // their context. Files live in $OFFICE_DIR/uploads/{name} — agents
     // with bash can `cat` them.
     const attachedPreamble = attachedNames.length
       ? `[Attached file${attachedNames.length === 1 ? "" : "s"}: ${attachedNames.map((n) => `uploads/${n}`).join(", ")}]\n`
@@ -586,12 +586,12 @@ function OfficeChatInner() {
     setIsProcessing(true);
     setThoughtEntries([]); // Clear previous thoughts
 
-    // Unique prefix for this request â€” ensures message IDs don't collide across requests
+    // Unique prefix for this request — ensures message IDs don't collide across requests
     const reqId = Date.now();
 
     try {
       // Detect @mention. Use finalText (with attachment preamble) so the
-      // backend receives the full payload â€” but match @mentions against
+      // backend receives the full payload — but match @mentions against
       // the user-typed text so attachments don't break routing.
       const mentionMatch = text.match(/^@(\S+)\s+([\s\S]*)/);
       let targetAgentName = "";
@@ -631,7 +631,7 @@ function OfficeChatInner() {
       eventSource.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          // P6.b â€” claim this event_id in the shared ledger so the
+          // P6.b — claim this event_id in the shared ledger so the
           // mount-time /live subscriber skips it (would otherwise
           // duplicate bubbles when the operator types into THIS page).
           const _eid = data._event_id;
@@ -640,7 +640,7 @@ function OfficeChatInner() {
             setAgentState("thinking");
             setActiveAgent(data.agent_name || "");
 
-            // Update workflow strip â€” append this agent as active, mark
+            // Update workflow strip — append this agent as active, mark
             // previous active as completed. Resets the strip if this is
             // turn 1 (start of a fresh chain).
             const sName = data.agent_name || "";
@@ -720,7 +720,7 @@ function OfficeChatInner() {
                     : m
                 );
               }
-              // First delta â€” auto-create the agent bubble (progressive streaming)
+              // First delta — auto-create the agent bubble (progressive streaming)
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
               return [...filtered, {
                 id: agentMsgId,
@@ -812,7 +812,7 @@ function OfficeChatInner() {
             }
 
           } else if (data.event === "file_generated") {
-            // Agent generated a file (PDF, etc.) â€” show download link in chat
+            // Agent generated a file (PDF, etc.) — show download link in chat
             const fname = data.filename || "file";
             const fpath = data.path || "";
             setMessages((prev) => [...prev, {
@@ -837,10 +837,10 @@ function OfficeChatInner() {
 
           } else if (data.event === "tool_result") {
             const toolName = data.tool_name || "tool";
-            setThoughtEntries((prev) => [...prev, `RESULT: ${toolName} âœ“`]);
+            setThoughtEntries((prev) => [...prev, `RESULT: ${toolName} ✓`]);
 
           } else if (data.event === "approval_required") {
-            // Show approval dialog â€” agent is blocked waiting for response
+            // Show approval dialog — agent is blocked waiting for response
             setPendingApproval({
               approval_id: data.approval_id,
               action_description: data.action_description || "",
@@ -894,12 +894,12 @@ function OfficeChatInner() {
         // received thread_complete yet (readyState === CONNECTING means retry,
         // CLOSED means the server ended it).
         if (eventSource.readyState === EventSource.CLOSED) {
-          // Server closed cleanly â€” thread_complete handler already ran
+          // Server closed cleanly — thread_complete handler already ran
           // or the stream ended naturally. Just clean up.
           setIsProcessing(false);
           return;
         }
-        // Real error â€” retry once before giving up
+        // Real error — retry once before giving up
         console.warn("SSE error, closing:", ev);
         setAgentState("idle");
         eventSource.close();
@@ -959,7 +959,7 @@ function OfficeChatInner() {
   }, [pendingApproval, deviceId, slug]);
 
   /* â”€â”€ Sidebar tab definitions â”€â”€
-   * Single tier â€” work-focused, top tab row. Files first because it's the
+   * Single tier — work-focused, top tab row. Files first because it's the
    * most office-relevant artifact set (Charter, Board, Decisions, Drops,
    * Handoffs, Activity). Monitor (system telemetry) is end-of-row.
    */
@@ -973,10 +973,10 @@ function OfficeChatInner() {
     { key: "monitor",   icon: <Activity className="size-3.5" />,       label: "Monitor" },
   ];
 
-  // Markdown edit modal state â€” opened from Charter / Board edit buttons
+  // Markdown edit modal state — opened from Charter / Board edit buttons
   const [mdEditTarget, setMdEditTarget] = useState<null | "charter" | "board">(null);
 
-  // Close Workbench on Esc â€” matches AgentForm modal UX
+  // Close Workbench on Esc — matches AgentForm modal UX
   useEffect(() => {
     if (!sidebarOpen) return;
     const handler = (e: KeyboardEvent) => {
@@ -1019,7 +1019,7 @@ function OfficeChatInner() {
               <ArrowLeft className="size-4" />
             </Button>
 
-            {/* Compact status dot. Subtitle ("X is respondingâ€¦") already
+            {/* Compact status dot. Subtitle ("X is responding…") already
                 conveys state textually; the dot is a glanceable indicator. */}
             <div
               className={`size-2 rounded-full flex-shrink-0 transition-colors ${
@@ -1033,7 +1033,7 @@ function OfficeChatInner() {
             />
 
             <div className="min-w-0">
-              {/* Breadcrumb â€” spatial orientation for deep-linked entries.
+              {/* Breadcrumb — spatial orientation for deep-linked entries.
                   Banking ops staff opening /office/{slug} from a bookmark
                   or an alert get a single click back to the office list. */}
               <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5 whitespace-nowrap">
@@ -1060,7 +1060,7 @@ function OfficeChatInner() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Voice mode â€” single dropdown containing Voice Input + TTS
+            {/* Voice mode — single dropdown containing Voice Input + TTS
                 Toggle. Was three header controls (voice / TTS / orb-toggle);
                 now collapsed since the orb is gone and voice/TTS are
                 infrequent toggles that don't deserve permanent header chrome. */}
@@ -1099,11 +1099,11 @@ function OfficeChatInner() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            {/* Agent count badge REMOVED â€” duplicated by the WorkflowStrip's
-                "N members â–¾" dropdown (interactive, shows each agent +
+            {/* Agent count badge REMOVED — duplicated by the WorkflowStrip's
+                "N members –¾" dropdown (interactive, shows each agent +
                 click-to-@mention). Static badge here was redundant. */}
 
-            {/* Notifications bell â€” replaces in-content IntegrationHealthBanner.
+            {/* Notifications bell — replaces in-content IntegrationHealthBanner.
                 Scans recent chat messages for known auth/connection failure
                 signals; opens a popover dropdown listing each issue with a
                 Reconnect deep-link + dismiss. Stays out of the way until
@@ -1141,10 +1141,10 @@ function OfficeChatInner() {
       <div className="flex flex-1 min-h-0">
         {/* Main Chat Area */}
         <div className="flex-1 flex flex-col min-w-0 relative">
-          {/* Workflow strip â€” n8n-style chain visualisation. Replaces the
+          {/* Workflow strip — n8n-style chain visualisation. Replaces the
               static pill row. Idle: shows just an "All members" dropdown.
               Active: shows the chain of agents in execution order with
-              live status (âœ“ completed, âŸ³ active, ghost pending). The
+              live status (✓ completed, âŸ³ active, ghost pending). The
               "members" dropdown on the right always offers the full
               roster for @mention. */}
           <WorkflowStrip
@@ -1174,7 +1174,7 @@ function OfficeChatInner() {
           <div className="flex-1 overflow-y-auto py-4 px-4 md:px-8 lg:px-8">
             {/* message list rendered below */}
             <div className="max-w-4xl mx-auto space-y-4">
-              {/* Welcome screen â€” anchored to top of chat area, just below
+              {/* Welcome screen — anchored to top of chat area, just below
                   the pill row. No vertical centering: empty state should not
                   push the greeting halfway down the screen. */}
               {messages.length === 0 && (
@@ -1219,7 +1219,7 @@ function OfficeChatInner() {
                             .replace(/\s+/g, " ")
                             .replace(/[.!?,;:'"`]+/g, "")
                             .trim();
-                          // First 8 words â€” anything longer is "extra detail"
+                          // First 8 words — anything longer is "extra detail"
                           // that shouldn't create a separate Resume card.
                           return norm.split(" ").slice(0, 8).join(" ");
                         };
@@ -1236,7 +1236,7 @@ function OfficeChatInner() {
                           // Title = first 40 chars or up to first sentence break
                           const title = prompt.length <= 40
                             ? prompt
-                            : prompt.slice(0, 40).replace(/\s+\S*$/, "") + "â€¦";
+                            : prompt.slice(0, 40).replace(/\s+\S*$/, "") + "…";
                           recent.push({ title: `Resume: ${title}`, prompt });
                         }
                       }
@@ -1370,13 +1370,13 @@ function OfficeChatInner() {
             </div>
           </div>
 
-          {/* Input â€” surface-1 monolith card matching the home page's
+          {/* Input — surface-1 monolith card matching the home page's
               QuestionInput composer: textarea on top, divider, footer
               strip with paperclip on left + Send button on right. */}
           <div className="py-4 flex-shrink-0 px-4 md:px-8 lg:px-8">
             <div className="max-w-2xl mx-auto">
               <div className="relative surface-1">
-                {/* Pending-attachment chips â€” absolute overlay in the top
+                {/* Pending-attachment chips — absolute overlay in the top
                     region of the textarea, identical to QuestionInput's
                     file-chip overlay so the visual rhythm matches. */}
                 {pendingAttachments.length > 0 && (
@@ -1406,7 +1406,7 @@ function OfficeChatInner() {
                   </div>
                 )}
 
-                {/* Hidden file input â€” opened by paperclip button */}
+                {/* Hidden file input — opened by paperclip button */}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1438,7 +1438,7 @@ function OfficeChatInner() {
                   disabled={isProcessing}
                 />
 
-                {/* Footer strip â€” matches QuestionInput's footer layout:
+                {/* Footer strip — matches QuestionInput's footer layout:
                     [paperclip] on left, [send] on right, divided by a
                     hairline border from the textarea. */}
                 <div className="flex justify-between items-center absolute bottom-0 left-0 right-0 px-3 py-2 border-t border-border">
@@ -1478,7 +1478,7 @@ function OfficeChatInner() {
             </div>
           </div>
 
-          {/* Thought Stream â€” bottom overlay */}
+          {/* Thought Stream — bottom overlay */}
           <ThoughtStream
             entries={thoughtEntries}
             active={isProcessing}
@@ -1508,7 +1508,7 @@ function OfficeChatInner() {
               agent-pills row bleed through and overlap the dashboard header).
               Dashboard title is now derived from A2UI createSurface.title /
               theme.agentDisplayName when available, falling back to a clean
-              "Agent Dashboard" label â€” never expose raw `surface-mogogm9ti`. */}
+              "Agent Dashboard" label — never expose raw `surface-mogogm9ti`. */}
           {a2uiPanelOpen && a2uiMessages.length > 0 && (() => {
             // Derive a friendly title from the A2UI message stream.
             let friendlyTitle = "";
@@ -1555,7 +1555,7 @@ function OfficeChatInner() {
               The office HTTP flow uses the 3-tier (allow-once / always /
               deny) protocol and posts to /api/office-approval-response.
               The canonical dialog's WebSocket flow is bypassed via the
-              controlled wrapper â€” we own pendingApproval state and
+              controlled wrapper — we own pendingApproval state and
               pass the user's decision to handleApprovalResponse. The
               scopeLabel surfaces the office name in the dialog header
               so operators can never mistake which office they're
@@ -1578,21 +1578,21 @@ function OfficeChatInner() {
         {/* â”€â”€ Workbench slide-over (matches AgentForm modal pattern) â”€â”€
             Was an inline 320px flex column; now a right-anchored full-height
             overlay with backdrop scrim, max-w-2xl (672px). Same UX as
-            "Edit Agent" â€” click backdrop or close button to dismiss. */}
+            "Edit Agent" — click backdrop or close button to dismiss. */}
         {sidebarOpen && (
           <>
-            {/* Backdrop scrim â€” click to close */}
+            {/* Backdrop scrim — click to close */}
             <div
               className="fixed inset-0 bg-black/40 z-[55] cursor-pointer animate-fadeIn"
               onClick={() => setSidebarOpen(false)}
               aria-hidden="true"
             />
-            {/* Slide-over panel â€” surface-floating owns background, border,
+            {/* Slide-over panel — surface-floating owns background, border,
                 and shadow tokens. No bespoke RGBA shadows. */}
             <div
               className="fixed right-0 top-0 h-full w-full max-w-2xl z-[60] flex flex-col overflow-hidden surface-floating border-l border-border-2 animate-slideInRight"
             >
-              {/* Header bar â€” matches AgentForm header */}
+              {/* Header bar — matches AgentForm header */}
               <div className="flex items-center justify-between px-5 py-3 border-b border-border flex-shrink-0">
                 <h2 className="text-lg font-semibold text-foreground">
                   Workbench
@@ -1610,7 +1610,7 @@ function OfficeChatInner() {
                   <X className="size-5" />
                 </Button>
               </div>
-            {/* Sidebar tab bar â€” single row, no wrap. Active tab gets a
+            {/* Sidebar tab bar — single row, no wrap. Active tab gets a
                 navy bottom border; inactive tabs are ghost buttons. */}
             <div className="flex border-b border-border px-1 pt-1 gap-0.5 flex-shrink-0">
               {sidebarTabs.map((tab) => {
@@ -1846,7 +1846,7 @@ function OfficeChatInner() {
                             <div className="space-y-1.5 max-h-[280px] overflow-y-auto">
                               {office.handoffs.slice().reverse().map((h, i) => {
                                 const d = h.data || {};
-                                // Schema is { from, to, task, timestamp, turn } â€”
+                                // Schema is { from, to, task, timestamp, turn } —
                                 // backward-compat aliases preserved.
                                 const from = d.from || d.from_agent || d.sender || "?";
                                 const to = d.to || d.to_agent || d.receiver || "?";
@@ -1861,7 +1861,7 @@ function OfficeChatInner() {
                                       <span className="font-mono font-medium text-foreground">{to}</span>
                                       {typeof turn === "number" && (
                                         <span className="text-[10px] text-muted-foreground">
-                                          Â· turn {turn}
+                                          · turn {turn}
                                         </span>
                                       )}
                                       {ts && (
@@ -1934,7 +1934,7 @@ function OfficeChatInner() {
   );
 }
 
-/* â”€â”€ Page export â€” wraps inner component with providers â”€â”€ */
+/* â”€â”€ Page export — wraps inner component with providers â”€â”€ */
 
 export default function OfficeChatPage() {
   return (

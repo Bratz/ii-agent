@@ -1,7 +1,7 @@
 ﻿"use client";
 
 /**
- * P10 â€” Per-Customer Session Thread
+ * P10 — Per-Customer Session Thread
  *
  * Operator-only chronological feed of everything ONE customer experienced
  * across ALL agents that participated in their session. Bubbles are
@@ -12,7 +12,7 @@
  *
  * Auth: backend requires `principal.is_operator` (P10.c).
  *
- * NOT here: input box. This is a read-only audit/monitoring view â€”
+ * NOT here: input box. This is a read-only audit/monitoring view —
  * the customer's own session lives in the customer-channel app.
  */
 
@@ -150,7 +150,7 @@ export default function SessionThreadPage() {
     };
 
     es.onerror = () => {
-      if (!connected) setError("Connection failed â€” is ws_server running?");
+      if (!connected) setError("Connection failed — is ws_server running?");
     };
 
     return () => {
@@ -199,7 +199,7 @@ export default function SessionThreadPage() {
               className="text-xs text-muted-foreground truncate"
               title={customerDeviceId}
             >
-              Per-customer session Â· {slug} Â· {distinctAgents.length} agent
+              Per-customer session · {slug} · {distinctAgents.length} agent
               {distinctAgents.length === 1 ? "" : "s"} involved
             </p>
           </div>
@@ -207,7 +207,7 @@ export default function SessionThreadPage() {
             <CircleDot
               className={`size-3 ${connected ? "text-success" : "text-muted-foreground"}`}
             />
-            {connected ? "live" : "connectingâ€¦"}
+            {connected ? "live" : "connecting…"}
           </span>
         </div>
       </header>
@@ -226,7 +226,7 @@ export default function SessionThreadPage() {
             <div className="text-center text-sm text-muted-foreground py-16">
               {connected
                 ? "No activity yet. Bubbles appear here as agents work for this customer."
-                : "Waiting for connectionâ€¦"}
+                : "Waiting for connection…"}
             </div>
           ) : (
             bubbles.map((b) => {
@@ -251,7 +251,7 @@ export default function SessionThreadPage() {
                     )}
                   </div>
                   <div className="prose prose-sm dark:prose-invert max-w-none">
-                    <Markdown>{b.text || "â€¦"}</Markdown>
+                    <Markdown>{b.text || "…"}</Markdown>
                   </div>
                 </div>
               );

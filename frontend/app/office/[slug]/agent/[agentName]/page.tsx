@@ -1,7 +1,7 @@
 ﻿"use client";
 
 /**
- * P10 â€” Per-Agent Timeline View
+ * P10 — Per-Agent Timeline View
  *
  * Operator-only chronological feed of everything ONE agent is doing,
  * across ALL customers currently active in the office. Bubbles are
@@ -15,7 +15,7 @@
  * with AUTH_LEGACY_FALLBACK on, any session counts as operator.
  *
  * NOT here: voice input, orb, panels, workflow strip. This is a focused
- * monitoring view â€” the existing office page keeps the kitchen-sink UI.
+ * monitoring view — the existing office page keeps the kitchen-sink UI.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -37,7 +37,7 @@ interface AgentBubble {
   timestamp: number;
 }
 
-// Customer identity helpers â€” first 8 chars of device_id as short label,
+// Customer identity helpers — first 8 chars of device_id as short label,
 // agent-color palette (same hash function) for stable per-customer colour.
 function customerLabel(deviceId: string): string {
   if (!deviceId) return "?";
@@ -59,7 +59,7 @@ export default function AgentTimelinePage() {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Stable bubble id per (customer, turn). Same pattern as the main office
-  // page (P6.c) â€” agent_response_start creates, text_delta appends, end
+  // page (P6.c) — agent_response_start creates, text_delta appends, end
   // finalises. Within a per-agent view, the customer namespace prevents
   // turns from different customers colliding on a shared id.
   const bubbleId = (customerDeviceId: string, turn: number | undefined) =>
@@ -151,7 +151,7 @@ export default function AgentTimelinePage() {
             ];
           });
         }
-        // tool_call, tool_result, thought â€” intentionally NOT rendered as
+        // tool_call, tool_result, thought — intentionally NOT rendered as
         // bubbles in this view to keep it focused on what the agent says.
         // A future enhancement can add a collapsible "activity" sub-row.
       } catch (err) {
@@ -162,7 +162,7 @@ export default function AgentTimelinePage() {
     es.onerror = () => {
       // EventSource auto-reconnects; only show a banner if we never
       // connected.
-      if (!connected) setError("Connection failed â€” is ws_server running?");
+      if (!connected) setError("Connection failed — is ws_server running?");
     };
 
     return () => {
@@ -180,7 +180,7 @@ export default function AgentTimelinePage() {
   }, [bubbles.length]);
 
   // Group consecutive bubbles by customer for compact rendering.
-  // (Visual grouping only â€” bubbles stay in chronological order.)
+  // (Visual grouping only — bubbles stay in chronological order.)
   const distinctCustomers = useMemo(() => {
     const seen = new Set<string>();
     bubbles.forEach((b) => seen.add(b.customerDeviceId));
@@ -207,7 +207,7 @@ export default function AgentTimelinePage() {
               {agentName}
             </h1>
             <p className="text-xs text-muted-foreground truncate">
-              Per-agent timeline Â· {slug}
+              Per-agent timeline · {slug}
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -219,7 +219,7 @@ export default function AgentTimelinePage() {
               <CircleDot
                 className={`size-3 ${connected ? "text-success" : "text-muted-foreground"}`}
               />
-              {connected ? "live" : "connectingâ€¦"}
+              {connected ? "live" : "connecting…"}
             </span>
           </div>
         </div>
@@ -241,7 +241,7 @@ export default function AgentTimelinePage() {
             <div className="text-center text-sm text-muted-foreground py-16">
               {connected
                 ? `${agentName} is idle. Bubbles will appear here as the agent works for any customer in the office.`
-                : "Waiting for connectionâ€¦"}
+                : "Waiting for connection…"}
             </div>
           ) : (
             bubbles.map((b) => {
@@ -269,7 +269,7 @@ export default function AgentTimelinePage() {
                     )}
                   </div>
                   <div className="prose prose-sm dark:prose-invert max-w-none">
-                    <Markdown>{b.text || "â€¦"}</Markdown>
+                    <Markdown>{b.text || "…"}</Markdown>
                   </div>
                 </div>
               );
