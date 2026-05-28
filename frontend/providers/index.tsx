@@ -67,7 +67,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           <TooltipProvider>
             <ProgressBar
               height="2px"
-              color="var(--color-accent)"
+              color="var(--color-navy)"
               options={{ showSpinner: false }}
               shallowRouting
             />

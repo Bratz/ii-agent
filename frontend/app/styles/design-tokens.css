@@ -18,8 +18,11 @@
   --color-border:      oklch(0.90 0.005 250);    /* hairline */
   --color-border-2:    oklch(0.84 0.005 250);    /* stronger hairline */
 
-  /* ── Accent (single institutional navy) ────────────── */
-  --color-accent:      oklch(0.34 0.075 245);
+  /* ── Accent (single institutional navy) ──────────────
+     --color-navy is the brand navy primitive (was --color-accent,
+     renamed to avoid colliding with Tailwind's @theme --color-accent
+     which drives the bg-accent utility = subtle tint). */
+  --color-navy:        oklch(0.34 0.075 245);
   --color-accent-fg:   oklch(0.985 0.003 80);
   --color-accent-bg:   oklch(0.955 0.018 245);    /* subtle tint */
 
@@ -65,28 +68,28 @@
   --card-foreground:      var(--color-ink);
   --popover:              var(--color-surface);
   --popover-foreground:   var(--color-ink);
-  --primary:              var(--color-accent);
+  --primary:              var(--color-navy);
   --primary-foreground:   var(--color-accent-fg);
   --secondary:            var(--color-surface-alt);
   --secondary-foreground: var(--color-ink);
   --muted:                var(--color-surface-alt);
   --muted-foreground:     var(--color-text-meta);
   --accent:               var(--color-accent-bg);
-  --accent-foreground:    var(--color-accent);
+  --accent-foreground:    var(--color-navy);
   --destructive:          var(--color-danger);
   --destructive-foreground: var(--color-surface);
   --border:               var(--color-border);
   --input:                var(--color-border-2);
-  --ring:                 var(--color-accent);
+  --ring:                 var(--color-navy);
 
   --sidebar:                    var(--color-surface-alt);
   --sidebar-foreground:         var(--color-ink-2);
-  --sidebar-primary:            var(--color-accent);
+  --sidebar-primary:            var(--color-navy);
   --sidebar-primary-foreground: var(--color-accent-fg);
   --sidebar-accent:             var(--color-accent-bg);
-  --sidebar-accent-foreground:  var(--color-accent);
+  --sidebar-accent-foreground:  var(--color-navy);
   --sidebar-border:             var(--color-border);
-  --sidebar-ring:               var(--color-accent);
+  --sidebar-ring:               var(--color-navy);
 }
 
 /* ── Dark mode (option, not default) ─────────────────── */
@@ -100,7 +103,7 @@
   --color-border:      oklch(0.32 0.008 250);
   --color-border-2:    oklch(0.40 0.008 250);
 
-  --color-accent:      oklch(0.72 0.10 245);
+  --color-navy:      oklch(0.72 0.10 245);
   --color-accent-fg:   oklch(0.16 0.012 250);
   --color-accent-bg:   oklch(0.28 0.04 245);
 
@@ -115,27 +118,27 @@
   --card-foreground:    var(--color-ink);
   --popover:            var(--color-surface);
   --popover-foreground: var(--color-ink);
-  --primary:            var(--color-accent);
+  --primary:            var(--color-navy);
   --primary-foreground: var(--color-accent-fg);
   --secondary:          var(--color-surface-alt);
   --muted:              var(--color-surface-alt);
   --muted-foreground:   var(--color-text-meta);
   --accent:             var(--color-accent-bg);
-  --accent-foreground:  var(--color-accent);
+  --accent-foreground:  var(--color-navy);
   --destructive:        oklch(0.65 0.18 28);
   --destructive-foreground: var(--color-surface);
   --border:             var(--color-border);
   --input:              var(--color-border-2);
-  --ring:               var(--color-accent);
+  --ring:               var(--color-navy);
 
   --sidebar:                    var(--color-surface);
   --sidebar-foreground:         var(--color-ink-2);
-  --sidebar-primary:            var(--color-accent);
+  --sidebar-primary:            var(--color-navy);
   --sidebar-primary-foreground: var(--color-accent-fg);
   --sidebar-accent:             var(--color-accent-bg);
-  --sidebar-accent-foreground:  var(--color-accent);
+  --sidebar-accent-foreground:  var(--color-navy);
   --sidebar-border:             var(--color-border);
-  --sidebar-ring:               var(--color-accent);
+  --sidebar-ring:               var(--color-navy);
 }
 
 /* ── Reduced motion: global guardrail ───────────────── */
