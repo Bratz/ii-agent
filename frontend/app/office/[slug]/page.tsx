@@ -11,6 +11,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Send, ArrowLeft, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
@@ -102,7 +103,7 @@ interface ChatMessage {
 }
 
 type AgentState = "idle" | "thinking" | "responding";
-type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline";
+type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline" | "drillin";
 
 /* â”€â”€ Inner component (consumes theme context) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
@@ -961,12 +962,13 @@ function OfficeChatInner() {
    * Handoffs, Activity). Monitor (system telemetry) is end-of-row.
    */
   const sidebarTabs: { key: SidebarTab; icon: React.ReactNode; label: string }[] = [
-    { key: "files",     icon: <FolderOpen className="size-3.5" />,   label: "Files" },
-    { key: "checklist", icon: <ListTodo className="size-3.5" />,     label: "Checklist" },
-    { key: "schedule",  icon: <Clock className="size-3.5" />,        label: "Schedule" },
-    { key: "timeline",  icon: <BrainCircuit className="size-3.5" />, label: "Timeline" },
-    { key: "skills",    icon: <BookOpen className="size-3.5" />,     label: "Skills" },
-    { key: "monitor",   icon: <Activity className="size-3.5" />,     label: "Monitor" },
+    { key: "files",     icon: <FolderOpen className="size-3.5" />,     label: "Files" },
+    { key: "checklist", icon: <ListTodo className="size-3.5" />,       label: "Checklist" },
+    { key: "schedule",  icon: <Clock className="size-3.5" />,          label: "Schedule" },
+    { key: "timeline",  icon: <BrainCircuit className="size-3.5" />,   label: "Timeline" },
+    { key: "skills",    icon: <BookOpen className="size-3.5" />,       label: "Skills" },
+    { key: "drillin",   icon: <ArrowRightLeft className="size-3.5" />, label: "Drill in" },
+    { key: "monitor",   icon: <Activity className="size-3.5" />,       label: "Monitor" },
   ];
 
   // Markdown edit modal state â€” opened from Charter / Board edit buttons
@@ -1007,7 +1009,7 @@ function OfficeChatInner() {
       </div>
 
       {/* Fixed Header */}
-      <header className="h-16 surface-1 bg-card/70 border-b border-border/40 z-header flex-shrink-0">
+      <header className="h-14 surface-1 border-b border-border z-header flex-shrink-0">
         <div className="h-full px-4 lg:px-6 flex items-center justify-between max-w-[1800px] mx-auto w-full">
           <div className="flex items-center gap-3 flex-1">
             <div className="w-16" />
@@ -1029,6 +1031,16 @@ function OfficeChatInner() {
             />
 
             <div className="min-w-0">
+              {/* Breadcrumb â€” spatial orientation for deep-linked entries.
+                  Banking ops staff opening /office/{slug} from a bookmark
+                  or an alert get a single click back to the office list. */}
+              <nav className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
+                <Link href="/" className="hover:text-foreground transition-colors">chatGBP</Link>
+                <span aria-hidden="true">â€º</span>
+                <Link href="/?view=offices" className="hover:text-foreground transition-colors">Offices</Link>
+                <span aria-hidden="true">â€º</span>
+                <span className="text-foreground font-medium truncate">{office.name}</span>
+              </nav>
               <h1 className="font-semibold text-base tracking-tight truncate flex items-center gap-1.5">
                 {office.agents.length === 1 && getAgentEmoji(office.agents[0]) && (
                   <span>{getAgentEmoji(office.agents[0])}</span>
@@ -1146,49 +1158,11 @@ function OfficeChatInner() {
             onMention={insertMention}
           />
 
-          {/* P10.f â€” operator drill-in strip: per-agent + per-customer
-              views. Each agent tile links to the per-agent timeline;
-              recent customer device_ids link to the per-customer thread.
-              Both are operator-only on the backend (403 for customers). */}
-          <div className="border-b border-border/30 bg-card/20 px-4 md:px-8 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <span className="text-muted-foreground uppercase tracking-wide font-medium">
-              Drill into
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-muted-foreground">Agent:</span>
-              {office.agents.map((aid) => {
-                const display = getAgentDisplayName(aid);
-                const a = agents.find((ag) => ag.id === aid);
-                const emoji = a?.identity?.emoji;
-                return (
-                  <a
-                    key={aid}
-                    href={`/office/${slug}/agent/${encodeURIComponent(display)}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/40 hover:bg-accent/40 transition-colors"
-                    title={`Per-agent timeline for ${display}`}
-                  >
-                    {emoji && <span>{emoji}</span>}
-                    <span>{display}</span>
-                  </a>
-                );
-              })}
-            </div>
-            {recentCustomers.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-muted-foreground">Recent customers:</span>
-                {recentCustomers.map((cust) => (
-                  <a
-                    key={cust}
-                    href={`/office/${slug}/session/${encodeURIComponent(cust)}`}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border/40 hover:bg-accent/40 transition-colors font-mono"
-                    title={`Per-customer session: ${cust}`}
-                  >
-                    {cust.slice(0, 8)}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
+          {/* Drill-into bar moved to the Workbench (sidebar tab "Drill in")
+              in the chrome-reclamation phase. The chat now starts directly
+              under the WorkflowStrip, freeing ~46px of vertical space.
+              Operator entry points (per-agent timeline, per-customer
+              session) live behind the workbench tab. */}
 
           {/* Integration health surface moved to NotificationsBell in the
               top toolbar (counted bell icon + popover). Frees up vertical
@@ -1692,6 +1666,51 @@ function OfficeChatInner() {
 
               {sidebarTab === "timeline" && deviceId && (
                 <MemoryTimelinePanel deviceId={deviceId} officeSlug={slug} />
+              )}
+
+              {sidebarTab === "drillin" && (
+                <div className="p-4 space-y-4">
+                  <div>
+                    <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">Agents</h3>
+                    <div className="space-y-1">
+                      {office.agents.map((aid) => {
+                        const display = getAgentDisplayName(aid);
+                        const a = agents.find((ag) => ag.id === aid);
+                        const emoji = a?.identity?.emoji;
+                        return (
+                          <a
+                            key={aid}
+                            href={`/office/${slug}/agent/${encodeURIComponent(display)}`}
+                            className="flex items-center gap-2 px-3 py-2 rounded border border-border hover:bg-muted transition-colors text-sm text-foreground"
+                            title={`Per-agent timeline for ${display}`}
+                          >
+                            {emoji && <span>{emoji}</span>}
+                            <span>{display}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {recentCustomers.length > 0 && (
+                    <div>
+                      <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground mb-2">
+                        Recent customers
+                      </h3>
+                      <div className="space-y-1">
+                        {recentCustomers.map((cust) => (
+                          <a
+                            key={cust}
+                            href={`/office/${slug}/session/${encodeURIComponent(cust)}`}
+                            className="flex items-center gap-2 px-3 py-2 rounded border border-border hover:bg-muted transition-colors text-xs font-mono text-foreground"
+                            title={`Per-customer session: ${cust}`}
+                          >
+                            {cust.slice(0, 8)}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
 
               {sidebarTab === "files" && (
