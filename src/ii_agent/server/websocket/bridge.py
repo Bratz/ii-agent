@@ -141,7 +141,7 @@ async def _execute_bridge_tool(
                 if _user_offices_dir.exists():
                     import json as _json_office
                     _office_dirs = []
-                    for _odir in _user_offices_dir.iterdir():
+                    for _odir in sorted(_user_offices_dir.iterdir()):
                         _ometa = _odir / "office.json"
                         if _odir.is_dir() and _ometa.exists():
                             try:
@@ -151,6 +151,16 @@ async def _execute_bridge_tool(
                             except Exception:
                                 pass
                     if _office_dirs:
+                        # Prefer the session's originating office (stamped by
+                        # headless_factory as agent.office_slug) over scan order.
+                        try:
+                            import uuid as _uuid_bash
+                            _reg_bash = session_to_agent.get(_uuid_bash.UUID(session_id))
+                            _pref_slug = getattr(_reg_bash, 'office_slug', None)
+                            if _pref_slug:
+                                _office_dirs.sort(key=lambda d: Path(d).name != _pref_slug)
+                        except (ValueError, AttributeError, TypeError):
+                            pass
                         _bash_env["OFFICE_DIR"] = _office_dirs[0]  # Primary office
                         if len(_office_dirs) > 1:
                             _bash_env["OFFICE_DIRS"] = os.pathsep.join(_office_dirs)
@@ -302,49 +312,74 @@ async def _execute_bridge_tool(
             if not _dev or not agent_id:
                 return {"output": "Approval failed: no office context for this session — cannot route to UI."}
 
-            _slug = None
-            _agent_name_for_audit = None
-            _user_offices = OFFICES_ROOT / _dev
-            if _user_offices.exists():
-                for _odir in _user_offices.iterdir():
-                    _ometa = _odir / "office.json"
-                    if _odir.is_dir() and _ometa.exists():
-                        try:
-                            _odata = json.loads(_ometa.read_text(encoding="utf-8"))
-                            if agent_id in _odata.get("agents", []):
-                                _slug = _odata.get("slug") or _odir.name
-                                break
-                        except Exception:
-                            continue
+            # The session's registered agent object carries both the display
+            # name and the ORIGINATING office (headless_factory stamps
+            # agent.office_slug at spawn for office-chat and scheduled runs).
+            # session_to_agent keys are uuid.UUID; tolerate string session ids.
+            _registered = session_to_agent.get(session_id) if session_id else None
+            if _registered is None and session_id:
+                try:
+                    _registered = session_to_agent.get(_uuid_for_approval.UUID(session_id))
+                except (ValueError, AttributeError):
+                    pass
+            _agent_name_for_audit = getattr(_registered, 'agent_name', None) if _registered else None
+
+            # Deterministic office binding: prefer the session's originating
+            # office. Only if that's missing, scan office.json rosters — an
+            # agent can belong to several offices, so among candidates prefer
+            # one whose bus is live, then sorted-first for a stable fallback.
+            _slug = getattr(_registered, 'office_slug', None) or None
+            if not _slug:
+                _candidates = []
+                _user_offices = OFFICES_ROOT / _dev
+                if _user_offices.exists():
+                    for _odir in sorted(_user_offices.iterdir()):
+                        _ometa = _odir / "office.json"
+                        if _odir.is_dir() and _ometa.exists():
+                            try:
+                                _odata = json.loads(_ometa.read_text(encoding="utf-8"))
+                                if agent_id in _odata.get("agents", []):
+                                    _candidates.append(_odata.get("slug") or _odir.name)
+                            except Exception:
+                                continue
+                _slug = next(
+                    (s for s in _candidates if _active_office_buses.get(f"{_dev}:{s}")),
+                    _candidates[0] if _candidates else None,
+                )
             if not _slug:
                 return {"output": "Approval failed: agent not bound to any office."}
-
-            # Resolve the agent's display name for the audit row. Best-effort.
-            # Aliased import — using the module-level name `session_to_agent`
-            # directly would shadow it across this whole function because of
-            # Python's function-scoped name binding rules, breaking other
-            # handlers (e.g. generate_pdf_report) that read it earlier.
-            try:
-                from src.ii_agent.agents.session_registry import (
-                    session_to_agent as _stoa_for_audit,
-                )
-                _registered = _stoa_for_audit.get(session_id) if session_id else None
-                if _registered is not None:
-                    _agent_name_for_audit = getattr(_registered, 'agent_name', None)
-            except Exception:
-                pass
-
-            _bus = _active_office_buses.get(f"{_dev}:{_slug}")
-            if _bus is None:
-                return {"output": (
-                    "Approval failed: no active office bus for this run "
-                    "(was the request triggered via SSE office-chat? Sync POST "
-                    "/api/office-chat does not support live approvals)."
-                )}
 
             _aid = str(_uuid_for_approval.uuid4())
             _title = str(tool_input.get("title", "") or "Approval required")
             _desc = str(tool_input.get("description", "") or "")
+
+            _bus = _active_office_buses.get(f"{_dev}:{_slug}")
+            if _bus is None:
+                # Headless run (scheduled task, sync POST) — no UI to block on.
+                # Persist the request as pending so it surfaces in
+                # /api/approvals; the operator resolves it there later via
+                # the DB fallback in office_approval_response.
+                record_approval_request(
+                    approval_id=_aid,
+                    device_id=_dev,
+                    office_slug=_slug,
+                    agent_id=agent_id,
+                    agent_name=_agent_name_for_audit,
+                    session_id=session_id or None,
+                    action_description=_desc,
+                    command=_title,
+                    risk_level="high",
+                )
+                logger.info(
+                    "Bridge approval %s recorded as pending (no active bus %s:%s) — title=%r",
+                    _aid, _dev, _slug, _title[:60],
+                )
+                return {"output": (
+                    f"Approval could not be obtained interactively (no office UI is "
+                    f"open for this run). The request '{_title}' has been recorded "
+                    "as pending in the approvals queue for the operator to review. "
+                    "Do NOT proceed with the action in this run."
+                )}
 
             # AUDIT: INSERT pending row BEFORE the emit so the orphan
             # fallback in office_chat.py's POST handler doesn't fire.

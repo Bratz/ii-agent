@@ -408,13 +408,30 @@ async def office_approval_response(request: Request, principal: Principal = Depe
     _bus_key = f"{device_id}:{office_slug}"
     _bus = _active_office_buses.get(_bus_key)
 
-    if _bus is None:
-        logger.warning("Office approval: no active bus for %s", _bus_key)
-        return JSONResponse({"status": "not_found", "approval_id": approval_id}, status_code=404)
-
-    resolved = _bus.resolve_approval(approval_id, decision)
+    resolved = _bus.resolve_approval(approval_id, decision) if _bus is not None else False
     if not resolved:
-        return JSONResponse({"status": "not_found", "approval_id": approval_id}, status_code=404)
+        # No live bus (headless/scheduled run) or the waiter already expired.
+        # Fall back to the persisted pending row so headless approvals recorded
+        # by the bridge can still be resolved from /api/approvals. Audit-only:
+        # the agent's run has already ended without performing the action.
+        _has_pending = False
+        try:
+            from src.ii_agent.db.connection import get_session_factory
+            from src.ii_agent.db.pg_models import PgApproval
+            with get_session_factory()() as _s:
+                _has_pending = (
+                    _s.query(PgApproval)
+                    .filter(
+                        PgApproval.approval_id == approval_id,
+                        PgApproval.status == "pending",
+                    )
+                    .first()
+                ) is not None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Office approval: pending-row lookup failed (%s): %s", approval_id, exc)
+        if not _has_pending:
+            logger.warning("Office approval: no active bus or pending row for %s (%s)", approval_id, _bus_key)
+            return JSONResponse({"status": "not_found", "approval_id": approval_id}, status_code=404)
 
     # Audit-trail write — UPDATE the pending row with the decision. This is
     # the canonical decided_by/decided_at write path; the ApprovalTool's
@@ -437,7 +454,11 @@ async def office_approval_response(request: Request, principal: Principal = Depe
     except Exception as exc:  # noqa: BLE001
         logger.warning("Office approval audit write failed (approval_id=%s): %s", approval_id, exc)
 
-    return JSONResponse({"status": "ok", "approval_id": approval_id, "decision": str(decision)})
+    return JSONResponse({
+        "status": "ok" if resolved else "recorded",
+        "approval_id": approval_id,
+        "decision": str(decision),
+    })
 
 
 # ── Approvals audit-trail read API ──────────────────────────────────
