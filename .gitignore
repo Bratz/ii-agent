@@ -1,5 +1,9 @@
 trace_logs/
 
+# BaNCS Payments mock state
+mocks/bancs_payments/state.db
+mocks/bancs_payments/state.db-*
+
 # Python-generated files
 __pycache__/
 *.py[oc]
@@ -189,3 +193,22 @@ data/
 output/
 
 .vscode/
+
+# local artifacts & agent scratch — root-anchored, never commit
+/nul
+/agents_tmp.json
+/debug_final_prompt.txt
+/.oauth_token_cache.json
+/*.pdf
+/board.md
+/decisions.md
+/log.md
+/team-log.md
+/pipeline-review-schedule.md
+/handoffs/
+/drops/
+/rowboat_checkpoints/
+/reports/
+
+# server distributions do not belong in the frontend
+frontend/components/keycloak-*/
