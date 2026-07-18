@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
-/* â”€â”€ Constants (matching OpenClaw) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Constants (matching OpenClaw) ──────────────────────────────────── */
 const TOOL_INLINE_THRESHOLD = 80;
 const PREVIEW_MAX_LINES = 2;
 const PREVIEW_MAX_CHARS = 100;
@@ -65,7 +65,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   const showCollapsed = hasText && !isShort;
   const isEmpty = isCompleted && !hasText;
 
-  /* â”€â”€ Icon â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Icon ──────────────────────────────────────────────────────────── */
   const icon = useMemo(() => {
     const cn = "w-[14px] h-[14px] flex-shrink-0 stroke-current fill-none";
     switch (type) {
@@ -140,7 +140,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
     }
   }, [type]);
 
-  /* â”€â”€ Label â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Label ─────────────────────────────────────────────────────────── */
   const label = useMemo(() => {
     switch (type) {
       case TOOL.SEQUENTIAL_THINKING:
@@ -204,7 +204,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
     }
   }, [type, value?.tool_input?.command]);
 
-  /* â”€â”€ Detail (file path, command, query â€” below header) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Detail (file path, command, query — below header) ────────────── */
   const detail = useMemo(() => {
     const shorten = (p: string | undefined) =>
       p ? p.replace(workspaceInfo, "~").replace(/^~\//, "~/") : undefined;
@@ -245,7 +245,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
       case TOOL.MANAGE_SUBAGENTS:
         return ti.action ? `${ti.action}${ti.run_id ? ` ${ti.run_id.slice(0, 8)}...` : ""}` : undefined;
       case TOOL.SESSIONS_SEND:
-        return ti.action === 'list' ? 'Listing active sessions' : `â†’ ${ti.agent_name || ti.target_session_id?.slice(0,8) || '?'}: ${(ti.message || '').slice(0, 60)}`;
+        return ti.action === 'list' ? 'Listing active sessions' : `→ ${ti.agent_name || ti.target_session_id?.slice(0,8) || '?'}: ${(ti.message || '').slice(0, 60)}`;
       case TOOL.SESSIONS_HISTORY:
         return `Viewing: ${ti.agent_name || ti.target_session_id?.slice(0,8) || '?'}`;
       default:
@@ -257,7 +257,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
     }
   }, [type, value, workspaceInfo]);
 
-  /* â”€â”€ Filter hidden tools â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Filter hidden tools ──────────────────────────────────────────── */
   if (
     !type ||
     type === TOOL.COMPLETE ||
@@ -269,7 +269,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   )
     return null;
 
-  /* â”€â”€ Render (OpenClaw structure) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ── Render (OpenClaw structure) ──────────────────────────────────── */
   return (
     <div
       onClick={onClick}
@@ -291,7 +291,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         ${hasAnimated.current ? "" : "animate-fadeIn"}
       `}
     >
-      {/* â”€â”€ Header: icon + label â€¦ action/status â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Header: icon + label … action/status ──────────────────── */}
       <div className="flex justify-between items-center gap-2">
         {/* Title (icon + label) */}
         <div className="inline-flex items-center gap-1.5 font-semibold text-[13px] leading-tight">
@@ -309,22 +309,22 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
           </span>
         )}
 
-        {/* Status when not yet completed â€” no checkmark (OpenClaw shows nothing) */}
+        {/* Status when not yet completed — no checkmark (OpenClaw shows nothing) */}
       </div>
 
-      {/* â”€â”€ Detail line (file path, command) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Detail line (file path, command) ──────────────────────── */}
       {detail && (
         <div className="text-xs text-muted-foreground mt-1 truncate font-mono">
           {detail}
         </div>
       )}
 
-      {/* â”€â”€ "Completed" status text (no output) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── "Completed" status text (no output) ──────────────────── */}
       {isEmpty && (
         <div className="text-[11px] text-muted-foreground mt-1">Completed</div>
       )}
 
-      {/* â”€â”€ Collapsed preview (long output) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Collapsed preview (long output) ──────────────────────── */}
       {showCollapsed && (
         <div
           className="text-[11px] font-mono text-muted-foreground mt-2
@@ -336,7 +336,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         </div>
       )}
 
-      {/* â”€â”€ Short inline output â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Short inline output ──────────────────────────────────── */}
       {isShort && (
         <div
           className="text-[11px] font-mono text-foreground mt-1.5

@@ -1,6 +1,6 @@
 ﻿// components/report-selector.tsx
 // Renders ```report_selector blocks as interactive checkboxes
-// User picks conversation outputs â†’ sends selection as chat message
+// User picks conversation outputs → sends selection as chat message
 
 "use client";
 
@@ -147,7 +147,7 @@ export function ReportSelector({ items, onGenerate, disabled = false }: ReportSe
                   {item.preview}
                   {item.item_count && (
                     <span className="ml-1 text-muted-foreground/70">
-                      Â· {item.item_count} items
+                      · {item.item_count} items
                     </span>
                   )}
                 </p>

@@ -26,7 +26,7 @@ import Markdown from "@/components/markdown";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-// â”€â”€ Local types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Local types ─────────────────────────────────────────────────────────
 
 interface AgentBubble {
   id: string;
@@ -44,7 +44,7 @@ function customerLabel(deviceId: string): string {
   return deviceId.slice(0, 8);
 }
 
-// â”€â”€ Page â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Page ────────────────────────────────────────────────────────────────
 
 export default function AgentTimelinePage() {
   const params = useParams();

@@ -2,7 +2,7 @@
 
 /**
  * A2UISurface
- * â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+ * ───────────
  * Renders an A2UI v0.9 surface in the FORM tab using @xpert-ai/a2ui-react.
  * Styled with glassmorphism to match the existing UI/UX design system.
  *
@@ -13,7 +13,7 @@
  *   4. Shows an empty state when no surface is active
  *
  * Install: npm install @xpert-ai/a2ui-react
- * tailwind.config.js â€” add: "./node_modules/@xpert-ai/**\/*.{js,ts,jsx,tsx}"
+ * tailwind.config.js — add: "./node_modules/@xpert-ai/**\/*.{js,ts,jsx,tsx}"
  */
 
 import { useEffect, useCallback } from "react";
@@ -30,8 +30,8 @@ import { Button } from "@/components/ui/button";
 import { useAppContext } from "@/context/app-context";
 import type { A2UIMessage, A2UIAction } from "@/typings/agent";
 
-// â”€â”€ Types from @xpert-ai/a2ui-react â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// @ts-ignore â€” suppress if types not yet resolved in your project
+// ── Types from @xpert-ai/a2ui-react ─────────────────────────────────────────
+// @ts-ignore — suppress if types not yet resolved in your project
 type XpertA2UIAction = {
   name: string;
   surfaceId: string;
@@ -47,10 +47,10 @@ interface A2UISurfaceProps {
   onClear?: () => void;
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Dark-mode theme for A2UI â€” overrides default gray-on-white to light-on-dark
+// ────────────────────────────────────────────────────────────────────────────
+// Dark-mode theme for A2UI — overrides default gray-on-white to light-on-dark
 // for glassmorphism background contrast.
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ────────────────────────────────────────────────────────────────────────────
 const darkTheme: Types.Theme = {
   components: {
     AudioPlayer: {},
@@ -181,56 +181,56 @@ const darkTheme: Types.Theme = {
   },
 };
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// v0.9 â†’ v0.8 translation layer
+// ────────────────────────────────────────────────────────────────────────────
+// v0.9 → v0.8 translation layer
 // The LLM produces v0.9 keys (createSurface, updateComponents, updateDataModel)
 // but @xpert-ai/a2ui-react uses @a2ui/lit/0.8 internally which expects
 // (beginRendering, surfaceUpdate, dataModelUpdate) with different shapes.
 //
 // Key differences:
-//   - Message keys:   createSurface â†’ beginRendering
-//                     updateComponents â†’ surfaceUpdate
-//                     updateDataModel â†’ dataModelUpdate
+//   - Message keys:   createSurface → beginRendering
+//                     updateComponents → surfaceUpdate
+//                     updateDataModel → dataModelUpdate
 //   - Components:     v0.9 flat {id, component:"Text", text:"Hi"}
 //                     v0.8 nested {id, component:{Text:{text:{literalString:"Hi"}}}}
-//   - String values:  v0.9 plain "Hello"  â†’  v0.8 {literalString:"Hello"}
-//   - children:       v0.9 ["id1","id2"]  â†’  v0.8 {explicitList:["id1","id2"]}
+//   - String values:  v0.9 plain "Hello"  →  v0.8 {literalString:"Hello"}
+//   - children:       v0.9 ["id1","id2"]  →  v0.8 {explicitList:["id1","id2"]}
 //   - child:          stays as plain string (component ID reference)
-//   - Data model:     v0.9 {value:{key:val}} â†’ v0.8 {contents:[{key,valueString}]}
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+//   - Data model:     v0.9 {value:{key:val}} → v0.8 {contents:[{key,valueString}]}
+// ────────────────────────────────────────────────────────────────────────────
 
 /** Keys whose string values are component ID references, NOT content. */
 const COMPONENT_REF_KEYS = new Set(["child"]);
 
 /**
  * Convert a v0.9 flat component property value to v0.8 format.
- * - plain strings â†’ {literalString: val} (unless it's a component ref key)
- * - plain numbers â†’ {literalNumber: val}
- * - plain booleans â†’ {literalBoolean: val}
- * - arrays (children) â†’ {explicitList: val}
- * - objects (path bindings, action) â†’ pass through as-is
+ * - plain strings → {literalString: val} (unless it's a component ref key)
+ * - plain numbers → {literalNumber: val}
+ * - plain booleans → {literalBoolean: val}
+ * - arrays (children) → {explicitList: val}
+ * - objects (path bindings, action) → pass through as-is
  */
 function convertPropertyValue(key: string, val: unknown): unknown {
   if (val === null || val === undefined) return val;
 
-  // child is a component ID reference â€” keep as plain string
+  // child is a component ID reference — keep as plain string
   if (COMPONENT_REF_KEYS.has(key) && typeof val === "string") return val;
 
-  // children array â†’ explicitList wrapper
+  // children array → explicitList wrapper
   if (key === "children" && Array.isArray(val)) {
     return { explicitList: val };
   }
 
-  // Plain string content â†’ literalString wrapper
+  // Plain string content → literalString wrapper
   if (typeof val === "string") return { literalString: val };
 
-  // Plain number â†’ literalNumber wrapper
+  // Plain number → literalNumber wrapper
   if (typeof val === "number") return { literalNumber: val };
 
-  // Plain boolean â†’ literalBoolean wrapper
+  // Plain boolean → literalBoolean wrapper
   if (typeof val === "boolean") return { literalBoolean: val };
 
-  // Arrays (e.g. options) â†’ recurse each element
+  // Arrays (e.g. options) → recurse each element
   if (Array.isArray(val)) {
     return val.map((item, i) =>
       typeof item === "object" && item !== null
@@ -239,17 +239,17 @@ function convertPropertyValue(key: string, val: unknown): unknown {
     );
   }
 
-  // Objects â€” special handling for known v0.9â†’v0.8 differences
+  // Objects — special handling for known v0.9→v0.8 differences
   if (typeof val === "object") {
     const obj = val as Record<string, unknown>;
 
-    // v0.9 action: {call:"submit"} â†’ v0.8 action: {name:"submit"}
+    // v0.9 action: {call:"submit"} → v0.8 action: {name:"submit"}
     if (key === "action" && "call" in obj) {
       const { call: actionName, ...rest } = obj;
       return { name: actionName, ...rest };
     }
 
-    // Path bindings {path:"/form/x"} â€” pass through as-is
+    // Path bindings {path:"/form/x"} — pass through as-is
     return val;
   }
 
@@ -290,7 +290,7 @@ function objectToValueMaps(obj: Record<string, unknown>): unknown[] {
 
 function translateV09ToV08(messages: A2UIMessage[]): object[] {
   return messages.map((msg) => {
-    // v0.9 createSurface â†’ v0.8 beginRendering
+    // v0.9 createSurface → v0.8 beginRendering
     if ("createSurface" in msg) {
       const cs = msg.createSurface as Record<string, unknown>;
       return {
@@ -308,7 +308,7 @@ function translateV09ToV08(messages: A2UIMessage[]): object[] {
       };
     }
 
-    // v0.9 updateComponents â†’ v0.8 surfaceUpdate
+    // v0.9 updateComponents → v0.8 surfaceUpdate
     // v0.9 flat:   {id:"t1", component:"Text", text:"Hello", variant:"h2"}
     // v0.8 nested:  {id:"t1", component:{Text:{text:{literalString:"Hello"}}}}
     if ("updateComponents" in msg) {
@@ -318,13 +318,13 @@ function translateV09ToV08(messages: A2UIMessage[]): object[] {
         const { id, component: componentType, ...properties } = comp;
         const typeName = componentType as string;
 
-        // v0.9 Button variant:"primary" â†’ v0.8 primary:true
+        // v0.9 Button variant:"primary" → v0.8 primary:true
         if (typeName === "Button" && properties.variant === "primary") {
           delete properties.variant;
           properties.primary = true;
         }
 
-        // v0.9 ChoicePicker â†’ v0.8 MultipleChoice (component rename)
+        // v0.9 ChoicePicker → v0.8 MultipleChoice (component rename)
         const v08Type = typeName === "ChoicePicker" ? "MultipleChoice" : typeName;
 
         const v08Props = convertPropertiesObject(properties);
@@ -344,7 +344,7 @@ function translateV09ToV08(messages: A2UIMessage[]): object[] {
       };
     }
 
-    // v0.9 updateDataModel â†’ v0.8 dataModelUpdate
+    // v0.9 updateDataModel → v0.8 dataModelUpdate
     if ("updateDataModel" in msg) {
       const udm = msg.updateDataModel as Record<string, unknown>;
       const value = (udm.value ?? {}) as Record<string, unknown>;
@@ -357,7 +357,7 @@ function translateV09ToV08(messages: A2UIMessage[]): object[] {
       };
     }
 
-    // v0.9 deleteSurface â†’ v0.8 deleteSurface (same key)
+    // v0.9 deleteSurface → v0.8 deleteSurface (same key)
     if ("deleteSurface" in msg) {
       return msg;
     }
@@ -367,9 +367,9 @@ function translateV09ToV08(messages: A2UIMessage[]): object[] {
   });
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ────────────────────────────────────────────────────────────────────────────
 // Inner component: consumes processMessages from useA2UI hook
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ────────────────────────────────────────────────────────────────────────────
 function A2UISurfaceInner({
   messages,
   surfaceId,
@@ -381,7 +381,7 @@ function A2UISurfaceInner({
 }) {
   const { processMessages } = useA2UI();
 
-    // Feed A2UI messages whenever they change â€” validate, repair, then translate
+    // Feed A2UI messages whenever they change — validate, repair, then translate
   useEffect(() => {
     if (messages.length > 0) {
       // Lazy import to avoid circular deps
@@ -412,7 +412,7 @@ function A2UISurfaceInner({
           }
 
           const translated = translateV09ToV08(finalMessages);
-          console.log("[A2UI] Translated v0.9â†’v0.8:", translated);
+          console.log("[A2UI] Translated v0.9→v0.8:", translated);
           processMessages(translated);
         }
       ).catch((err) => {
@@ -443,22 +443,22 @@ function A2UISurfaceInner({
   return (
     <A2UIRenderer
       surfaceId={surfaceId}
-      // @ts-ignore â€” library may accept onAction as prop directly
+      // @ts-ignore — library may accept onAction as prop directly
       onAction={handleAction}
       className="a2ui-banking-surface"
       fallback={
         <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
           <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-          Rendering surfaceâ€¦
+          Rendering surface…
         </div>
       }
     />
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Public component â€” glassmorphism styling
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ────────────────────────────────────────────────────────────────────────────
+// Public component — glassmorphism styling
+// ────────────────────────────────────────────────────────────────────────────
 export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
   const { state, dispatch } = useAppContext();
   const { a2uiMessages, a2uiSurfaceId } = state as unknown as {
@@ -473,7 +473,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
     onClear?.();
   };
 
-  // â”€â”€ Empty state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Empty state ──────────────────────────────────────────────────────────
   if (!hasSurface) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 text-center p-8">
@@ -487,7 +487,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         <div>
           <p className="text-sm font-medium text-foreground">No Form Surface</p>
           <p className="text-xs text-muted-foreground mt-1">
-            Ask the agent to collect input or display data â€” it will render an
+            Ask the agent to collect input or display data — it will render an
             interactive form here.
           </p>
         </div>
@@ -499,7 +499,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
     );
   }
 
-  // â”€â”€ Active surface â€” glassmorphism container â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Active surface — glassmorphism container ────────────────────────────
   return (
     <AnimatePresence mode="wait">
       <motion.div
@@ -510,7 +510,7 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
         transition={{ duration: 0.25 }}
         className="h-full flex flex-col"
       >
-        {/* Surface header â€” glassmorphism bar */}
+        {/* Surface header — glassmorphism bar */}
         <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/30">
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />
@@ -532,11 +532,11 @@ export function A2UISurface({ onAction, onClear }: A2UISurfaceProps) {
           </Button>
         </div>
 
-        {/* A2UI Renderer â€” glassmorphism content area */}
+        {/* A2UI Renderer — glassmorphism content area */}
         <div className="flex-1 overflow-auto p-4 bg-white/[0.02]">
           <ThemeProvider theme={darkTheme}>
             <A2UIProvider
-              // @ts-ignore â€” onAction may be a top-level prop depending on version
+              // @ts-ignore — onAction may be a top-level prop depending on version
               onAction={(rawAction: XpertA2UIAction) => {
                 if (!onAction) return;
                 onAction({

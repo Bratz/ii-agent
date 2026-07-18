@@ -25,7 +25,7 @@ interface AgentActivityBarProps {
   messages: Message[];
 }
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ────────────────────────────────────────────────────────────
 
 function getRelativeTime(timestamp: number): string {
   const seconds = Math.floor((Date.now() - timestamp) / 1000);
@@ -35,7 +35,7 @@ function getRelativeTime(timestamp: number): string {
   return `${Math.floor(minutes / 60)}h ago`;
 }
 
-// â”€â”€ Timeline Entry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Timeline Entry ─────────────────────────────────────────────────────
 
 function TimelineEntry({ message }: { message: Message }) {
   const isInbound = message.metadata?.direction !== "outbound";
@@ -64,7 +64,7 @@ function TimelineEntry({ message }: { message: Message }) {
   );
 }
 
-// â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main Component ─────────────────────────────────────────────────────
 
 export function AgentActivityBar({ messages }: AgentActivityBarProps) {
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
@@ -211,7 +211,7 @@ export function AgentActivityBar({ messages }: AgentActivityBarProps) {
                     onClick={() => setSelectedAgent(null)}
                     className="text-xs text-muted-foreground/50 hover:text-foreground transition-colors"
                   >
-                    âœ•
+                    ✕
                   </button>
                 </div>
                 <div className="space-y-2 max-h-[300px] overflow-y-auto">

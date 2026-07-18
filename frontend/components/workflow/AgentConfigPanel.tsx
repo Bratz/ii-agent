@@ -131,7 +131,7 @@ export function AgentConfigPanel({ node, onUpdate, onClose }: AgentConfigPanelPr
                   onClick={() => removeTool(tool)}
                   className="ml-2 text-xs hover:text-danger"
                 >
-                  Ã—
+                  ×
                 </button>
               </Badge>
             ))}

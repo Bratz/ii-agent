@@ -87,7 +87,7 @@ const QuestionInput = ({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGDriveAuthLoading, setIsGDriveAuthLoading] = useState(false);
 
-  // â”€â”€ @mention state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── @mention state ──────────────────────────────────────────────
   const [showMentions, setShowMentions] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [mentionStartPos, setMentionStartPos] = useState(0);
@@ -493,7 +493,7 @@ const QuestionInput = ({
     }
   }, [isGoogleDriveConnected]);
 
-  // â”€â”€ @mention: request active sessions when @ is typed â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── @mention: request active sessions when @ is typed ────────────
   const requestMentionableAgents = useCallback(() => {
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
     setIsFetchingAgents(true);
@@ -562,7 +562,7 @@ const QuestionInput = ({
         setMentionStartPos(startPos);
 
         if (!showMentions) {
-          // Fresh @ typed â€” request agents list
+          // Fresh @ typed — request agents list
           setShowMentions(true);
           requestMentionableAgents();
         }
@@ -791,7 +791,7 @@ const QuestionInput = ({
           }}
           ref={textareaRef}
         />
-        {/* â”€â”€ @mention autocomplete dropdown â”€â”€ */}
+        {/* ── @mention autocomplete dropdown ── */}
         <AnimatePresence>
           {showMentions && (
             <motion.div
@@ -805,7 +805,7 @@ const QuestionInput = ({
               {isFetchingAgents ? (
                 <div className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Loading agentsâ€¦</span>
+                  <span>Loading agents…</span>
                 </div>
               ) : filteredMentions.length === 0 ? (
                 <div className="px-3 py-3 text-sm text-muted-foreground">
@@ -850,7 +850,7 @@ const QuestionInput = ({
                 </div>
               )}
               <div className="border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground flex items-center gap-2">
-                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">â†‘â†“</kbd> Navigate
+                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">↑↓</kbd> Navigate
                 <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Tab</kbd> Select
                 <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Esc</kbd> Close
               </div>

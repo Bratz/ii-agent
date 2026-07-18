@@ -339,7 +339,7 @@ const SidebarButton = ({
 
               {/* ─── Scrollable content ─── */}
               <div className="flex-1 overflow-y-auto scrollbar-thin">
-                {/* â”â”â” Sessions Section (legacy inline accordion) â”â”â”
+                {/* ━━━ Sessions Section (legacy inline accordion) ━━━
                     Hidden when onSelectMainView is set — the menu button
                     above replaces it. */}
                 {!onSelectMainView && (
@@ -430,7 +430,7 @@ const SidebarButton = ({
                 </div>
                 )}
 
-                {/* â”â”â” Menu items (when host opted in via onSelectMainView) â”â”â”
+                {/* ━━━ Menu items (when host opted in via onSelectMainView) ━━━
                     Sessions / Agent Library / Offices render as top-level
                     menu BUTTONS that switch the main-content view. The legacy
                     inline lists below are hidden in this mode to avoid
@@ -481,7 +481,7 @@ const SidebarButton = ({
                   </div>
                 )}
 
-                {/* â”â”â” Agent Library Section (legacy inline list) â”â”â”
+                {/* ━━━ Agent Library Section (legacy inline list) ━━━
                     Hidden when onSelectMainView is set — the menu button
                     above replaces it. Kept inline for hosts that don't
                     opt-in to the main-view router. */}
@@ -693,7 +693,7 @@ const SidebarButton = ({
                 </div>
                 )}
 
-                {/* â”â”â” Offices Section (legacy inline list) â”â”â”
+                {/* ━━━ Offices Section (legacy inline list) ━━━
                     Hidden when onSelectMainView is set — the menu button
                     above replaces it. Kept for backward compat. */}
                 {!onSelectMainView && (
@@ -755,7 +755,7 @@ const SidebarButton = ({
                               <Building2 className="size-5 mx-auto mb-1 opacity-40" />
                               <p className="text-xs">No offices yet</p>
                               {!onCreateOffice && (
-                                <p className="text-xs opacity-60">Use the ðŸ¢ panel to create one</p>
+                                <p className="text-xs opacity-60">Use the 🏢 panel to create one</p>
                               )}
                             </div>
                           ) : (

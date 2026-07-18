@@ -48,7 +48,7 @@ interface FilesPanelProps {
   deviceId: string;
 }
 
-/* â”€â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── helpers ─────────────────────────────────────────────────────────── */
 
 function formatBytes(b: number): string {
   if (b < 1024) return `${b} B`;
@@ -89,7 +89,7 @@ function pickFileIcon(mime: string, name: string) {
   return <FileIcon className={cls} />;
 }
 
-/* â”€â”€â”€ component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── component ───────────────────────────────────────────────────────── */
 
 export function FilesPanel({ isOpen, onClose, sessionId, deviceId }: FilesPanelProps) {
   const [files, setFiles] = useState<WorkspaceFile[]>([]);

@@ -77,7 +77,7 @@ import type { A2UIMessage } from "@/typings/agent";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-/* â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Types ─────────────────────────────────────────────────────────── */
 
 interface Office {
   name: string;
@@ -108,7 +108,7 @@ interface ChatMessage {
 type AgentState = "idle" | "thinking" | "responding";
 type SidebarTab = "files" | "monitor" | "skills" | "schedule" | "checklist" | "timeline" | "drillin" | "approvals";
 
-/* â”€â”€ Inner component (consumes theme context) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ── Inner component (consumes theme context) ──────────────────────── */
 
 function OfficeChatInner() {
   const params = useParams();
@@ -118,7 +118,7 @@ function OfficeChatInner() {
   const { accentColor } = useOfficeTheme();
   const { notify } = useNotifications();
 
-  /* â”€â”€ Core state â”€â”€ */
+  /* ── Core state ── */
   const [office, setOffice] = useState<Office | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -152,7 +152,7 @@ function OfficeChatInner() {
   // the DynamicGreeting fetch; falls back to hardcoded set when empty.
   const [aiPrompts, setAiPrompts] = useState<AIPrompt[]>([]);
 
-  /* â”€â”€ Workbench / agent state â”€â”€ */
+  /* ── Workbench / agent state ── */
   const [agentState, setAgentState] = useState<AgentState>("idle");
   const [activeAgent, setActiveAgent] = useState<string>("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -161,18 +161,18 @@ function OfficeChatInner() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("files");
   const [ttsEnabled, setTtsEnabled] = useState(false);
 
-  /* â”€â”€ Thought stream state â”€â”€ */
+  /* ── Thought stream state ── */
   const [thoughtEntries, setThoughtEntries] = useState<string[]>([]);
 
-  /* â”€â”€ PDF viewer state â”€â”€ */
+  /* ── PDF viewer state ── */
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
-  /* â”€â”€ A2UI dashboard state â”€â”€ */
+  /* ── A2UI dashboard state ── */
   const [a2uiMessages, setA2uiMessages] = useState<A2UIMessage[]>([]);
   const [a2uiSurfaceId, setA2uiSurfaceId] = useState<string>("");
   const [a2uiPanelOpen, setA2uiPanelOpen] = useState(false);
 
-  /* â”€â”€ Approval dialog state â”€â”€ */
+  /* ── Approval dialog state ── */
   const [pendingApproval, setPendingApproval] = useState<{
     approval_id: string;
     action_description: string;
@@ -195,7 +195,7 @@ function OfficeChatInner() {
   // THIS page (both consumers see the same turn).
   const seenEventIdsRef = useRef<Set<number>>(new Set());
 
-  /* â”€â”€ Load office details â”€â”€ */
+  /* ── Load office details ── */
   useEffect(() => {
     if (!deviceId || !slug) return;
     async function load() {
@@ -226,9 +226,9 @@ function OfficeChatInner() {
     load();
   }, [deviceId, slug]);
 
-  /* â”€â”€ Auto-open files-tab sections that have content. Runs once when
+  /* ── Auto-open files-tab sections that have content. Runs once when
         the data first lands; user toggles after that are sticky for the
-        session. â”€â”€ */
+        session. ── */
   const autoOpenAppliedRef = useRef(false);
   useEffect(() => {
     if (autoOpenAppliedRef.current) return;
@@ -245,12 +245,12 @@ function OfficeChatInner() {
     }));
   }, [office, boardContent, charterContent]);
 
-  /* â”€â”€ Auto-scroll â”€â”€ */
+  /* ── Auto-scroll ── */
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  /* â”€â”€ PDF viewer: listen for open-pdf events from markdown link clicks â”€â”€ */
+  /* ── PDF viewer: listen for open-pdf events from markdown link clicks ── */
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
@@ -260,7 +260,7 @@ function OfficeChatInner() {
     return () => window.removeEventListener("open-pdf", handler);
   }, []);
 
-  /* â”€â”€ Refresh office drops/log when files are generated â”€â”€ */
+  /* ── Refresh office drops/log when files are generated ── */
   useEffect(() => {
     const handler = () => {
       if (!deviceId || !slug) return;
@@ -283,7 +283,7 @@ function OfficeChatInner() {
     return () => window.removeEventListener("file_generated", handler);
   }, [deviceId, slug]);
 
-  /* â”€â”€ P6.b — mount-time /live subscription â”€â”€
+  /* ── P6.b — mount-time /live subscription ──
    *
    * Opens a persistent EventSource to /api/offices/{device}/{slug}/live
    * so this tab sees every event from every turn in the office, no
@@ -511,7 +511,7 @@ function OfficeChatInner() {
     };
   }, [deviceId, slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* â”€â”€ Agent helpers â”€â”€ */
+  /* ── Agent helpers ── */
   const getAgentName = (agentId: string) => {
     const a = agents.find((ag) => ag.id === agentId);
     return a?.name || agentId.slice(0, 8);
@@ -527,7 +527,7 @@ function OfficeChatInner() {
     return a?.identity?.name || a?.name || agentId.slice(0, 8);
   };
 
-  /* â”€â”€ Upload pending attachments (if any) to the office's uploads/ dir.
+  /* ── Upload pending attachments (if any) to the office's uploads/ dir.
         Returns the saved filenames so they can be referenced in the
         outgoing message. Throws on hard failure so handleSend can abort. */
   const uploadPendingAttachments = async (): Promise<string[]> => {
@@ -551,7 +551,7 @@ function OfficeChatInner() {
     }
   };
 
-  /* â”€â”€ Send message with SSE streaming â”€â”€ */
+  /* ── Send message with SSE streaming ── */
   const handleSend = async () => {
     const text = input.trim();
     // Allow send when there are attachments even if the text is empty —
@@ -812,7 +812,7 @@ function OfficeChatInner() {
               setMessages((prev) => [...prev, {
                 id: `a2ui-${Date.now()}`,
                 role: "system",
-                text: `ðŸ“Š **${data.agent_name}** generated dashboard: **${surfaceId}**`,
+                text: `📊 **${data.agent_name}** generated dashboard: **${surfaceId}**`,
                 timestamp: Date.now(),
               }]);
               notify({
@@ -946,13 +946,13 @@ function OfficeChatInner() {
     inputRef.current?.focus();
   };
 
-  /* â”€â”€ Voice input handler â”€â”€ */
+  /* ── Voice input handler ── */
   const handleVoiceTranscript = useCallback((transcript: string) => {
     setInput((prev) => prev + transcript);
     inputRef.current?.focus();
   }, []);
 
-  /* â”€â”€ Approval response handler (3-tier: allow-once, allow-always, deny) â”€â”€ */
+  /* ── Approval response handler (3-tier: allow-once, allow-always, deny) ── */
   const handleApprovalResponse = useCallback(async (decision: "allow-once" | "always" | "deny") => {
     if (!pendingApproval || !deviceId) return;
     try {
@@ -970,7 +970,7 @@ function OfficeChatInner() {
     setPendingApproval(null);
   }, [pendingApproval, deviceId, slug]);
 
-  /* â”€â”€ Sidebar tab definitions â”€â”€
+  /* ── Sidebar tab definitions ──
    * Single tier — work-focused, top tab row. Files first because it's the
    * most office-relevant artifact set (Charter, Board, Decisions, Drops,
    * Handoffs, Activity). Monitor (system telemetry) is end-of-row.
@@ -999,7 +999,7 @@ function OfficeChatInner() {
     return () => window.removeEventListener("keydown", handler);
   }, [sidebarOpen]);
 
-  /* â”€â”€ Loading state â”€â”€ */
+  /* ── Loading state ── */
   if (!office) {
     return (
       <div className="flex items-center justify-center h-screen bg-background dark:bg-transparent">
@@ -1013,7 +1013,7 @@ function OfficeChatInner() {
     );
   }
 
-  /* â”€â”€ Render â”€â”€ */
+  /* ── Render ── */
   return (
     <div className="flex flex-col h-screen bg-background dark:bg-transparent overflow-hidden max-w-[1800px] mx-auto w-full">
       {/* LHS Sidebar toggle */}
@@ -1157,7 +1157,7 @@ function OfficeChatInner() {
           {/* Workflow strip — n8n-style chain visualisation. Replaces the
               static pill row. Idle: shows just an "All members" dropdown.
               Active: shows the chain of agents in execution order with
-              live status (✓ completed, âŸ³ active, ghost pending). The
+              live status (✓ completed, ⟳ active, ghost pending). The
               "members" dropdown on the right always offers the full
               roster for @mention. */}
           <WorkflowStrip
@@ -1221,7 +1221,7 @@ function OfficeChatInner() {
                         const seen = new Set<string>();
                         // Normalize for dedupe: case-insensitive, collapse
                         // whitespace, strip trailing punctuation. So
-                        // "Execute the board" â‰ˆ "execute the board." â‰ˆ
+                        // "Execute the board" ≈ "execute the board." ≈
                         // "execute the board status" only if the prefix
                         // overlap is significant. We use a simple "first 8
                         // significant words" key so true variants stay
@@ -1498,7 +1498,7 @@ function OfficeChatInner() {
             maxLines={6}
           />
 
-          {/* â”€â”€ PDF Viewer Overlay â”€â”€ */}
+          {/* ── PDF Viewer Overlay ── */}
           {pdfUrl && (
             <div className="absolute inset-0 z-modal surface-floating flex flex-col">
               <div className="flex items-center justify-between px-4 py-2 border-b border-border flex-shrink-0">
@@ -1516,7 +1516,7 @@ function OfficeChatInner() {
             </div>
           )}
 
-          {/* â”€â”€ A2UI Dashboard Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+          {/* ── A2UI Dashboard Panel ──────────────────────────────────────
               Fully opaque background (was bg-background/90 which let the
               agent-pills row bleed through and overlap the dashboard header).
               Dashboard title is now derived from A2UI createSurface.title /
@@ -1564,7 +1564,7 @@ function OfficeChatInner() {
             );
           })()}
 
-          {/* â”€â”€ Approval Dialog (canonical ControlledApprovalDialog) â”€â”€
+          {/* ── Approval Dialog (canonical ControlledApprovalDialog) ──
               The office HTTP flow uses the 3-tier (allow-once / always /
               deny) protocol and posts to /api/office-approval-response.
               The canonical dialog's WebSocket flow is bypassed via the
@@ -1588,7 +1588,7 @@ function OfficeChatInner() {
           />
         </div>
 
-        {/* â”€â”€ Workbench slide-over (matches AgentForm modal pattern) â”€â”€
+        {/* ── Workbench slide-over (matches AgentForm modal pattern) ──
             Was an inline 320px flex column; now a right-anchored full-height
             overlay with backdrop scrim, max-w-2xl (672px). Same UX as
             "Edit Agent" — click backdrop or close button to dismiss. */}
@@ -1915,7 +1915,7 @@ function OfficeChatInner() {
         )}
       </div>
 
-      {/* â”€â”€â”€ Markdown edit modal (Charter / Board) â”€â”€â”€ */}
+      {/* ─── Markdown edit modal (Charter / Board) ─── */}
       <MarkdownEditModal
         isOpen={mdEditTarget !== null}
         onClose={() => setMdEditTarget(null)}
@@ -1951,7 +1951,7 @@ function OfficeChatInner() {
   );
 }
 
-/* â”€â”€ Page export — wraps inner component with providers â”€â”€ */
+/* ── Page export — wraps inner component with providers ── */
 
 export default function OfficeChatPage() {
   return (

@@ -1,12 +1,12 @@
 ﻿"use client";
 
 /**
- * InterAgentThread â€” Visual conversation thread for agent-to-agent communication.
+ * InterAgentThread — Visual conversation thread for agent-to-agent communication.
  *
  * Groups consecutive inter-agent messages and sub-agent notifications into
  * a conversation-style thread with:
  * - Agent-specific avatar colors (deterministic hash)
- * - Directional arrows (inbound â† / outbound →)
+ * - Directional arrows (inbound ← / outbound →)
  * - Timeline connector lines
  * - Collapsible sub-agent activity cards
  * - Reply chain visualization
@@ -51,13 +51,13 @@ import { Message } from "@/typings/agent";
 import { MessageContent } from "@/components/message-content";
 import { AgentPill } from "@/components/agent-pill";
 
-// â”€â”€ Agent Color System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Agent Color System ─────────────────────────────────────────────────
 // AGENT_COLORS / getAgentColor were retired in the rainbow-palette phase.
 // Agent identity is conveyed by emoji + name; colour is reserved for status
 // (success / warn / danger). All bubbles and avatars share the same
 // monochrome treatment driven by design tokens.
 
-// â”€â”€ Icon Registry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Icon Registry ─────────────────────────────────────────────────────
 // Maps icon key to Lucide component
 const AGENT_ICON_MAP: Record<string, LucideIcon> = {
   bot: Bot,
@@ -97,7 +97,7 @@ function inferIcon(name: string): LucideIcon {
   return Bot;
 }
 
-// â”€â”€ Agent Avatar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Agent Avatar ───────────────────────────────────────────────────────
 
 function AgentAvatar({ name, emoji, icon, size = "sm", monogram = false }: { name: string; emoji?: string; icon?: string; size?: "sm" | "md" | "lg"; monogram?: boolean }) {
   const dims: Record<string, { container: string; icon: string }> = {
@@ -107,7 +107,7 @@ function AgentAvatar({ name, emoji, icon, size = "sm", monogram = false }: { nam
   };
   const d = dims[size];
 
-  // monogram=true forces a first-letter avatar with NO emoji/icon â€” used when
+  // monogram=true forces a first-letter avatar with NO emoji/icon — used when
   // consumers want a fully uniform deterministic avatar set. Otherwise:
   // explicit icon key -> emoji -> inferred icon from name.
   const IconComponent = !monogram && icon ? AGENT_ICON_MAP[icon] : undefined;
@@ -131,7 +131,7 @@ function AgentAvatar({ name, emoji, icon, size = "sm", monogram = false }: { nam
   );
 }
 
-// â”€â”€ Thread Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Thread Types ───────────────────────────────────────────────────────
 
 export interface ThreadMessage {
   message: Message;
@@ -139,7 +139,7 @@ export interface ThreadMessage {
   agentName: string;
 }
 
-// â”€â”€ Individual Message Bubble â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Individual Message Bubble ──────────────────────────────────────────
 
 function InterAgentBubble({ item, isFirst, isLast }: {
   item: ThreadMessage;
@@ -164,7 +164,7 @@ function InterAgentBubble({ item, isFirst, isLast }: {
       {isFirst && <AgentAvatar name={agentName} />}
       {!isFirst && <div className="w-6 flex-shrink-0" />}
 
-      {/* Bubble â€” monochrome surface; identity comes from header (You → Name)
+      {/* Bubble — monochrome surface; identity comes from header (You → Name)
           and the avatar above, not from a per-agent tint. */}
       <div
         className={`max-w-[80%] rounded overflow-hidden bg-muted border border-border text-foreground ${
@@ -213,7 +213,7 @@ function InterAgentBubble({ item, isFirst, isLast }: {
   );
 }
 
-// â”€â”€ Sub-Agent Activity Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Sub-Agent Activity Card ────────────────────────────────────────────
 
 function SubAgentActivityCard({ message }: { message: Message }) {
   const [expanded, setExpanded] = useState(false);
@@ -291,7 +291,7 @@ function SubAgentActivityCard({ message }: { message: Message }) {
   );
 }
 
-// â”€â”€ Main Thread Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main Thread Component ──────────────────────────────────────────────
 
 interface InterAgentThreadProps {
   messages: Message[];
@@ -376,7 +376,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
           className="absolute left-[11px] top-4 bottom-4 w-px bg-primary/20"
         />
 
-        {/* Thread header â€” always visible, acts as collapse toggle */}
+        {/* Thread header — always visible, acts as collapse toggle */}
         <div className="flex items-center gap-2 mb-3 ml-4">
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
@@ -392,7 +392,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
             />
           </button>
 
-          {/* Compact summary when collapsed â€” show agent names */}
+          {/* Compact summary when collapsed — show agent names */}
           {isCollapsed && agentNames.length > 0 && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="opacity-60">with</span>
@@ -406,7 +406,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
           )}
         </div>
 
-        {/* Messages â€” shown when expanded */}
+        {/* Messages — shown when expanded */}
         <AnimatePresence>
           {!isCollapsed && (
             <motion.div
@@ -418,7 +418,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
             >
               {grouped.map((group) =>
                 group.items.map((item, idx) => {
-                  // Timeline dot â€” status-driven only: red for failed system
+                  // Timeline dot — status-driven only: red for failed system
                   // events, green for completed, navy accent for normal flow.
                   const dotColor =
                     item.direction === "system"
@@ -459,7 +459,7 @@ export function InterAgentThread({ messages, currentAgentName = "This Agent" }: 
   );
 }
 
-// â”€â”€ Helper: Check if a sequence of messages forms a thread â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helper: Check if a sequence of messages forms a thread ─────────────
 
 /**
  * Given a flat message array and a start index, determines how many

@@ -156,7 +156,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
           <span className="text-foreground font-semibold">Agent Debugger</span>
           <div className="flex items-center gap-2 ml-4">
             <span className="text-xs text-muted-foreground">
-              {metrics.thoughtSteps} thoughts â€¢ {metrics.toolCallCount} tools
+              {metrics.thoughtSteps} thoughts • {metrics.toolCallCount} tools
             </span>
             {metrics.errorCount > 0 && (
               <span className="text-xs text-danger">

@@ -178,7 +178,7 @@ const SettingsDrawer = ({ isOpen, onClose }: SettingsDrawerProps) => {
           </div>
 
           <div className="space-y-6">
-            {/* Agent-aware badge â€” show when a saved agent is selected */}
+            {/* Agent-aware badge — show when a saved agent is selected */}
             {state.selectedAgentId ? (
               <div className="rounded-lg border border-primary/30 bg-primary/10 p-4 space-y-3">
                 <div className="flex items-center gap-2">

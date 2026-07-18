@@ -126,7 +126,7 @@ export default function HomeContent() {
     }
   }, [a2uiMessages]);
 
-  // â”€â”€ Listen for "open-pdf" events from markdown link clicks â”€â”€
+  // ── Listen for "open-pdf" events from markdown link clicks ──
   useEffect(() => {
     const handler = (e: Event) => {
       const url = (e as CustomEvent).detail?.url;
@@ -140,7 +140,7 @@ export default function HomeContent() {
     return () => window.removeEventListener("open-pdf", handler);
   }, [dispatch]);
 
-  // â”€â”€ OAuth re-auth notification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── OAuth re-auth notification ─────────────────────────────
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
@@ -153,7 +153,7 @@ export default function HomeContent() {
     return () => window.removeEventListener("reauth_required", handler);
   }, []);
 
-  // â”€â”€ Agent Edit / Create Panel state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Agent Edit / Create Panel state ─────────────────────────
   const [editingAgent, setEditingAgent] = useState<AgentDefinition | undefined>();
   const [showAgentPanel, setShowAgentPanel] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -722,7 +722,7 @@ export default function HomeContent() {
                   <Zap className="size-3 text-warn" />
                   <span>{state.toolSettings.simple_model?.split('/').pop()}</span>
                 </div>
-                <span className="text-muted-foreground">â†”</span>
+                <span className="text-muted-foreground">↔</span>
                 <div className="flex items-center gap-1">
                   <Brain className="size-3 text-primary" />
                   <span>{state.toolSettings.complex_model?.split('/').pop()}</span>
@@ -957,7 +957,7 @@ export default function HomeContent() {
             <p className="text-foreground text-lg mt-4">Loading session history...</p>
           </motion.div>
         ) : mainView === "agents" && !isInChatView ? (
-          /* â”€â”€ Agent Library main view â”€â”€ */
+          /* ── Agent Library main view ── */
           <AgentLibraryView
             onChat={handleSidebarChatWithAgent}
             onEdit={handleSidebarEditAgent}
@@ -965,7 +965,7 @@ export default function HomeContent() {
             onBack={() => setMainView("chat")}
           />
         ) : mainView === "offices" && !isInChatView ? (
-          /* â”€â”€ Office List main view â”€â”€ */
+          /* ── Office List main view ── */
           <OfficeListView
             onCreate={() => {
               setOfficePanelMode("create");
@@ -980,12 +980,12 @@ export default function HomeContent() {
             onBack={() => setMainView("chat")}
           />
         ) : mainView === "sessions" && !isInChatView ? (
-          /* â”€â”€ Sessions main view â”€â”€ */
+          /* ── Sessions main view ── */
           <SessionsListView
             onBack={() => setMainView("chat")}
           />
         ) : mainView === "approvals" && !isInChatView ? (
-          /* â”€â”€ Approvals main view (cross-office, agent-wise rollup) â”€â”€ */
+          /* ── Approvals main view (cross-office, agent-wise rollup) ── */
           <ApprovalsView
             onBack={() => setMainView("chat")}
           />
@@ -1454,7 +1454,7 @@ export default function HomeContent() {
         </motion.div>
       )}
 
-      {/* â”€â”€ Agent Edit / Create Slide-Over Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Agent Edit / Create Slide-Over Panel ────────────────── */}
       <AnimatePresence>
         {showAgentPanel && (
           <>
@@ -1507,7 +1507,7 @@ export default function HomeContent() {
           office-detail editor (charter / board / decisions / handoffs /
           drops). Browsing offices is handled by the full-page
           <OfficeListView> in the main area. The mode is set by whoever
-          opened the panel: + New Office → "create"; âœ on a card → "detail". */}
+          opened the panel: + New Office → "create"; ✏ on a card → "detail". */}
       <OfficePanel
         isOpen={showOffice}
         onClose={() => setShowOffice(false)}

@@ -889,7 +889,7 @@ const ConfigureStep: React.FC<{
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground italic">No sub-agents â€” this is a leaf agent</p>
+                    <p className="text-xs text-muted-foreground italic">No sub-agents — this is a leaf agent</p>
                   )}
                 </div>
 
@@ -978,17 +978,17 @@ const FinalizeStep: React.FC<{
       if (!hasInstructions) {
         results.push({ agent: agent.name, status: 'warning', message: 'Instructions are too short or missing' });
       } else if (!hasTools && agent.type === 'conversation') {
-        results.push({ agent: agent.name, status: 'warning', message: 'No APIs/tools attached â€” agent has no external capabilities' });
+        results.push({ agent: agent.name, status: 'warning', message: 'No APIs/tools attached — agent has no external capabilities' });
       } else {
         results.push({
           agent: agent.name,
           status: 'passed',
-          message: `${hasTools ? `${agent.tools!.length} tool(s)` : 'No tools'} Â· ${isStart ? 'Start agent' : agent.type}${hasConnections ? ` Â· Routes to: ${agent.connectedAgents!.join(', ')}` : ''}`
+          message: `${hasTools ? `${agent.tools!.length} tool(s)` : 'No tools'} · ${isStart ? 'Start agent' : agent.type}${hasConnections ? ` · Routes to: ${agent.connectedAgents!.join(', ')}` : ''}`
         });
       }
     }
 
-    // Validate routing â€” check that start agent exists
+    // Validate routing — check that start agent exists
     if (!workflow.agents.find(a => a.name === workflow.startAgent)) {
       results.push({ agent: 'Workflow', status: 'failed', message: `Start agent "${workflow.startAgent}" not found in agents list` });
     }
@@ -1154,7 +1154,7 @@ const FinalizeStep: React.FC<{
             <AlertCircle className="w-6 h-6 text-danger" />
             <div>
               <p className="font-medium text-danger">
-                Issues found â€” fix them before creating.
+                Issues found — fix them before creating.
               </p>
             </div>
           </div>

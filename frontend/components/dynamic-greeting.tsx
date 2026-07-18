@@ -1,7 +1,7 @@
 ﻿"use client";
 
 /**
- * DynamicGreeting â€” Personally engaging landing greeting (Claude-style).
+ * DynamicGreeting — Personally engaging landing greeting (Claude-style).
  *
  * Behavior:
  *  - Reads first name from localStorage.user_profile (set by profile-modal).
@@ -21,7 +21,7 @@ import { useEffect, useState } from "react";
 import { brandingConfig } from "@/config/branding";
 import { useDeviceId } from "@/hooks/use-device-id";
 
-// â”€â”€ Subtitle pool â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Subtitle pool ──────────────────────────────────────────────────────────
 const SUBTITLES = [
   "What can I help you crunch today?",
   "Numbers, narratives, or nudges — your call.",
@@ -35,7 +35,7 @@ const SUBTITLES = [
   "Exposure, performance, risk — what's on your desk?",
 ];
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ────────────────────────────────────────────────────────────────
 
 function readFirstName(): string {
   if (typeof window === "undefined") return "";
@@ -114,7 +114,7 @@ function pickSubtitle(): string {
   return SUBTITLES[seed % SUBTITLES.length];
 }
 
-// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Component ──────────────────────────────────────────────────────────────
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
@@ -124,12 +124,12 @@ export interface AIPrompt {
 }
 
 interface DynamicGreetingProps {
-  /** Optional office context â€” when present, prompts/subtitle become room-aware. */
+  /** Optional office context — when present, prompts/subtitle become room-aware. */
   officeSlug?: string;
   officeName?: string;
   officeDescription?: string;
   agentNames?: string[];
-  /** Optional single-agent context â€” when set, prompts/subtitle are tailored
+  /** Optional single-agent context — when set, prompts/subtitle are tailored
    *  to this agent's soul + skills (e.g. Cut-off Concierge → cut-off prompts). */
   agentId?: string;
   /** Callback fired when the AI returns prompt cards. Parent renders them. */
@@ -201,7 +201,7 @@ export function DynamicGreeting({
         }
       })
       .catch(() => {
-        /* network error or abort â€” silently keep template-only greeting */
+        /* network error or abort — silently keep template-only greeting */
       })
       .finally(() => clearTimeout(t));
 

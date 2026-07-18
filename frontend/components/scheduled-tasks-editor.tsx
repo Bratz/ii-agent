@@ -8,7 +8,7 @@ import {
   CRON_PRESETS,
 } from "@/typings/agent";
 
-// â”€â”€ Timezone options â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Timezone options ────────────────────────────────────────────────
 const TIMEZONES = [
   "UTC",
   "America/New_York",
@@ -23,7 +23,7 @@ const TIMEZONES = [
   "Australia/Sydney",
 ];
 
-// â”€â”€ Task templates â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Task templates ──────────────────────────────────────────────────
 const TASK_TEMPLATES: Record<string, { name: string; instruction: string; cron: string }> = {
   compliance_check: {
     name: "Daily Compliance Check",
@@ -130,7 +130,7 @@ export function ScheduledTasksEditor({
       updated[editingIndex] = { ...updated[editingIndex], ...taskData };
       onTasksChange(updated);
     } else {
-      // Add new (temporary ID for local state â€” real ID comes from backend)
+      // Add new (temporary ID for local state — real ID comes from backend)
       const newTask: ScheduledTaskDefinition = {
         id: `temp-${Date.now()}`,
         agent_id: "",

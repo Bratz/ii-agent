@@ -23,7 +23,7 @@ dayjs.extend(relativeTime);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Types ────────────────────────────────────────────────────────────
 
 interface TaskWithAgent extends ScheduledTaskDefinition {
   agent_name?: string;
@@ -36,7 +36,7 @@ interface SidebarMonitoringProps {
   refreshInterval?: number;
 }
 
-// â”€â”€ Status helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Status helpers ───────────────────────────────────────────────────
 
 function statusIcon(task: TaskWithAgent) {
   if (task.running_since) {
@@ -69,7 +69,7 @@ function nextRunLabel(task: TaskWithAgent): string {
   return next.fromNow();
 }
 
-// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Component ────────────────────────────────────────────────────────
 
 export function SidebarMonitoring({ agents, refreshInterval = 30000 }: SidebarMonitoringProps) {
   const [tasks, setTasks] = useState<TaskWithAgent[]>([]);

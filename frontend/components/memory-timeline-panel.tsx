@@ -5,7 +5,7 @@ import { Clock, Activity, ChevronDown } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 
-/* â”€â”€ Agent identity â”€â”€
+/* ── Agent identity ──
    AGENT_COLORS (rainbow per-agent palette) retired in the
    rainbow-palette phase. Agents are identified by emoji + name; the
    timeline dot uses a single navy accent token. */
@@ -16,7 +16,7 @@ const AGENT_EMOJIS: Record<string, string> = {
   Planner: "\u{1F4CB}",
   Reviewer: "\u{1F50D}",
   Researcher: "\u{1F4DA}",
-  // Payments roster â€” match identities set in setup_payments_offices.py
+  // Payments roster — match identities set in setup_payments_offices.py
   "Intake Concierge": "\u{1F9FE}",
   "Form Builder": "\u{1F4CB}",
   "Status Agent": "\u{1F50D}",
@@ -25,7 +25,7 @@ const AGENT_EMOJIS: Record<string, string> = {
   default: "\u{1F916}",
 };
 
-/* â”€â”€ Types â”€â”€ */
+/* ── Types ── */
 interface ParsedEntry {
   raw: string;
   time: string;
@@ -52,7 +52,7 @@ interface MemoryTimelinePanelProps {
   officeSlug: string;
 }
 
-/* â”€â”€ Helpers â”€â”€ */
+/* ── Helpers ── */
 // Legacy fallback for entries that come back as plain strings.
 // log.md format: "[HH:MM] **Agent Name** (turn N): ...optional same-line desc..."
 const ENTRY_RE = /^\[(\d{2}:\d{2})\]\s+\*\*([^*]+)\*\*\s*(?:\((.*?)\))?\s*:?\s*(.*)$/;
@@ -105,7 +105,7 @@ function agentEmoji(name: string): string {
   return AGENT_EMOJIS[name] ?? AGENT_EMOJIS.default;
 }
 
-/* â”€â”€ Component â”€â”€ */
+/* ── Component ── */
 export default function MemoryTimelinePanel({
   deviceId,
   officeSlug,
@@ -179,7 +179,7 @@ export default function MemoryTimelinePanel({
   const grouped = useMemo(() => groupByHour(visible), [visible]);
   const hasMore = entries.length > visibleCount;
 
-  /* â”€â”€ Render â”€â”€ */
+  /* ── Render ── */
   return (
     <div className="flex flex-col h-full overflow-hidden">
       {/* Header */}
@@ -229,12 +229,12 @@ export default function MemoryTimelinePanel({
 
               {/* Entries */}
               <div className="relative pl-5">
-                {/* Connecting line â€” solid hairline using the border token. */}
+                {/* Connecting line — solid hairline using the border token. */}
                 <div className="absolute left-[7px] top-1 bottom-1 w-px bg-border" />
 
                 {items.map((entry, idx) => (
                   <div key={`${hourKey}-${idx}`} className="relative flex items-start gap-3 mb-3 last:mb-0">
-                    {/* Dot on the connecting line â€” single navy accent;
+                    {/* Dot on the connecting line — single navy accent;
                         identity is conveyed by the emoji + name below. */}
                     <div
                       className="absolute -left-5 top-[6px] w-[9px] h-[9px] rounded-full shrink-0"

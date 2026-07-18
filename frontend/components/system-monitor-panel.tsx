@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
 const REFRESH_INTERVAL_MS = 60_000;
 
-// â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Types ────────────────────────────────────────────────────────────────────
 
 interface SystemMetrics {
   cpu: number | null;
@@ -34,7 +34,7 @@ interface SystemMonitorPanelProps {
   deviceId: string;
 }
 
-// â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 function usageColor(value: number | null): string {
   if (value === null) return "bg-muted-foreground/30";
@@ -61,7 +61,7 @@ function formatSecondsAgo(ms: number): string {
 function parseMetricsFromBoard(board: Record<string, unknown>): Partial<SystemMetrics> {
   const metrics: Partial<SystemMetrics> = {};
 
-  // Try to extract metrics from a board response â€” keys vary by backend version
+  // Try to extract metrics from a board response — keys vary by backend version
   const raw = (board as Record<string, unknown>) || {};
 
   if (typeof raw.cpu === "number") metrics.cpu = raw.cpu;
@@ -94,7 +94,7 @@ function parseMetricsFromBoard(board: Record<string, unknown>): Partial<SystemMe
   return metrics;
 }
 
-// â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Component ────────────────────────────────────────────────────────────────
 
 export function SystemMonitorPanel({ officeSlug, deviceId }: SystemMonitorPanelProps) {
   const [metrics, setMetrics] = useState<SystemMetrics>({
@@ -150,7 +150,7 @@ export function SystemMonitorPanel({ officeSlug, deviceId }: SystemMonitorPanelP
         return;
       }
     } catch {
-      // health endpoint not available â€” fall through to board fallback
+      // health endpoint not available — fall through to board fallback
     }
 
     try {
@@ -194,7 +194,7 @@ export function SystemMonitorPanel({ officeSlug, deviceId }: SystemMonitorPanelP
 
   const timeSinceCheck = useMemo(() => now - lastChecked, [now, lastChecked]);
 
-  // â”€â”€ Metric card renderer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Metric card renderer ──────────────────────────────────────────────────
 
   function MetricCard({
     icon: Icon,
@@ -265,7 +265,7 @@ export function SystemMonitorPanel({ officeSlug, deviceId }: SystemMonitorPanelP
     );
   }
 
-  // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
     <div

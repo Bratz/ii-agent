@@ -45,7 +45,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
       const result = await listAgents(ownerId);
       setAgents(result.agents);
     } catch {
-      // Silently fail â€” user just sees empty list
+      // Silently fail — user just sees empty list
     }
   }, [listAgents, ownerId]);
 
@@ -53,7 +53,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
     loadAgents();
   }, [loadAgents]);
 
-  // â”€â”€ Handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Handlers ──────────────────────────────────────────────────
 
   const handleCreate = async (
     data: CreateAgentRequest,
@@ -103,7 +103,7 @@ export default function AgentSection({ onSelectAgent, onChatWithAgent, available
     setEditingAgent(undefined);
   };
 
-  // â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Render ────────────────────────────────────────────────────
 
   return (
     <div className="w-full max-w-4xl mx-auto mt-8">

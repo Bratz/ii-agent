@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { FileCode, ChevronDown, Check, RefreshCw, Eye, Code, HardDrive, Database } from "lucide-react";
 
-// â”€â”€ Templates for bootstrap context files â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Templates for bootstrap context files ────────────────────────────
 
 const BOOTSTRAP_TEMPLATES: Record<string, string> = {
   banking_onboarding: `# First-Run Onboarding
@@ -53,7 +53,7 @@ const USER_TEMPLATES: Record<string, string> = {
 - **Preferences**: [Communication style, level of detail]`,
 };
 
-// â”€â”€ Disk file tab definitions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Disk file tab definitions ────────────────────────────────────────
 
 type TabId = "bootstrap" | "user" | "heartbeat" | "agents" | "tools";
 
@@ -103,7 +103,7 @@ const TABS: TabDef[] = [
   },
 ];
 
-// â”€â”€ Lightweight Markdown renderer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Lightweight Markdown renderer ────────────────────────────────────
 
 function RenderedMarkdown({ content }: { content: string }) {
   const html = content
@@ -133,7 +133,7 @@ function RenderedMarkdown({ content }: { content: string }) {
   );
 }
 
-// â”€â”€ Disk File Viewer (read-only) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Disk File Viewer (read-only) ─────────────────────────────────────
 
 interface DiskFileViewerProps {
   filename: string;
@@ -282,7 +282,7 @@ function DiskFileViewer({ filename, description, workspacePath }: DiskFileViewer
   );
 }
 
-// â”€â”€ Main BootstrapEditor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Main BootstrapEditor ─────────────────────────────────────────────
 
 interface BootstrapEditorProps {
   bootstrapMd: string;
@@ -330,7 +330,7 @@ export function BootstrapEditor({
 
       {expanded && (
         <div className="space-y-3 border-l-2 border-primary/20 ml-2 pl-4 pt-2">
-          {/* Tab selector â€” all 5 tabs */}
+          {/* Tab selector — all 5 tabs */}
           <div className="flex gap-1 bg-muted/30 rounded-lg p-1 flex-wrap">
             {TABS.map((tab) => (
               <button

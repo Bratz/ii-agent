@@ -1617,7 +1617,7 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
                 <div key={i} className="bg-secondary p-3 rounded-lg">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-blue-400 font-medium">{step.agent}</span>
-                    <span className="text-muted-foreground text-sm">â†’</span>
+                    <span className="text-muted-foreground text-sm">→</span>
                     <span className="text-muted-foreground text-sm">{step.action}</span>
                   </div>
                   <div className="text-muted-foreground text-sm pl-4">{step.output}</div>
@@ -1741,7 +1741,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
     };
 
     try {
-      // Use createWorkflow (POST /workflows) â€” sends the full definition directly
+      // Use createWorkflow (POST /workflows) — sends the full definition directly
       const createdWorkflow = await api.createWorkflow(workflowDefinition);
 
       // Now it exists in the backend
@@ -1859,7 +1859,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
                           )}
                           {event.type === 'edge' && (
                             <span className="text-orange-400">
-                              Connected: {event.data.from_agent} â†’ {event.data.to_agent}
+                              Connected: {event.data.from_agent} → {event.data.to_agent}
                             </span>
                           )}
                           {event.type === 'complete' && (
@@ -1894,7 +1894,7 @@ const StreamingWorkflowBuilder: React.FC<StreamingWorkflowBuilderProps> = ({
         {createdWorkflow && (
           <div className="mt-6 p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
             <h3 className="font-semibold mb-2 text-green-800 dark:text-green-400">
-              âœ“ Created Workflow: {createdWorkflow.name}
+              ✓ Created Workflow: {createdWorkflow.name}
             </h3>
             <p className="text-muted-foreground mb-4">{createdWorkflow.description}</p>
             <div className="space-y-2">
@@ -3058,7 +3058,7 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
       const responseData = data.data;
       if (!responseData) return;
 
-      // Handle failed executions â€” show error to the user
+      // Handle failed executions — show error to the user
       if (!responseData.success) {
         const errorContent = responseData.error || responseData.response || 'Workflow execution failed (unknown error)';
         const errorMessage: ExecutionMessage = {
