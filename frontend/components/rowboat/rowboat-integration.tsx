@@ -174,6 +174,7 @@ interface WorkflowAgent {
   instructions: string;
   model: string;
   tools?: string[];
+  connectedAgents?: string[];
   outputVisibility?: 'user_facing' | 'internal';
   controlType?: 'retain' | 'relinquish_to_parent' | 'relinquish_to_start';
 }
@@ -729,6 +730,19 @@ class EnhancedROWBOATApiService {
         metadata: { workflow_id: workflowId }
       };
     }
+  }
+
+  async createWorkflow(workflow: WorkflowDefinition): Promise<WorkflowDefinition> {
+    const response = await fetch(`${this.baseUrl}/rowboat/workflows`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify(workflow),
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to create workflow');
+    }
+    return response.json();
   }
 
   async updateWorkflow(workflowId: string, workflow: WorkflowDefinition): Promise<void> {
@@ -1373,10 +1387,10 @@ const MCPStatusIndicator: React.FC = () => {
   };
 
   const statusIcons = {
-    connected: <Wifi className="w-4 h-4" />,
-    partial: <WifiOff className="w-4 h-4" />,
-    disconnected: <WifiOff className="w-4 h-4" />,
-    checking: <Loader2 className="w-4 h-4 animate-spin" />
+    connected: <Wifi className="size-4" />,
+    partial: <WifiOff className="size-4" />,
+    disconnected: <WifiOff className="size-4" />,
+    checking: <Loader2 className="size-4 animate-spin" />
   };
 
   return (
@@ -1388,13 +1402,13 @@ const MCPStatusIndicator: React.FC = () => {
         <div className={`w-2 h-2 rounded-full ${statusColors[mcpStatus]}`} />
         <span className="text-sm font-medium">MCP</span>
         {statusIcons[mcpStatus]}
-        <ChevronDown className={`w-3 h-3 transition-transform ${showDetails ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`size-3 transition-transform ${showDetails ? 'rotate-180' : ''}`} />
       </button>
 
       {showDetails && (
         <div className="absolute top-full right-0 mt-2 w-80 bg-card rounded-lg shadow-lg border border-border p-4 z-50">
           <h4 className="font-semibold mb-3 flex items-center gap-2">
-            <Server className="w-4 h-4" />
+            <Server className="size-4" />
             MCP Server Status
           </h4>
           
@@ -1414,7 +1428,7 @@ const MCPStatusIndicator: React.FC = () => {
                     <span className="text-xs text-muted-foreground">{server.tools.length} tools</span>
                     {server.error && (
                       <span className="text-xs text-red-500" title={server.error}>
-                        <AlertCircle className="w-3 h-3" />
+                        <AlertCircle className="size-3" />
                       </span>
                     )}
                   </div>
@@ -1464,7 +1478,7 @@ const MCPToolSelector: React.FC<{
   if (loading) {
     return (
       <div className="flex items-center justify-center p-4">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
       </div>
     );
   }
@@ -1472,7 +1486,7 @@ const MCPToolSelector: React.FC<{
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 mb-2">
-        <Server className="w-4 h-4 text-muted-foreground" />
+        <Server className="size-4 text-muted-foreground" />
         <span className="font-medium">MCP Tools</span>
       </div>
       
@@ -1557,7 +1571,7 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
     <div className="bg-background p-4 rounded-lg">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-white font-semibold flex items-center gap-2">
-          <Play className="w-4 h-4" />
+          <Play className="size-4" />
           Test Workflow
         </h3>
         {testResults && (
@@ -1586,12 +1600,12 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
         >
           {isRunning ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
               Running...
             </>
           ) : (
             <>
-              <Play className="w-4 h-4" />
+              <Play className="size-4" />
               Run Test
             </>
           )}
@@ -1602,9 +1616,9 @@ const WorkflowTestPanel: React.FC<{ workflowId: string }> = ({ workflowId }) => 
         <div className="mt-4">
           <div className="flex items-center gap-2 mb-2">
             {testResults.success ? (
-              <CheckCircle className="text-green-500 w-5 h-5" />
+              <CheckCircle className="text-green-500 size-5" />
             ) : (
-              <XCircle className="text-red-500 w-5 h-5" />
+              <XCircle className="text-red-500 size-5" />
             )}
             <span className="text-white font-medium">
               Test {testResults.success ? 'Passed' : 'Failed'}
@@ -2498,7 +2512,7 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
             className="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
             title="Auto-arrange nodes based on dependencies"
           >
-            <GitBranch className="w-4 h-4" />
+            <GitBranch className="size-4" />
             Auto Layout
           </button>
           
@@ -2508,13 +2522,13 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
             className="px-3 py-1.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
             title="Smart layout based on node types"
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="size-4" />
             Smart Layout
           </button>
           
           {isLayouting && (
             <span className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
               Arranging...
             </span>
           )}
@@ -2522,21 +2536,21 @@ const EnhancedWorkflowVisualEditor: React.FC<{ workflowId?: string }> = ({ workf
             onClick={addNewAgent}
             className="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center gap-2"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="size-4" />
             Add Node
           </button>
           <button
             onClick={() => setShowTestPanel(!showTestPanel)}
             className="px-3 py-1.5 bg-secondary hover:bg-white/[0.08] text-white rounded-lg transition-colors flex items-center gap-2"
           >
-            <Play className="w-4 h-4" />
+            <Play className="size-4" />
             Test
           </button>
           <button
             onClick={saveWorkflow}
             className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors flex items-center gap-2"
           >
-            <Save className="w-4 h-4" />
+            <Save className="size-4" />
             Save
           </button>
         </div>
@@ -2728,7 +2742,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
           onClick={onClose}
           className="p-1 hover:bg-muted rounded transition-colors"
         >
-          <X className="w-5 h-5" />
+          <X className="size-5" />
         </button>
       </div>
 
@@ -2741,7 +2755,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
             className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
           >
             <span className="font-medium flex items-center gap-2">
-              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.basic ? '' : '-rotate-90'}`} />
+              <ChevronDown className={`size-4 transition-transform ${expandedSections.basic ? '' : '-rotate-90'}`} />
               Basic Information
             </span>
           </button>
@@ -2762,7 +2776,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                 <select
                   value={localData.role}
                   onChange={(e) => handleChange('role', e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
                 >
                   <option value="coordinator">Coordinator</option>
                   <option value="researcher">Researcher</option>
@@ -2798,7 +2812,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
             className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
           >
             <span className="font-medium flex items-center gap-2">
-              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.model ? '' : '-rotate-90'}`} />
+              <ChevronDown className={`size-4 transition-transform ${expandedSections.model ? '' : '-rotate-90'}`} />
               Model Configuration
             </span>
           </button>
@@ -2809,7 +2823,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                 <select
                   value={localData.model || 'claude-3-opus-20240229'}
                   onChange={(e) => handleChange('model', e.target.value)}
-                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+                  className="flex h-10 w-full items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
                 >
                   {isCustomModel && currentModel && (
                     <option value={currentModel}>{currentModel}</option>
@@ -2884,7 +2898,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
             className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
           >
             <span className="font-medium flex items-center gap-2">
-              <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.tools ? '' : '-rotate-90'}`} />
+              <ChevronDown className={`size-4 transition-transform ${expandedSections.tools ? '' : '-rotate-90'}`} />
               Tools ({localData.tools?.length || 0})
             </span>
           </button>
@@ -2897,7 +2911,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                     onClick={suggestTools}
                     className="text-xs px-2 py-1 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded transition-colors flex items-center gap-1"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="size-3" />
                     Suggest
                   </button>
                   <button
@@ -2920,7 +2934,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                         className="flex items-center justify-between p-2 bg-background rounded hover:bg-muted/50 transition-colors"
                       >
                         <div className="flex items-center gap-2">
-                          {isMCPTool && <Server className="w-3 h-3 text-green-600" />}
+                          {isMCPTool && <Server className="size-3 text-green-600" />}
                           <span className="text-sm">{tool}</span>
                         </div>
                         <button
@@ -2931,7 +2945,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
                           }}
                           className="text-red-500 hover:text-red-700 p-1"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="size-3" />
                         </button>
                       </div>
                     );
@@ -2965,7 +2979,7 @@ const AgentPropertyPanel: React.FC<AgentPropertyPanelProps> = ({
               className="w-full p-3 flex items-center justify-between hover:bg-muted/50 transition-colors rounded-t-lg"
             >
               <span className="font-medium flex items-center gap-2">
-                <ChevronDown className={`w-4 h-4 transition-transform ${expandedSections.advanced ? '' : '-rotate-90'}`} />
+                <ChevronDown className={`size-4 transition-transform ${expandedSections.advanced ? '' : '-rotate-90'}`} />
                 Advanced Settings
               </span>
             </button>
@@ -3184,11 +3198,11 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
 
   const getMessageIcon = (type: ExecutionMessage['type']) => {
     switch (type) {
-      case 'thinking': return <Brain className="w-4 h-4 text-yellow-500" />;
-      case 'tool_call': return <Terminal className="w-4 h-4 text-purple-500" />;
-      case 'handoff': return <GitBranch className="w-4 h-4 text-blue-500" />;
-      case 'error': return <AlertCircle className="w-4 h-4 text-red-500" />;
-      default: return <MessageSquare className="w-4 h-4 text-green-500" />;
+      case 'thinking': return <Brain className="size-4 text-yellow-500" />;
+      case 'tool_call': return <Terminal className="size-4 text-purple-500" />;
+      case 'handoff': return <GitBranch className="size-4 text-blue-500" />;
+      case 'error': return <AlertCircle className="size-4 text-red-500" />;
+      default: return <MessageSquare className="size-4 text-green-500" />;
     }
   };
 
@@ -3214,7 +3228,7 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
               onClick={onClose}
               className="p-1 hover:bg-muted rounded transition-colors"
             >
-              <X className="w-5 h-5" />
+              <X className="size-5" />
             </button>
           )}
         </div>
@@ -3247,7 +3261,7 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
         ))}
         {currentAgent && isExecuting && (
           <div className="flex items-center gap-2 text-primary animate-pulse">
-            <Loader2 className="w-4 h-4 animate-spin" />
+            <Loader2 className="size-4 animate-spin" />
             <span className="text-sm">{currentAgent} is processing...</span>
           </div>
         )}
@@ -3271,9 +3285,9 @@ const WorkflowExecutionPanel: React.FC<WorkflowExecutionPanelProps> = ({
             className="inline-flex items-center justify-center rounded text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4"
           >
             {isExecuting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Send className="w-4 h-4" />
+              <Send className="size-4" />
             )}
             <span className="ml-2">Send</span>
           </button>
@@ -3371,7 +3385,7 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
             <select
               value={currentWorkflowId || ''}
               onChange={(e) => setCurrentWorkflowId(e.target.value)}
-              className="flex h-10 items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+              className="flex h-10 items-center justify-between rounded border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
             >
               <option value="">Select a workflow...</option>
               {workflows.map((wf) => (
@@ -3395,7 +3409,7 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
               }`}
             >
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="size-4" />
                 Natural Language Builder
               </div>
             </button>
@@ -3408,7 +3422,7 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
               }`}
             >
               <div className="flex items-center gap-2">
-                <GitBranch className="w-4 h-4" />
+                <GitBranch className="size-4" />
                 Visual Editor
               </div>
             </button>
@@ -3422,7 +3436,7 @@ export const ROWBOAT: React.FC<ROWBOATProps> = ({
               disabled={!currentWorkflowId}
             >
               <div className="flex items-center gap-2">
-                <Play className="w-4 h-4" />
+                <Play className="size-4" />
                 Execution
               </div>
             </button>

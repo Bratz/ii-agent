@@ -65,14 +65,14 @@ export function AgentRenderer({ children }: { children?: React.ReactNode }) {
       }
     };
     
-    window.addEventListener('ag-ui-event', handleAGUIEvent);
+    window.addEventListener('ag-ui-event', handleAGUIEvent as EventListener);
     console.log('✅ Event listeners attached');
 
     // Cleanup
     return () => {
       console.log('🧹 Cleaning up AgentRenderer listeners');
       unsubscribe();
-      window.removeEventListener('ag-ui-event', handleAGUIEvent);
+      window.removeEventListener('ag-ui-event', handleAGUIEvent as EventListener);
     };
   }, []);
 

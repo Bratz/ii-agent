@@ -92,16 +92,13 @@ export function ThreadedComments({
 
     // Helper function to add reply to the correct comment
     const addReplyToComment = (comments: Comment[], commentId: string, reply: Comment): boolean => {
-      for (let i = 0; i < comments.length; i++) {
-        if (comments[i].id === commentId) {
-          if (!comments[i].replies) {
-            comments[i].replies = []
-          }
-          comments[i].replies.push(reply)
+      for (const comment of comments) {
+        if (comment.id === commentId) {
+          ;(comment.replies ??= []).push(reply)
           return true
         }
 
-        if (comments[i].replies && addReplyToComment(comments[i].replies, commentId, reply)) {
+        if (comment.replies && addReplyToComment(comment.replies, commentId, reply)) {
           return true
         }
       }

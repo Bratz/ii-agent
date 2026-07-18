@@ -2,8 +2,8 @@ export enum TAB {
   BROWSER = "browser",
   CODE = "code",
   TERMINAL = "terminal",
+  FORM = "form",
   PDF = "pdf",
-  FORM = "form",           // ← A2UI v0.9 surface tab
 }
 
 export const AVAILABLE_MODELS = [
@@ -58,21 +58,8 @@ export enum AgentEvent {
   PROMPT_GENERATED = "prompt_generated",
   AGENT_INITIALIZED = "agent_initialized",
   ROUTING_DECISION = "routing_decision",
-  // ── A2UI v0.9 ──────────────────────────────────────────────────────────
-  A2UI_SURFACE = "a2ui_surface",   // server→client: render a new surface
-  A2UI_ACTION  = "a2ui_action",    // client→server: user interacted
-  A2UI_EVAL = "a2ui_eval",
-  A2UI_SNAPSHOT_REQUEST = "a2ui_snapshot_request",
-  A2UI_SNAPSHOT_RESPONSE = "a2ui_snapshot_response",
-  // ── Command Approval (OpenClaw Gap 2) ──────────────────────────────
-  APPROVAL_REQUIRED = "approval_required",
-  APPROVAL_RESPONSE = "approval_response",
-  // ── Sub-Agent Spawning (OpenClaw sessions_spawn) ─────────────────
-  SUBAGENT_SPAWNED = "subagent_spawned",
-  SUBAGENT_COMPLETED = "subagent_completed",
-  // ── Inter-Agent Communication ───────────────────────────────────
   INTER_AGENT_MESSAGE = "inter_agent_message",
-  // ── @mention agent discovery ───────────────────────────────────
+  A2UI_SURFACE = "a2ui_surface",
   ACTIVE_SESSIONS = "active_sessions",
 }
 
@@ -96,7 +83,6 @@ export enum TOOL {
   DEEP_RESEARCH = "deep_research",
   LIST_HTML_LINKS = "list_html_links",
   RETURN_CONTROL_TO_USER = "return_control_to_user",
-  RETURN_A2UI_TO_USER = "return_a2ui_to_user",    // ← new A2UI tool
   SLIDE_DECK_INIT = "slide_deck_init",
   SLIDE_DECK_COMPLETE = "slide_deck_complete",
 
@@ -117,59 +103,17 @@ export enum TOOL {
 
   // Banking tools
   LIST_BANKING_APIS = "list_banking_apis",
-  GET_API_STRUCTURE = "get_api_structure",
+  GET_API_STRUCTURE = "get_api_structure", 
   INVOKE_BANKING_API = "invoke_banking_api",
   GENERATE_CHART = "generate_chart",
-  PREPARE_REPORT = "prepare_report",
-  GENERATE_PDF_REPORT = "generate_pdf_report",
 
-  // Pi coding agent
-  PI_CODE_EXECUTION = "pi_code_execution",
-
-  // Canvas tool
-  CANVAS = "canvas",
-
-  // Sub-agent spawning (OpenClaw sessions_spawn)
-  SPAWN_SUBAGENT = "spawn_subagent",
-  MANAGE_SUBAGENTS = "manage_subagents",
-
-  // Inter-agent messaging
+  // Inter-agent tools
   SESSIONS_SEND = "sessions_send",
   SESSIONS_HISTORY = "sessions_history",
-}
 
-// ── A2UI v0.9 types ─────────────────────────────────────────────────────────
-
-/** One A2UI v0.9 server→client message (createSurface | updateComponents | updateDataModel | deleteSurface) */
-export type A2UIMessage = Record<string, unknown>;
-
-/** Payload carried by the a2ui_surface WebSocket event */
-export interface A2UISurfacePayload {
-  messages:   A2UIMessage[];  // A2UI v0.9 JSONL messages as parsed objects
-  surface_id: string;
-  summary?:   string;         // Optional plain-text summary for the chat panel
-}
-
-/** Client→server action (button click, form submit) */
-export interface A2UIAction {
-  action_name:        string;
-  surface_id:         string;
-  source_component_id: string;
-  timestamp:          number;
-  context:            Record<string, unknown>;
-}
-
-/** Canvas eval request from agent */
-export interface A2UIEvalRequest {
-  eval_id: string;
-  surface_id: string;
-  code: string;
-}
-
-/** Canvas snapshot request from agent */
-export interface A2UISnapshotRequest {
-  snapshot_id: string;
-  surface_id: string;
+  // Sub-agent tools
+  SPAWN_SUBAGENT = "spawn_subagent",
+  MANAGE_SUBAGENTS = "manage_subagents",
 }
 
 export type ActionStep = {
@@ -210,23 +154,23 @@ export interface Message {
   action?: ActionStep;
   files?: string[]; // File names
   fileContents?: { [filename: string]: string }; // Base64 content of files
-  plan?: StepPlan; // Add this
+  plan?: StepPlan;
   metadata?: {
     model_used?: string;
     complexity_score?: number;
     routing_info?: any;
-    // Inter-agent metadata
-    sender_label?: string;
-    sender_session_id?: string;
+    // Inter-agent communication metadata
+    direction?: "inbound" | "outbound";
     target_label?: string;
     target_session_id?: string;
-    direction?: "inbound" | "outbound";  // Message direction for inter-agent chat UI
-    provenance?: string;  // "inter_session" | "subagent_completion" | "subagent_spawned"
+    sender_label?: string;
+    sender_session_id?: string;
+    provenance?: string;
+    // Sub-agent metadata
     subagent_id?: string;
-    subagent_task?: string;
     subagent_status?: string;
+    subagent_task?: string;
     subagent_depth?: number;
-    reply_text?: string;  // Reply from synchronous sessions_send (timeoutSeconds > 0)
   };
 }
 
@@ -283,7 +227,6 @@ export interface ToolSettings {
   simple_model?: string;
   complex_model?: string;
   complexity_threshold?: number;
-  ui_mode?: 'traditional' | 'agentic';
 }
 
 
@@ -304,11 +247,8 @@ export interface GoogleDocument {
   mimeType: string;
 }
 
-// ======================================================================
-// Agent Definition Types (OpenClaw-inspired, PostgreSQL-persisted)
-// ======================================================================
+// ─── Agent CRUD Types ────────────────────────────────────────────────
 
-/** Tool categories — boolean toggles for enabling tool groups */
 export type ToolCategory =
   | "deep_research"
   | "pdf"
@@ -321,7 +261,35 @@ export type ToolCategory =
   | "subagent"
   | "cron";
 
-/** Skill = instruction playbook (matches OpenClaw's SKILL.md) */
+// Extended tool config: category toggles + optional per-tool list for headless agents
+export type ToolConfig = Record<ToolCategory, boolean> & {
+  enabled_tools?: string[];
+};
+
+export interface AgentIdentity {
+  name?: string;
+  emoji?: string;
+  icon?: string;
+  avatar?: string;
+  creature?: string;
+  vibe?: string;
+}
+
+export interface RoutingConfig {
+  enabled: boolean;
+  simple_model: string;
+  complex_model: string;
+  threshold: number;
+}
+
+export interface SkillInvocationPolicy {
+  user_invocable?: boolean;
+  disable_model_invocation?: boolean;
+  command_dispatch?: string;   // "tool" for direct dispatch
+  command_tool?: string;       // target tool name
+  command_arg_mode?: string;   // "raw" | "json"
+}
+
 export interface SkillDefinition {
   id: string;
   agent_id: string;
@@ -329,6 +297,8 @@ export interface SkillDefinition {
   description?: string;
   skill_text: string;
   is_enabled: boolean;
+  metadata?: Record<string, any>;
+  invocation_policy?: SkillInvocationPolicy;
   created_at: string;
   updated_at: string;
 }
@@ -339,23 +309,6 @@ export interface CreateSkillRequest {
   skill_text: string;
 }
 
-export interface RoutingConfig {
-  enabled: boolean;
-  simple_model: string;
-  complex_model: string;
-  threshold: number;
-}
-
-/** Identity metadata (ported from OpenClaw's IDENTITY.md concept) */
-export interface AgentIdentity {
-  name?: string;       // Display name (may differ from agent.name)
-  emoji?: string;      // Signature emoji (e.g. 🏦, 🔬)
-  avatar?: string;     // URL or data URI for avatar image
-  creature?: string;   // What kind of entity (e.g. "Banking Specialist")
-  vibe?: string;       // Communication style (e.g. "Professional", "Warm")
-}
-
-/** Full agent definition (loaded from spinedb.agent + spinedb.skill) */
 export interface AgentDefinition {
   id: string;
   name: string;
@@ -364,22 +317,21 @@ export interface AgentDefinition {
   model_name: string;
   thinking_tokens: number;
   routing_config?: RoutingConfig;
-  tool_config: Record<ToolCategory, boolean>;
+  tool_config: ToolConfig;
   skills: SkillDefinition[];
   mcp_config?: MCPConfig;
-  // Identity metadata (from OpenClaw IDENTITY.md)
   identity?: AgentIdentity;
-  // Bootstrap context files
-  bootstrap_prompt_md?: string;  // BOOTSTRAP.md (ephemeral first-run onboarding)
-  bootstrap_user_md?: string;    // USER.md (human user info)
+  bootstrap_prompt_md?: string;
+  bootstrap_user_md?: string;
   onboarding_completed?: boolean;
-  // Ownership / lifecycle
   owner_id: string;
   is_active: boolean;
   created_at: string;
   updated_at: string;
-  /** Only in list view */
   skill_count?: number;
+  model?: string;
+  system_prompt?: string;
+  status?: "live" | "asleep";
 }
 
 export interface CreateAgentRequest {
@@ -389,22 +341,14 @@ export interface CreateAgentRequest {
   model_name: string;
   thinking_tokens?: number;
   routing_config?: RoutingConfig;
-  tool_config: Record<ToolCategory, boolean>;
+  tool_config: ToolConfig;
   mcp_config?: MCPConfig;
-  // Identity metadata
   identity?: AgentIdentity;
-  // Bootstrap context files
   bootstrap_prompt_md?: string;
   bootstrap_user_md?: string;
-  // Ownership
   owner_id: string;
 }
 
-// ======================================================================
-// Scheduled Task Types (P1 — OpenClaw CronJob-inspired)
-// ======================================================================
-
-/** Scheduled task definition (stored in spinedb.scheduled_task) */
 export interface ScheduledTaskDefinition {
   id: string;
   agent_id: string;
@@ -426,7 +370,6 @@ export interface ScheduledTaskDefinition {
   updated_at: string;
 }
 
-/** Request body for creating a scheduled task */
 export interface CreateScheduledTaskRequest {
   name: string;
   description?: string;
@@ -437,7 +380,6 @@ export interface CreateScheduledTaskRequest {
   delete_after_run?: boolean;
 }
 
-/** Individual execution record for a scheduled task */
 export interface ScheduledTaskRun {
   id: string;
   task_id: string;
@@ -450,13 +392,33 @@ export interface ScheduledTaskRun {
   agent_session_id?: string;
 }
 
-/** Common cron presets for the UI */
-export const CRON_PRESETS: { label: string; expression: string }[] = [
-  { label: "Every minute", expression: "* * * * *" },
-  { label: "Every 5 minutes", expression: "*/5 * * * *" },
-  { label: "Every hour", expression: "0 * * * *" },
-  { label: "Daily at 9 AM", expression: "0 9 * * *" },
-  { label: "Weekdays at 9 AM", expression: "0 9 * * 1-5" },
-  { label: "Weekly (Monday 9 AM)", expression: "0 9 * * 1" },
-  { label: "Monthly (1st at midnight)", expression: "0 0 1 * *" },
-];
+export const CRON_PRESETS = [
+  { label: "Every minute", value: "* * * * *" },
+  { label: "Every 5 minutes", value: "*/5 * * * *" },
+  { label: "Every 15 minutes", value: "*/15 * * * *" },
+  { label: "Every 30 minutes", value: "*/30 * * * *" },
+  { label: "Every hour", value: "0 * * * *" },
+  { label: "Every 6 hours", value: "0 */6 * * *" },
+  { label: "Daily at midnight", value: "0 0 * * *" },
+  { label: "Daily at 9 AM", value: "0 9 * * *" },
+  { label: "Weekdays at 9 AM", value: "0 9 * * 1-5" },
+  { label: "Weekly (Sunday midnight)", value: "0 0 * * 0" },
+  { label: "Monthly (1st at midnight)", value: "0 0 1 * *" },
+] as const;
+
+// ─── A2UI Types ─────────────────────────────────────────────────────
+export type A2UIMessage = Record<string, unknown>;
+
+export interface A2UISurfacePayload {
+  messages: A2UIMessage[];
+  surface_id: string;
+  summary?: string;
+}
+
+export interface A2UIAction {
+  action_name: string;
+  surface_id: string;
+  source_component_id: string;
+  timestamp: number;
+  context: Record<string, unknown>;
+}

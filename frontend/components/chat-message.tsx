@@ -1,8 +1,8 @@
 ﻿"use client";
 
-import { motion } from "framer-motion";
-import { Check, CircleStop, Pencil, Folder,Zap,Brain } from "lucide-react";
-import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, CircleStop, Pencil, Folder, Zap, Brain, ChevronRight } from "lucide-react";
+import { useState, useMemo } from "react";
 
 import Action from "@/components/action";
 
@@ -16,6 +16,11 @@ import { PlanDisplay } from "./plan-display";
 import { brandingConfig } from "@/config/branding";
 import { MessageContent } from "@/components/message-content";
 import { cleanContent } from '@/utils/content-cleaner';
+import ResponseHeader, { copyAsMarkdown, formatModelName } from "@/components/response-header";
+import { InterAgentThread, getThreadLength } from "@/components/inter-agent-thread";
+import { AgentActivityBar } from "@/components/agent-activity-bar";
+import { MessageFileAttachments } from "@/components/message-file-attachments";
+import { useDeviceId } from "@/hooks/use-device-id";
 // import { getCurrentUIMode } from '@/utils/ui-mode';
 
 // Add this function before the ChatMessage component
@@ -43,6 +48,73 @@ interface ChatMessageProps {
   socket?: WebSocket | null;
 }
 
+// ── Inline Thinking Block (collapsible, shown before assistant messages) ──
+function InlineThinkingBlock({ messages }: { messages: { id: string; content?: string; timestamp: number }[] }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!messages || messages.length === 0) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mb-2 ml-1"
+    >
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary border border-border hover:bg-muted/50 transition-colors group"
+        aria-label={expanded ? "Hide thinking steps" : "Show thinking steps"}
+        aria-expanded={expanded}
+      >
+        <motion.div
+          animate={{ rotate: expanded ? 90 : 0 }}
+          transition={{ duration: 0.15 }}
+        >
+          <ChevronRight className="size-3.5 text-muted-foreground/60" />
+        </motion.div>
+        <Brain className="size-3.5 text-muted-foreground/60" />
+        <span className="text-xs font-medium text-muted-foreground/60 group-hover:text-muted-foreground/80">
+          Thinking
+        </span>
+        <span className="text-xs text-muted-foreground/40">
+          {messages.length} {messages.length === 1 ? "step" : "steps"}
+        </span>
+        {!expanded && (
+          <motion.div
+            className="w-1.5 h-1.5 bg-muted-foreground/40 rounded-full"
+            animate={{ scale: [1, 1.3, 1], opacity: [0.4, 0.8, 0.4] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          />
+        )}
+      </button>
+      <AnimatePresence>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="ml-2 mt-1 pl-3 border-l-2 border-border space-y-1 max-h-[300px] overflow-y-auto scrollbar-thin">
+              {messages
+                .sort((a, b) => a.timestamp - b.timestamp)
+                .map((msg) => (
+                  <div
+                    key={msg.id}
+                    className="text-xs text-muted-foreground/60 leading-relaxed py-0.5"
+                  >
+                    {msg.content}
+                  </div>
+                ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
 const ChatMessage = ({
   messagesEndRef,
   isReplayMode,
@@ -56,7 +128,25 @@ const ChatMessage = ({
   socket,
 }: ChatMessageProps) => {
   const { state, dispatch } = useAppContext();
+  const { deviceId } = useDeviceId();
   const [collapsedPlans, setCollapsedPlans] = useState<Set<string>>(new Set());
+
+  // Derive sessionId from workspaceInfo. Path-separator-agnostic so it works
+  // for both Unix (workspace/<uuid>) and Windows (C:\...\workspace\<uuid>) —
+  // the .split("/") pattern elsewhere in the codebase silently fails on Windows.
+  const currentSessionId = useMemo(
+    () => (state.workspaceInfo ? state.workspaceInfo.split(/[\\/]/).pop() || "" : ""),
+    [state.workspaceInfo]
+  );
+
+  // Derive thinking level label from thinking_tokens setting
+  const thinkingLevel = useMemo(() => {
+    const tokens = state.toolSettings.thinking_tokens;
+    if (!tokens || tokens <= 0) return undefined;
+    if (tokens <= 5000) return "low";
+    if (tokens <= 16000) return "medium";
+    return "high";
+  }, [state.toolSettings.thinking_tokens]);
   // const isCopilot = window.location.pathname.includes('copilot');
   const isCopilot = typeof window !== 'undefined' && window.location.pathname.includes('copilot');
   // Helper function to check if a message is the latest user message
@@ -88,6 +178,48 @@ const ChatMessage = ({
     });
   };
 
+  // ── Thread grouping: group consecutive inter-agent/system_notification messages ──
+  // Each entry is either { type: "thread", messages, startIndex } or { type: "message", message, index }
+  type MessageGroup =
+    | { type: "thread"; messages: Message[]; startIndex: number }
+    | { type: "message"; message: Message; index: number };
+
+  const messageGroups = useMemo((): MessageGroup[] => {
+    const groups: MessageGroup[] = [];
+    const interAgentMsgs = state.messages.filter(m => m.role === "inter_agent" || m.role === "system_notification");
+    // Debug logging suppressed — uncomment to debug inter-agent threading:
+    // if (interAgentMsgs.length > 0) console.log("[chat-message] Found inter-agent messages:", interAgentMsgs.length);
+    let i = 0;
+    while (i < state.messages.length) {
+      const msg = state.messages[i];
+      if (msg.role === "inter_agent" || msg.role === "system_notification") {
+        const threadLen = getThreadLength(state.messages, i);
+        if (threadLen > 0) {
+          // Debug: console.log("[chat-message] Grouping thread at index", i, "length", threadLen);
+          groups.push({
+            type: "thread",
+            messages: state.messages.slice(i, i + threadLen),
+            startIndex: i,
+          });
+          i += threadLen;
+          continue;
+        }
+      }
+      groups.push({ type: "message", message: msg, index: i });
+      i++;
+    }
+    return groups;
+  }, [state.messages]);
+
+  // Check if there are any inter-agent messages for the activity bar
+  const hasInterAgentMessages = useMemo(
+    () => state.messages.some((m) => m.role === "inter_agent" || m.role === "system_notification"),
+    [state.messages]
+  );
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+  let threadCounter = 0;
+
   return (
     <div className="col-span-4">
       <motion.div
@@ -96,15 +228,45 @@ const ChatMessage = ({
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2, duration: 0.3 }}
       >
-        {state.messages.map((message, index) => (
+        {/* Agent Activity Bar — always visible, shows active agents at top */}
+        <AgentActivityBar messages={state.messages} />
+
+        {messageGroups.map((group) => {
+          // ── Inter-agent thread group ──
+          if (group.type === "thread") {
+            threadCounter++;
+            return (
+              <div key={`thread-${group.startIndex}`} className="my-3">
+                <InterAgentThread messages={group.messages} />
+              </div>
+            );
+          }
+
+          // ── Regular message ──
+          const message = group.message;
+          const index = group.index;
+
+          // Show thinking block before the LAST assistant message when thinking exists
+          const isLastAssistantMessage =
+            message.role === "assistant" &&
+            state.messages.slice(index + 1).every((m) => m.role !== "assistant");
+          const showThinkingBefore =
+            isLastAssistantMessage &&
+            state.thinkingMessages.length > 0;
+
+          return (
+          <div key={`msg-wrapper-${index}-${message.id}`}>
+          {showThinkingBefore && (
+            <InlineThinkingBlock messages={state.thinkingMessages} />
+          )}
           <motion.div
-            key={message.id || `message-${index}`}
+            key={`msg-${index}-${message.id}`}
             className={`mb-4 ${
               message.role === "user" ? "text-right" : "text-left"
             } ${message.role === "user" && !message.files && "mb-8"}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 * index, duration: 0.3 }}
+            transition={{ delay: 0.1 * Math.min(index, 5), duration: 0.3 }}
           >
             {message.files && message.files.length > 0 && (
               <div className="flex flex-col gap-2 mb-2">
@@ -157,14 +319,14 @@ const ChatMessage = ({
                           className="inline-block ml-auto bg-secondary text-secondary-foreground rounded-lg px-4 py-3 border border-border shadow-sm"
                         >
                           <div className="flex items-center gap-3">
-                            <div className="flex items-center justify-center w-12 h-12 bg-primary rounded-lg">
-                              <Folder className="size-6 text-foreground" />
+                            <div className="flex items-center justify-center w-12 h-12 bg-accent rounded-lg">
+                              <Folder className="size-6 text-accent-foreground" />
                             </div>
                             <div className="flex flex-col">
                               <span className="text-base font-medium">
                                 {folderName}
                               </span>
-                              <span className="text-left text-sm text-gray-500">
+                              <span className="text-left text-sm text-muted-foreground">
                                 {fileCount} {fileCount === 1 ? "file" : "files"}
                               </span>
                             </div>
@@ -208,7 +370,7 @@ const ChatMessage = ({
                     return (
                       <div
                         key={`${message.id}-file-${fileIndex}`}
-                        className="inline-block ml-auto bg-card text-foreground rounded-lg px-4 py-3 border border-gray-700 shadow-sm"
+                        className="inline-block ml-auto bg-card text-foreground rounded-lg px-4 py-3 border border-border shadow-sm"
                       >
                         <div className="flex items-center gap-3">
                           <div
@@ -220,7 +382,7 @@ const ChatMessage = ({
                             <span className="text-base font-medium">
                               {fileName}
                             </span>
-                            <span className="text-left text-sm text-gray-500">
+                            <span className="text-left text-sm text-muted-foreground">
                               {label}
                             </span>
                           </div>
@@ -230,6 +392,19 @@ const ChatMessage = ({
                   });
                 })()}
               </div>
+            )}
+
+            {message.role === "assistant" && message.metadata?.model_used && (
+              <ResponseHeader
+                model={message.metadata.model_used}
+                thinkingLevel={thinkingLevel}
+                onCopy={() =>
+                  copyAsMarkdown(
+                    message.content || "",
+                    formatModelName(message.metadata!.model_used!)
+                  )
+                }
+              />
             )}
 
             {message.content && (
@@ -281,7 +456,15 @@ const ChatMessage = ({
                     )}
                   </div>
                 ) : (
-                  <MessageContent isCopilot={isCopilot}>{cleanContent(message.content || '')}</MessageContent>
+                  <MessageContent isCopilot={isCopilot}>{message.content || ''}</MessageContent>
+                )}
+                {message.role === "assistant" && currentSessionId && deviceId && (
+                  <MessageFileAttachments
+                    messageText={message.content || ""}
+                    sessionId={currentSessionId}
+                    deviceId={deviceId}
+                    messageId={message.id}
+                  />
                 )}
               </motion.div>
             )}
@@ -294,9 +477,9 @@ const ChatMessage = ({
                 <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-muted/50">
                   {message.metadata.model_used.includes("Nemotron") || 
                   message.metadata.model_used === state.toolSettings.simple_model ? (
-                    <Zap className="h-3 w-3 text-warn" />
+                    <Zap className="size-3.5 text-warn" />
                   ) : (
-                    <Brain className="h-3 w-3 text-primary" />
+                    <Brain className="size-3.5 text-muted-foreground/60" />
                   )}
                   <span className="font-medium">
                     {message.metadata.model_used.split('/').pop()}
@@ -340,38 +523,50 @@ const ChatMessage = ({
               </motion.div>
             )}
           </motion.div>
-        ))}
+          </div>
+          );
+        })}
+
+        {/* Debug: log thinking messages count on every render */}
+        {/* Debug: console.log("[thinking]", state.thinkingMessages.length, state.isLoading) */}
 
         {state.isLoading && (
-          <motion.div
-            className="mb-4 text-left"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              type: "spring",
-              stiffness: 300,
-              damping: 30,
-            }}
-          >
+          <div>
+            {/* Live thinking indicator while loading */}
+            {state.thinkingMessages.length > 0 && (
+              <InlineThinkingBlock messages={state.thinkingMessages} />
+            )}
             <motion.div
-              className="inline-block p-3 text-left rounded-lg bg-muted/90 text-muted-foreground backdrop-blur-sm"
-              initial={{ scale: 0.95 }}
-              animate={{ scale: 1 }}
+              className="mb-4 text-left"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
               transition={{
                 type: "spring",
-                stiffness: 400,
-                damping: 25,
+                stiffness: 300,
+                damping: 30,
               }}
             >
-              <div className="flex items-center gap-3">
-                <div className="flex space-x-2">
-                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_0ms]" />
-                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_200ms]" />
-                <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_400ms]" />
+              <motion.div
+                className="inline-block p-3 text-left rounded-lg bg-secondary border border-border text-muted-foreground"
+                initial={{ scale: 0.95 }}
+                animate={{ scale: 1 }}
+                transition={{
+                  type: "spring",
+                  stiffness: 400,
+                  damping: 25,
+                }}
+              >
+                <div className="flex items-center gap-3">
+                  <Brain className="size-3.5 text-muted-foreground/60" />
+                  <div className="flex space-x-2">
+                  <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_0ms]" />
+                  <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_200ms]" />
+                  <div className="w-2 h-2 bg-foreground rounded-full animate-[dot-bounce_1.2s_ease-in-out_infinite_400ms]" />
+                  </div>
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
+          </div>
         )}
 
         

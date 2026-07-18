@@ -29,6 +29,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
+import { ToolCallCard, ToolResultCard } from "@/components/tool-card";
 
 /* ── Constants (matching OpenClaw) ──────────────────────────────────── */
 const TOOL_INLINE_THRESHOLD = 80;
@@ -64,6 +65,18 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
   const isShort = hasText && resultText.length <= TOOL_INLINE_THRESHOLD;
   const showCollapsed = hasText && !isShort;
   const isEmpty = isCompleted && !hasText;
+
+  /* ── Determine whether to use card components ──────────────────── */
+  const toolInputStr = useMemo(() => {
+    if (!value?.tool_input) return "";
+    try {
+      return JSON.stringify(value.tool_input);
+    } catch {
+      return String(value.tool_input);
+    }
+  }, [value?.tool_input]);
+  const useToolCallCard = toolInputStr.length > TOOL_INLINE_THRESHOLD;
+  const useToolResultCard = showCollapsed;
 
   /* ── Icon ──────────────────────────────────────────────────────────── */
   const icon = useMemo(() => {
@@ -130,13 +143,13 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         return <MessageSquare className={cn} />;
       case TOOL.SESSIONS_HISTORY:
         return <BookOpen className={cn} />;
-      default:
-        if (typeof type === "string") {
-          if (type === "pi:Read") return <BookOpen className={cn} />;
-          if (type === "pi:Grep") return <Search className={cn} />;
-          if (type === "pi:Find") return <FolderSearch className={cn} />;
-        }
+      default: {
+        const t: string = type;
+        if (t === "pi:Read") return <BookOpen className={cn} />;
+        if (t === "pi:Grep") return <Search className={cn} />;
+        if (t === "pi:Find") return <FolderSearch className={cn} />;
         return <Code className={cn} />;
+      }
     }
   }, [type]);
 
@@ -294,8 +307,8 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
       {/* ── Header: icon + label … action/status ──────────────────── */}
       <div className="flex justify-between items-center gap-2">
         {/* Title (icon + label) */}
-        <div className="inline-flex items-center gap-1.5 font-semibold text-[13px] leading-tight">
-          <span className="inline-flex items-center justify-center w-4 h-4 flex-shrink-0 text-foreground/70">
+        <div className="inline-flex items-center gap-1.5 font-semibold text-sm leading-tight">
+          <span className="inline-flex items-center justify-center size-4 flex-shrink-0 text-foreground/70">
             {icon}
           </span>
           <span>{label}</span>
@@ -305,7 +318,7 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         {isCompleted && (
           <span className="inline-flex items-center gap-1 text-xs text-success opacity-80 transition-opacity group-hover:opacity-100">
             {hasText && <span>View</span>}
-            <Check className="w-3.5 h-3.5 stroke-current fill-none stroke-[2px]" />
+            <Check className="size-3.5 stroke-current fill-none stroke-[2px]" />
           </span>
         )}
 
@@ -319,27 +332,33 @@ const Action = ({ workspaceInfo, type, value, onClick }: ActionProps) => {
         </div>
       )}
 
-      {/* ── "Completed" status text (no output) ──────────────────── */}
-      {isEmpty && (
-        <div className="text-[11px] text-muted-foreground mt-1">Completed</div>
+      {/* ── Tool call card (long input) ──────────────────────────── */}
+      {useToolCallCard && value?.tool_input && (
+        <ToolCallCard
+          toolName={label}
+          toolInput={value.tool_input as Record<string, unknown>}
+          status={isCompleted ? (hasText || isEmpty ? "completed" : "pending") : "pending"}
+        />
       )}
 
-      {/* ── Collapsed preview (long output) ──────────────────────── */}
-      {showCollapsed && (
-        <div
-          className="text-[11px] font-mono text-muted-foreground mt-2
-            px-2.5 py-2 bg-secondary rounded
-            border border-border/50
-            whitespace-pre-wrap overflow-hidden max-h-[44px] leading-[1.4]"
-        >
-          {getTruncatedPreview(resultText)}
-        </div>
+      {/* ── "Completed" status text (no output) ──────────────────── */}
+      {isEmpty && (
+        <div className="text-xs text-muted-foreground mt-1">Completed</div>
+      )}
+
+      {/* ── Tool result card (long output) ───────────────────────── */}
+      {useToolResultCard && (
+        <ToolResultCard
+          toolName={label}
+          result={resultText}
+          status="success"
+        />
       )}
 
       {/* ── Short inline output ──────────────────────────────────── */}
       {isShort && (
         <div
-          className="text-[11px] font-mono text-foreground mt-1.5
+          className="text-xs font-mono text-foreground mt-1.5
             px-2 py-1.5 bg-secondary rounded
             whitespace-pre-wrap break-words"
         >

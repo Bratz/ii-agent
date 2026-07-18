@@ -57,9 +57,9 @@ export function AccordionContent({
       </CardHeader>
       <CardContent>
         <Accordion
-          type={collapsible ? "single" : "multiple"}
-          value={openItem ? [openItem] : []}
-          onValueChange={(value) => handleValueChange(value[0] || "")}
+          type="single"
+          value={openItem ?? ""}
+          onValueChange={(value: string) => handleValueChange(value)}
           collapsible={collapsible}
           className="w-full"
         >

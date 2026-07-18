@@ -16,7 +16,7 @@ import {
   ArrowLeft, ArrowUp, FileText, Clock, FolderOpen,
   Edit3, Loader2, X, PanelRightOpen, PanelRightClose,
   Activity, BookOpen, ListTodo, BrainCircuit, Mic,
-  Bot, ShieldCheck,
+  Bot, ShieldCheck, RotateCcw,
   ChevronDown, ChevronRight, Scroll, Gavel, ArrowRightLeft, Paperclip, Pencil,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,7 @@ import WorkflowStrip, { type WorkflowNode } from "@/components/workflow-strip";
 import NotificationsBell from "@/components/notifications-bell";
 import Markdown from "@/components/markdown";
 import { escapeUnknownTags } from "@/utils/content-cleaner";
+import { generateUniqueId } from "@/utils/id-generator";
 import MarkdownEditModal from "@/components/markdown-edit-modal";
 import { ControlledApprovalDialog } from "@/components/approval-dialog";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -194,6 +195,14 @@ function OfficeChatInner() {
   // skips. Prevents duplicate bubbles when the operator types into
   // THIS page (both consumers see the same turn).
   const seenEventIdsRef = useRef<Set<number>>(new Set());
+  // "New Chat" floor: any /live event with _event_id <= floor is from
+  // before the operator hit reset and is ignored. Live tailing produces
+  // ids ABOVE the floor so new turns render normally. Survives across
+  // re-mounts via the URL hash? — no, intentionally not persisted: a
+  // refresh of /office/{slug} is "give me what's in the bus right now",
+  // which is exactly what we want after a reset.
+  const freshFloorRef = useRef<number>(0);
+  const [resettingSession, setResettingSession] = useState(false);
 
   /* ── Load office details ── */
   useEffect(() => {
@@ -316,6 +325,8 @@ function OfficeChatInner() {
         // prelude `live_subscribed`) always pass through.
         const eid = data._event_id;
         if (typeof eid === "number") {
+          // "New Chat" floor — drop replayed history from before reset.
+          if (eid <= freshFloorRef.current) return;
           if (seenEventIdsRef.current.has(eid)) return;
           seenEventIdsRef.current.add(eid);
         }
@@ -474,7 +485,7 @@ function OfficeChatInner() {
           const fname = data.filename || "file";
           const fpath = data.path || "";
           setMessages((prev) => [...prev, {
-            id: `live-file-${eid ?? Date.now()}`,
+            id: generateUniqueId("live-file"),
             role: "system",
             text: `**${data.agent_name || "agent"}** generated: [${fname}](${API_URL}${fpath})`,
             timestamp: Date.now(),
@@ -576,7 +587,7 @@ function OfficeChatInner() {
     const finalText = (attachedPreamble + (text || "(see attached)")).trim();
 
     const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: generateUniqueId("user"),
       role: "user",
       text: finalText,
       timestamp: Date.now(),
@@ -645,6 +656,9 @@ function OfficeChatInner() {
           // through /live untouched because no submit handler claims them.
           const _eid = data._event_id;
           if (typeof _eid === "number") {
+            // Same "New Chat" floor as /live — pre-reset history stays
+            // hidden even if the streaming POST flushes a stale frame.
+            if (_eid <= freshFloorRef.current) return;
             if (seenEventIdsRef.current.has(_eid)) return;
             seenEventIdsRef.current.add(_eid);
           }
@@ -779,7 +793,7 @@ function OfficeChatInner() {
             setMessages((prev) => {
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
               return [...filtered, {
-                id: `agent-${Date.now()}-${data.turn}`,
+                id: generateUniqueId("agent"),
                 role: "agent" as const,
                 text: data.text || "No response",
                 agentName: data.agent_name || "Agent",
@@ -794,7 +808,7 @@ function OfficeChatInner() {
             setMessages((prev) => {
               const filtered = prev.filter((m) => !m.id.startsWith("typing-"));
               return [...filtered, {
-                id: `err-${Date.now()}`,
+                id: generateUniqueId("err"),
                 role: "system",
                 text: `${data.agent_name}: Error \u2014 ${data.error}`,
                 timestamp: Date.now(),
@@ -810,7 +824,7 @@ function OfficeChatInner() {
               setA2uiSurfaceId(surfaceId);
               setA2uiPanelOpen(true);
               setMessages((prev) => [...prev, {
-                id: `a2ui-${Date.now()}`,
+                id: generateUniqueId("a2ui"),
                 role: "system",
                 text: `📊 **${data.agent_name}** generated dashboard: **${surfaceId}**`,
                 timestamp: Date.now(),
@@ -828,7 +842,7 @@ function OfficeChatInner() {
             const fname = data.filename || "file";
             const fpath = data.path || "";
             setMessages((prev) => [...prev, {
-              id: `file-${Date.now()}`,
+              id: generateUniqueId("file"),
               role: "system",
               text: `**${data.agent_name}** generated: [${fname}](${API_URL}${fpath})`,
               timestamp: Date.now(),
@@ -874,7 +888,7 @@ function OfficeChatInner() {
             );
             if (data.turns > 1) {
               setMessages((prev) => [...prev, {
-                id: `complete-${Date.now()}`,
+                id: generateUniqueId("complete"),
                 role: "system",
                 text: `Thread complete \u2014 ${data.turns} agents responded`,
                 timestamp: Date.now(),
@@ -887,7 +901,7 @@ function OfficeChatInner() {
             setAgentState("idle");
             notify({ type: "error", title: "Error", message: data.detail });
             setMessages((prev) => [...prev, {
-              id: `err-${Date.now()}`,
+              id: generateUniqueId("err"),
               role: "system",
               text: `Error: ${data.detail}`,
               timestamp: Date.now(),
@@ -922,7 +936,7 @@ function OfficeChatInner() {
     } catch (e) {
       setAgentState("idle");
       setMessages((prev) => [...prev, {
-        id: `err-${Date.now()}`,
+        id: generateUniqueId("err"),
         role: "system",
         text: `Error: ${e instanceof Error ? e.message : "Unknown error"}`,
         timestamp: Date.now(),
@@ -988,6 +1002,49 @@ function OfficeChatInner() {
 
   // Markdown edit modal state — opened from Charter / Board edit buttons
   const [mdEditTarget, setMdEditTarget] = useState<null | "charter" | "board">(null);
+
+  // "New Chat" — clears the visible thread AND tells each agent's
+  // pi-runner to start a fresh Pi conversation on its next spawn.
+  // See office_chat.py office_new_session() for the backend contract.
+  const handleNewSession = useCallback(async () => {
+    if (!deviceId || !slug || resettingSession) return;
+    if (!confirm(
+      "Start a fresh chat?\n\n" +
+      "This clears the visible thread and tells every agent in this " +
+      "office to forget the prior conversation. Office artifacts " +
+      "(charter, board, decisions, drops, memory) are NOT touched.\n\n" +
+      "Continue?",
+    )) return;
+    setResettingSession(true);
+    try {
+      const res = await fetch(
+        `${API_URL}/api/offices/${encodeURIComponent(deviceId)}/${encodeURIComponent(slug)}/new-session`,
+        { method: "POST" },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const floor = typeof data.floor_event_id === "number" ? data.floor_event_id : 0;
+      freshFloorRef.current = floor;
+      // Local cleanup — matches what the user expects from "New Chat":
+      setMessages([]);
+      setWorkflowChain([]);
+      setThoughtEntries([]);
+      setActiveAgent("");
+      setAgentState("idle");
+      // Drop the dedup ledger so post-reset events with low ids (rare,
+      // but possible if the bus' _next_id was below the floor for a tab
+      // that joined late) don't get mistaken for replays.
+      seenEventIdsRef.current.clear();
+      if (Array.isArray(data.agents_errors) && data.agents_errors.length > 0) {
+        console.warn("New session: some agents had errors:", data.agents_errors);
+      }
+    } catch (err) {
+      console.error("New session reset failed:", err);
+      alert("Failed to start a fresh chat. See console for details.");
+    } finally {
+      setResettingSession(false);
+    }
+  }, [deviceId, slug, resettingSession]);
 
   // Close Workbench on Esc — matches AgentForm modal UX
   useEffect(() => {
@@ -1127,6 +1184,21 @@ function OfficeChatInner() {
                 .map((m) => m.text || "")
                 .join("\n")}
             />
+
+            {/* New Chat — clears the thread AND resets every agent's Pi
+                conversation memory. See handleNewSession() for the
+                two-layer reset details. */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleNewSession}
+              disabled={resettingSession}
+              className="text-xs h-9"
+              title="Start a fresh chat (resets all agent memory in this office)"
+            >
+              <RotateCcw className={cn("size-3.5 mr-1.5", resettingSession && "animate-spin")} />
+              New Chat
+            </Button>
 
             {/* Workbench sidebar toggle. The right-side panel is the office's
                 workbench: artifacts (Files), schedule (cron jobs),
@@ -1493,9 +1565,8 @@ function OfficeChatInner() {
 
           {/* Thought Stream — bottom overlay */}
           <ThoughtStream
-            entries={thoughtEntries}
+            thoughts={thoughtEntries.length > 0 ? thoughtEntries : undefined}
             active={isProcessing}
-            maxLines={6}
           />
 
           {/* ── PDF Viewer Overlay ── */}
