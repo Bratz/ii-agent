@@ -1,7 +1,9 @@
 // agentic-ui/ag-ui-client-enhanced.ts
-import { EventEmitter } from 'events';
+// ponytail: flattened from the ag-ui-client-v2 -> enhanced inheritance chain.
+// v2's own transport (connect/reconnect/pendingRequests/messageQueue) was
+// unreachable — initialize() here never called super.initialize() — so only
+// the EventEmitter and the initialized flag survived the merge.
 import { subscribe, emit } from './ag-ui-client';
-import { AGUIClient } from './ag-ui-client-v2';
 
 declare global {
   interface Window {
@@ -9,13 +11,45 @@ declare global {
   }
 }
 
-export class AGUIClientEnhanced extends AGUIClient {
+// Simple EventEmitter implementation for browser
+class EventEmitter {
+  private events: { [key: string]: Function[] } = {};
+
+  on(event: string, listener: Function): void {
+    if (!this.events[event]) {
+      this.events[event] = [];
+    }
+    this.events[event].push(listener);
+  }
+
+  off(event: string, listener: Function): void {
+    if (!this.events[event]) return;
+    this.events[event] = this.events[event].filter(l => l !== listener);
+  }
+
+  emit(event: string, ...args: any[]): void {
+    if (!this.events[event]) return;
+    this.events[event].forEach(listener => listener(...args));
+  }
+
+  removeAllListeners(event?: string): void {
+    if (event) {
+      delete this.events[event];
+    } else {
+      this.events = {};
+    }
+  }
+}
+
+export class AGUIClientEnhanced extends EventEmitter {
   private static instance: AGUIClientEnhanced;
   private existingWs: WebSocket | null = null;
-  
+  private isInitialized = false;
+  private capabilities: Record<string, any> = {};
+
   private constructor() {
     super();
-    
+
     // Subscribe to AG-UI events from components
     subscribe((event) => {
       if (event.type === 'toolCall') {
@@ -25,11 +59,11 @@ export class AGUIClientEnhanced extends AGUIClient {
       }
     });
   }
-  
+
   static getInstance(): AGUIClientEnhanced {
     if (!AGUIClientEnhanced.instance) {
       AGUIClientEnhanced.instance = new AGUIClientEnhanced();
-      
+
       // Make available globally
       if (typeof window !== 'undefined') {
         window.aguiClient = AGUIClientEnhanced.instance;
@@ -37,49 +71,48 @@ export class AGUIClientEnhanced extends AGUIClient {
     }
     return AGUIClientEnhanced.instance;
   }
-  
-  // Override initialize to work with existing WebSocket
-  async initialize(wsUrl: string, options?: { skipHandshake?: boolean }): Promise<void> {
-    // If we already have a WebSocket from the main app, use it
+
+  public get initialized(): boolean {
+    return this.isInitialized;
+  }
+
+  public get clientCapabilities(): Record<string, any> {
+    return { ...this.capabilities };
+  }
+
+  // IMPORTANT: Never create a separate WebSocket — always wait for the
+  // shared connection from useWebSocket via onWebSocketConnected().
+  async initialize(_wsUrl?: string, _options?: { skipHandshake?: boolean }): Promise<void> {
     if (this.existingWs && this.existingWs.readyState === WebSocket.OPEN) {
-      // Use the existing WebSocket instead of creating a new one
-      (this as any).ws = this.existingWs;
-      (this as any).isInitialized = true;
+      this.isInitialized = true;
       this.emit('initialized', {});
       return;
     }
-    
-    // Otherwise, try parent implementation with skipHandshake
-    try {
-      await super.initialize(wsUrl, { skipHandshake: true, ...options });
-    } catch (error) {
-      console.warn('AG-UI initialization failed, marking as initialized anyway:', error);
-      (this as any).isInitialized = true;
-      this.emit('initialized', {});
-    }
+
+    console.log('AG-UI: Waiting for shared WebSocket from useWebSocket hook');
+    this.isInitialized = true;
+    this.emit('initialized', {});
   }
-  
+
   // Bridge methods for WebSocket integration
   onWebSocketConnected(ws: WebSocket): void {
     this.existingWs = ws;
-    (this as any).ws = ws;
-    
+
     // Mark as initialized if not already
     if (!this.initialized) {
-      (this as any).isInitialized = true;
+      this.isInitialized = true;
       this.emit('initialized', {});
     }
-    
+
     this.emit('ws-connected', ws);
   }
-  
+
   onWebSocketDisconnected(): void {
     this.existingWs = null;
-    (this as any).ws = null;
-    (this as any).isInitialized = false;
+    this.isInitialized = false;
     this.emit('ws-disconnected');
   }
-  
+
   onWebSocketMessage(data: any): void {
     // Check if this is an AG-UI component response
     if (data.type === 'AGENT_RESPONSE' && data.content?.text) {
@@ -111,57 +144,81 @@ export class AGUIClientEnhanced extends AGUIClient {
       }
     }
   }
-  
+
   setWebSocket(ws: WebSocket | null): void {
     this.existingWs = ws;
-    (this as any).ws = ws;
     this.emit('ws-set', ws);
   }
-  
-  // Override sendRequest to work with the existing WebSocket format
+
   async sendRequest(method: string, params: Record<string, any>): Promise<any> {
     // For AG-UI protocol methods, return mock responses
     if (method === 'initialize') {
-      return Promise.resolve({ 
-        capabilities: { 
-          tools: true,
-          components: true 
-        } 
-      });
+      return { capabilities: { tools: true, components: true } };
     }
-    
+
     if (method === 'tools/list') {
-      return Promise.resolve({ 
-        tools: [] 
-      });
+      return { tools: [] };
     }
-    
+
     // For tool calls, use the existing WebSocket format
     if (method === 'tools/call' && this.existingWs && this.existingWs.readyState === WebSocket.OPEN) {
       const message = {
         type: params.name,
         content: params.arguments
       };
-      
+
       this.existingWs.send(JSON.stringify(message));
-      
-      // Since the current WebSocket doesn't support request/response,
-      // just resolve immediately
-      return Promise.resolve({ success: true });
+
+      // The shared WebSocket doesn't support request/response — resolve immediately
+      return { success: true };
     }
-    
-    // For other methods, try the parent implementation
-    return super.sendRequest(method, params);
+
+    // ponytail: the old fallback queued the request into dead machinery and
+    // rejected after a guaranteed 30s timeout; failing fast is strictly better.
+    throw new Error(`AG-UI: cannot send '${method}' — shared WebSocket not connected`);
   }
-  
+
+  async listTools(): Promise<any[]> {
+    return this.sendRequest('tools/list', {});
+  }
+
+  async callTool(name: string, args: Record<string, any>): Promise<any> {
+    if (!this.isInitialized) {
+      throw new Error('Client not initialized');
+    }
+
+    try {
+      const result = await this.sendRequest('tools/call', {
+        name,
+        arguments: args
+      });
+
+      emit({
+        type: 'toolResult',
+        payload: { tool: name, result }
+      });
+
+      return result;
+    } catch (error) {
+      emit({
+        type: 'toolError',
+        payload: {
+          tool: name,
+          error: error instanceof Error ? error.message : String(error)
+        }
+      });
+      throw error;
+    }
+  }
+
   private isAGUIComponent(obj: any): boolean {
     return obj && typeof obj === 'object' && 'type' in obj && 'props' in obj;
   }
-  
+
   private async handleComponentToolCall(payload: { tool: string; args: any }) {
     try {
       const result = await this.callTool(payload.tool, payload.args);
-      
+
       emit({
         type: 'toolResult',
         payload: {
@@ -179,33 +236,18 @@ export class AGUIClientEnhanced extends AGUIClient {
       });
     }
   }
-  
+
   private handleComponentResponse(payload: any) {
     // Handle responses from components
     this.emit('component-response', payload);
   }
-  
-  // Override parent's callTool to add component notification
-  async callTool(name: string, args: Record<string, any>): Promise<any> {
-    try {
-      const result = await super.callTool(name, args);
-      
-      emit({
-        type: 'toolResult',
-        payload: { tool: name, result }
-      });
-      
-      return result;
-    } catch (error) {
-      emit({
-        type: 'toolError',
-        payload: { 
-          tool: name, 
-          error: error instanceof Error ? error.message : String(error)
-        }
-      });
-      throw error;
+
+  async close(): Promise<void> {
+    if (this.existingWs) {
+      this.existingWs.close();
+      this.existingWs = null;
     }
+    this.isInitialized = false;
   }
 }
 
