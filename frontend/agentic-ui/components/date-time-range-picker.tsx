@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { useAgentActions } from "../hooks/use-agent-actions"
 import { CalendarIcon, Clock } from "lucide-react"
-import { format } from "date-fns"
+import dayjs from "dayjs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export interface DateTimeRangePickerProps {
@@ -93,7 +93,7 @@ export function DateTimeRangePicker({
                     className={cn("justify-start text-left font-normal flex-1", !startDate && "text-muted-foreground")}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {startDate ? format(startDate, "PPP") : "Select date"}
+                    {startDate ? dayjs(startDate).format("MMMM D, YYYY") : "Select date"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0">
@@ -128,7 +128,7 @@ export function DateTimeRangePicker({
                     className={cn("justify-start text-left font-normal flex-1", !endDate && "text-muted-foreground")}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
-                    {endDate ? format(endDate, "PPP") : "Select date"}
+                    {endDate ? dayjs(endDate).format("MMMM D, YYYY") : "Select date"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0">

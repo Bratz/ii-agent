@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { cn } from "@/lib/utils"
-import { format } from "date-fns"
+import dayjs from "dayjs"
 
 export interface Message {
   id: string
@@ -30,7 +30,7 @@ export function MessageFeed({ title, description, messages, className }: Message
   // Format timestamp
   const formatTimestamp = (timestamp: string | Date) => {
     const date = typeof timestamp === "string" ? new Date(timestamp) : timestamp
-    return format(date, "h:mm a")
+    return dayjs(date).format("h:mm a")
   }
 
   // Generate initials from name

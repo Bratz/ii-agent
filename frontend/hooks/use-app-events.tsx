@@ -1,7 +1,14 @@
 "use client";
 
 import { RefObject, useRef, useEffect } from "react";
-import { cloneDeep, debounce } from "lodash";
+// ponytail: trailing-edge debounce, replaces lodash (this file was its only importer)
+function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number) {
+  let t: ReturnType<typeof setTimeout>;
+  return (...args: A) => {
+    clearTimeout(t);
+    t = setTimeout(() => fn(...args), ms);
+  };
+}
 import { toast } from "sonner";
 
 import { useAppContext } from "@/context/app-context";
@@ -614,7 +621,7 @@ export function useAppEvents({
 
       case AgentEvent.FILE_EDIT:
         const messages = [...messagesRef.current];
-        const lastMessage = cloneDeep(messages[messages.length - 1]);
+        const lastMessage = structuredClone(messages[messages.length - 1]);
 
         if (
           lastMessage?.action &&
@@ -809,7 +816,7 @@ export function useAppEvents({
             }
 
             if (matchIdx >= 0) {
-              const matched = cloneDeep(messages[matchIdx]);
+              const matched = structuredClone(messages[matchIdx]);
               matched.action!.data.result = `${data.content.result}`;
               if (
                 [
@@ -855,7 +862,7 @@ export function useAppEvents({
               });
             } else {
               // No matching tool-call found — add as new message
-              const lastMessage = cloneDeep(messages[messages.length - 1]);
+              const lastMessage = structuredClone(messages[messages.length - 1]);
               dispatch({
                 type: "ADD_MESSAGE",
                 payload: { ...lastMessage, action: data.content as ActionStep },
