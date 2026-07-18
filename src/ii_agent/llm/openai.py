@@ -1,9 +1,8 @@
 """LLM client for Anthropic models."""
 
+from tenacity import Retrying, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_random
 import json
 import os
-import random
-import time
 from typing import Any, Tuple, cast
 import openai
 import logging
@@ -202,8 +201,24 @@ class OpenAIDirectClient(LLMClient):
             openai_tools.append(openai_tool_object)
 
         response = None
-        for retry in range(self.max_retries):
-            try:
+        # ponytail: tenacity replaces the hand-rolled retry loop — same semantics:
+        # retry transport/rate-limit errors, 8-12s jittered wait, reraise last.
+        for attempt in Retrying(
+            retry=retry_if_exception_type(
+                (
+                    OpenAI_APIConnectionError,
+                    OpenAI_InternalServerError,
+                    OpenAI_RateLimitError,
+                )
+            ),
+            stop=stop_after_attempt(self.max_retries),
+            wait=wait_random(8, 12),
+            before_sleep=lambda s: print(
+                f"Retrying OpenAI request: {s.attempt_number}/{self.max_retries}"
+            ),
+            reraise=True,
+        ):
+            with attempt:
                 extra_body = {}
                 openai_max_tokens = max_tokens
                 openai_temperature = temperature
@@ -219,19 +234,6 @@ class OpenAIDirectClient(LLMClient):
                     max_tokens=openai_max_tokens,
                     extra_body=extra_body,
                 )
-                break
-            except (
-                OpenAI_APIConnectionError,
-                OpenAI_InternalServerError,
-                OpenAI_RateLimitError,
-            ) as e:
-                if retry == self.max_retries - 1:
-                    print(f"Failed OpenAI request after {retry + 1} retries")
-                    raise e
-                else:
-                    print(f"Retrying OpenAI request: {retry + 1}/{self.max_retries}")
-                    # Sleep 8-12 seconds with jitter to avoid thundering herd.
-                    time.sleep(10 * random.uniform(0.8, 1.2))
 
         # Convert messages back to internal format
         internal_messages = []

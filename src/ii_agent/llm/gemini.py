@@ -1,3 +1,4 @@
+from tenacity import Retrying, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_random
 import os
 import time
 import random
@@ -122,8 +123,20 @@ class GeminiDirectClient(LLMClient):
         else:
             raise ValueError(f"Unknown tool_choice type for Gemini: {tool_choice['type']}")
 
-        for retry in range(self.max_retries):
-            try:
+        # ponytail: tenacity replaces the hand-rolled retry loop — same semantics:
+        # retry only 503 (overloaded) / 429 (throttled), 12-18s jittered wait.
+        for attempt in Retrying(
+            retry=retry_if_exception(
+                lambda e: isinstance(e, errors.APIError) and e.code in (503, 429)
+            ),
+            stop=stop_after_attempt(self.max_retries),
+            wait=wait_random(12, 18),
+            before_sleep=lambda s: print(
+                f"Retrying Gemini request: {s.attempt_number}/{self.max_retries}"
+            ),
+            reraise=True,
+        ):
+            with attempt:
                 response = self.client.models.generate_content(
                     model=self.model_name,
                     config=types.GenerateContentConfig(
@@ -135,21 +148,6 @@ class GeminiDirectClient(LLMClient):
                         ),
                     contents=gemini_messages,
                 )
-                break
-            except errors.APIError as e:
-                # 503: The service may be temporarily overloaded or down.
-                # 429: The request was throttled.
-                if e.code in [503, 429]:
-                    if retry == self.max_retries - 1:
-                        print(f"Failed Gemini request after {retry + 1} retries")
-                        raise e
-                    else:
-                        print(f"Error: {e}")
-                        print(f"Retrying Gemini request: {retry + 1}/{self.max_retries}")
-                        # Sleep 12-18 seconds with jitter to avoid thundering herd.
-                        time.sleep(15 * random.uniform(0.8, 1.2))
-                else:
-                    raise e
 
         internal_messages = []
         if response.text:

@@ -1,7 +1,6 @@
+from tenacity import Retrying, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_random
 import os
 
-import random
-import time
 from typing import Any, Tuple, cast
 import anthropic
 from anthropic import (
@@ -231,8 +230,25 @@ class AnthropicDirectClient(LLMClient):
         else:
             extra_body = None
 
-        for retry in range(self.max_retries):
-            try:
+        # ponytail: tenacity replaces the hand-rolled retry loop — same semantics:
+        # retry transport/rate-limit errors, 12-18s jittered wait, reraise last.
+        for attempt in Retrying(
+            retry=retry_if_exception_type(
+                (
+                    AnthropicAPIConnectionError,
+                    AnthropicInternalServerError,
+                    AnthropicRateLimitError,
+                    AnthropicOverloadedError,
+                )
+            ),
+            stop=stop_after_attempt(self.max_retries),
+            wait=wait_random(12, 18),
+            before_sleep=lambda s: print(
+                f"Retrying LLM request: {s.attempt_number}/{self.max_retries}"
+            ),
+            reraise=True,
+        ):
+            with attempt:
                 response = self.client.messages.create(  # type: ignore
                     max_tokens=max_tokens,
                     messages=anthropic_messages,
@@ -244,22 +260,6 @@ class AnthropicDirectClient(LLMClient):
                     extra_headers=extra_headers,
                     extra_body=extra_body,
                 )
-                break
-            except (
-                AnthropicAPIConnectionError,
-                AnthropicInternalServerError,
-                AnthropicRateLimitError,
-                AnthropicOverloadedError,
-            ) as e:
-                if retry == self.max_retries - 1:
-                    print(f"Failed Anthropic request after {retry + 1} retries")
-                    raise e
-                else:
-                    print(f"Retrying LLM request: {retry + 1}/{self.max_retries}")
-                    # Sleep 12-18 seconds with jitter to avoid thundering herd.
-                    time.sleep(15 * random.uniform(0.8, 1.2))
-            except Exception as e:
-                raise e
 
         # Convert messages back to internal format
         internal_messages = []
