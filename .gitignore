@@ -212,3 +212,9 @@ output/
 
 # server distributions do not belong in the frontend
 frontend/components/keycloak-*/
+
+# session-local claude state & build artifacts
+.claude/worktrees/
+.claude/settings.local.json
+pi-runner/node_modules/
+pi-runner/dist/

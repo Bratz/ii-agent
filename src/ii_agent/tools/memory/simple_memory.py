@@ -1,6 +1,19 @@
-from typing import Any, Optional, Dict
+from __future__ import annotations
+
+import logging
+import uuid
+from pathlib import Path
+from typing import Any, Optional, Dict, TYPE_CHECKING
 from src.ii_agent.llm.message_history import MessageHistory
 from src.ii_agent.tools.base import LLMTool, ToolImplOutput
+
+if TYPE_CHECKING:
+    from src.ii_agent.db.memory_manager import MemoryManager
+
+logger = logging.getLogger(__name__)
+
+# Safety cap for file reads — prevents loading multi-MB scratchpads
+_MAX_FILE_CHARS = 50_000
 
 
 class SimpleMemoryTool(LLMTool):
@@ -10,6 +23,12 @@ class SimpleMemoryTool(LLMTool):
     replaced, or selectively edited using string replacement. It provides safety
     warnings when overwriting content or when edit operations would affect
     multiple occurrences.
+
+    Persistence is dual-write:
+    - **File**: ``MEMORY.md`` on disk (cross-session, human-readable, primary)
+    - **DB**: ``PgWorkingSessionState.scratchpad`` (session-scoped, web UI access)
+
+    On init, the file is the source of truth; DB is the fallback.
     """
 
     name = "simple_memory"
@@ -58,9 +77,52 @@ class SimpleMemoryTool(LLMTool):
         "required": ["action"],
     }
 
-    def __init__(self):
-        self.full_memory = ""
+    def __init__(
+        self,
+        memory_manager: Optional["MemoryManager"] = None,
+        session_id: Optional[uuid.UUID] = None,
+        memory_file: Optional[Path] = None,
+    ):
         self.compressed_memory = ""  # not doing anything with this for now
+        self._mm = memory_manager
+        self._session_id = session_id
+        self._memory_file = memory_file  # Path to MEMORY.md on disk
+
+        # Load from file first (cross-session persistent), fall back to DB
+        if self._memory_file is not None and self._memory_file.exists():
+            try:
+                self.full_memory = self._memory_file.read_text(
+                    encoding="utf-8"
+                )[:_MAX_FILE_CHARS]
+                logger.debug(
+                    "Loaded scratchpad from %s (%d chars)",
+                    self._memory_file,
+                    len(self.full_memory),
+                )
+            except OSError as e:
+                logger.warning("Failed to read MEMORY.md: %s", e)
+                self.full_memory = ""
+        elif self._mm is not None and self._session_id is not None:
+            self.full_memory = self._mm.get_scratchpad(self._session_id) or ""
+        else:
+            self.full_memory = ""
+
+    def _persist(self) -> None:
+        """Write scratchpad to MEMORY.md file AND DB (dual-write).
+
+        File is the primary store (cross-session persistent).
+        DB is the secondary store (for web UI access within a session).
+        """
+        # File persistence — cross-session (primary)
+        if self._memory_file is not None:
+            try:
+                self._memory_file.write_text(self.full_memory, encoding="utf-8")
+            except OSError as e:
+                logger.warning("Failed to write MEMORY.md: %s", e)
+
+        # DB persistence — session-scoped (secondary / web UI)
+        if self._mm is not None and self._session_id is not None:
+            self._mm.set_scratchpad(self._session_id, self.full_memory)
 
     def _read_memory(self) -> str:
         """Read the current memory contents."""
@@ -71,8 +133,10 @@ class SimpleMemoryTool(LLMTool):
         if self.full_memory:
             previous = self.full_memory
             self.full_memory = content
+            self._persist()
             return f"Warning: Overwriting existing content. Previous content was:\n{previous}\n\nMemory has been updated successfully."
         self.full_memory = content
+        self._persist()
         return "Memory updated successfully."
 
     def _edit_memory(self, old_string: str, new_string: str) -> str:
@@ -87,6 +151,7 @@ class SimpleMemoryTool(LLMTool):
             return f"Warning: Found {count} occurrences of '{old_string}'. Please confirm which occurrence to replace or use more specific context."
 
         self.full_memory = self.full_memory.replace(old_string, new_string)
+        self._persist()
         return "Edited memory: 1 occurrence replaced."
 
     def __str__(self) -> str:

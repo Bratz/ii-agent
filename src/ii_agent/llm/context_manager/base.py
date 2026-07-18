@@ -46,8 +46,19 @@ class ContextManager(ABC):
                 if isinstance(message, (TextPrompt, TextResult)):
                     total_tokens += self.token_counter.count_tokens(message.text)
                 elif isinstance(message, ToolFormattedResult):
-                    # Count truncated output if already truncated
-                    total_tokens += self.token_counter.count_tokens(message.tool_output)
+                    if isinstance(message.tool_output, list):
+                        # Browser tool result — may contain image and text items.
+                        # Count each item individually so image data is estimated correctly.
+                        for item in message.tool_output:
+                            if not isinstance(item, dict):
+                                continue
+                            if item.get("type") == "text":
+                                total_tokens += self.token_counter.count_tokens(item.get("text", ""))
+                            elif item.get("type") == "image":
+                                data = item.get("source", {}).get("data", "")
+                                total_tokens += len(data) // 3 if data else 1000
+                    else:
+                        total_tokens += self.token_counter.count_tokens(str(message.tool_output))
                 elif isinstance(message, ToolCall):
                     # Basic counting of input JSON
                     try:
@@ -59,10 +70,11 @@ class ContextManager(ABC):
                         )
                         total_tokens += 100  # Add arbitrary penalty
                 elif isinstance(message, ImageBlock):
-                    # Images are expensive - assign a reasonable token count
-                    # Typical image tokens range from 85-1700+ depending on size and detail
-                    # Using a conservative estimate of 1000 tokens per image
-                    total_tokens += 1000
+                    # Estimate tokens from actual base64 data length.
+                    # Chutes/OpenAI-compatible APIs tokenize the raw base64 string,
+                    # not vision tiles, so len(data)/3 is a close approximation.
+                    data = message.source.get("data", "") if isinstance(message.source, dict) else ""
+                    total_tokens += len(data) // 3 if data else 1000
                 elif isinstance(message, AnthropicRedactedThinkingBlock):
                     pass  # Always 0 tokens
                 elif isinstance(message, AnthropicThinkingBlock):
@@ -81,10 +93,70 @@ class ContextManager(ABC):
         """Check if truncation is needed based on the number of message lists."""
         return self.count_tokens(message_lists) > self._token_budget
 
+    def _strip_old_screenshots(
+        self, message_lists: list[list[GeneralContentBlock]]
+    ) -> list[list[GeneralContentBlock]]:
+        """Remove image data from all but the most recent browser tool result.
+
+        Screenshots in old turns serve no purpose — the LLM only needs the current
+        page state. Stripping them prevents context overflow on multi-step browser tasks.
+        """
+        # Find the last turn that contains an image (in ToolFormattedResult or ImageBlock)
+        last_image_idx = -1
+        for i, message_list in enumerate(message_lists):
+            for message in message_list:
+                if isinstance(message, ImageBlock):
+                    last_image_idx = i
+                elif isinstance(message, ToolFormattedResult) and isinstance(message.tool_output, list):
+                    if any(
+                        isinstance(item, dict) and item.get("type") == "image"
+                        for item in message.tool_output
+                    ):
+                        last_image_idx = i
+
+        # Nothing to strip, or only one image turn exists
+        if last_image_idx <= 0:
+            return message_lists
+
+        result = []
+        stripped_count = 0
+        for i, message_list in enumerate(message_lists):
+            if i == last_image_idx:
+                result.append(message_list)  # Keep most recent screenshot intact
+                continue
+            stripped_list = []
+            for message in message_list:
+                if isinstance(message, ImageBlock):
+                    stripped_count += 1
+                    continue  # Drop old standalone ImageBlocks entirely
+                if isinstance(message, ToolFormattedResult) and isinstance(message.tool_output, list):
+                    new_output = [
+                        item for item in message.tool_output
+                        if not (isinstance(item, dict) and item.get("type") == "image")
+                    ]
+                    if len(new_output) < len(message.tool_output):
+                        stripped_count += 1
+                        stripped_list.append(ToolFormattedResult(
+                            tool_call_id=message.tool_call_id,
+                            tool_name=message.tool_name,
+                            tool_output=new_output,
+                        ))
+                        continue
+                stripped_list.append(message)
+            result.append(stripped_list)
+
+        if stripped_count:
+            self.logger.info(f"Stripped screenshots from {stripped_count} old tool result(s)")
+        return result
+
     @final
     def apply_truncation_if_needed(
         self, message_lists: list[list[GeneralContentBlock]]
     ) -> list[list[GeneralContentBlock]]:
+        # Always strip old screenshots first — they are the primary source of
+        # context overflow and are not needed once the LLM has moved to a new page state.
+        message_lists = self._strip_old_screenshots(message_lists)
+
         if not self.should_truncate(message_lists):
             return message_lists
 

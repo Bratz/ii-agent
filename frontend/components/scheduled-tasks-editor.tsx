@@ -157,7 +157,7 @@ export function ScheduledTasksEditor({
   };
 
   const cronToHuman = (expr: string): string => {
-    const preset = CRON_PRESETS.find((p) => p.expression === expr);
+    const preset = CRON_PRESETS.find((p) => p.value === expr);
     if (preset) return preset.label;
     return expr;
   };
@@ -308,7 +308,7 @@ export function ScheduledTasksEditor({
                 placeholder="Task name"
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
               />
 
               {/* Description */}
@@ -318,7 +318,7 @@ export function ScheduledTasksEditor({
                 placeholder="Description (optional)"
                 className="w-full px-3 py-1.5 rounded-lg border border-border
                            bg-muted/20 text-xs text-foreground placeholder-muted-foreground/40
-                           focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
               />
 
               {/* Cron expression + presets */}
@@ -332,7 +332,7 @@ export function ScheduledTasksEditor({
                     placeholder="Cron expression (e.g. 0 9 * * 1-5)"
                     className="flex-1 px-3 py-2 rounded-lg border border-border
                                bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                               font-mono focus:outline-none focus:ring-2 focus:ring-ring
+                               font-mono focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
                                transition-colors"
                   />
                   <select
@@ -340,7 +340,7 @@ export function ScheduledTasksEditor({
                     onChange={(e) => setEditing({ ...editing, timezone: e.target.value })}
                     className="px-3 py-2 rounded-lg border border-border
                                bg-background text-xs text-foreground
-                               focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                               focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                                [&_option]:bg-background [&_option]:text-foreground"
                   >
                     {TIMEZONES.map((tz) => (
@@ -353,13 +353,13 @@ export function ScheduledTasksEditor({
                 <div className="flex gap-1.5 flex-wrap">
                   {CRON_PRESETS.map((preset) => (
                     <button
-                      key={preset.expression}
+                      key={preset.value}
                       type="button"
                       onClick={() =>
-                        setEditing({ ...editing, cron_expression: preset.expression })
+                        setEditing({ ...editing, cron_expression: preset.value })
                       }
                       className={`px-2 py-0.5 text-xs rounded border transition-colors ${
-                        editing.cron_expression === preset.expression
+                        editing.cron_expression === preset.value
                           ? "border-primary bg-primary/20 text-primary"
                           : "border-border text-muted-foreground hover:border-border hover:text-foreground"
                       }`}
@@ -378,7 +378,7 @@ export function ScheduledTasksEditor({
                 rows={5}
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                            font-mono resize-y"
               />
 

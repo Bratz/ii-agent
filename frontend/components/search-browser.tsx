@@ -27,7 +27,7 @@ const SearchBrowser = ({
         </div>
         <div className="flex-1 flex items-center">
           <div className="bg-secondary px-3 py-1.5 rounded-lg w-full flex items-center gap-2 group transition-colors">
-            <SearchIcon className="h-3.5 w-3.5 text-foreground flex-shrink-0" />
+            <SearchIcon className="size-3.5 text-foreground flex-shrink-0" />
             <span className="text-sm text-foreground truncate font-medium">
               {keyword}
             </span>

@@ -25,9 +25,11 @@ Source line refs in pre-Phase-4 ws_server.py: 3791 (chat), 4084 (approval),
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
+import time
 import uuid
 
 from datetime import datetime
@@ -515,6 +517,105 @@ async def office_approvals_list(
         })
 
 
+# Operator-driven "new session" reset for one office.
+#
+# What it does (both layers):
+#   1. Drops the office bus's backfill ring buffer so future /live
+#      subscribers don't replay this turn's events. Returns the bus' next
+#      event id as a floor; the frontend uses it to ignore any historical
+#      event whose id is <= floor.
+#   2. Deletes the .pi-session directory inside each agent's stable
+#      workspace_dir so the NEXT spawn of that agent's pi-runner starts
+#      a fresh Pi conversation (no continueRecent). Best-effort per
+#      agent — locked files / missing dirs are logged and skipped.
+#
+# Idempotent: calling twice in a row is fine. Does NOT delete the agent's
+# memory.md, drops/, charter, board, decisions, or any office artifacts.
+# Only the per-turn conversation state and the in-memory event backfill.
+
+@router.post("/api/offices/{device_id}/{office_slug}/new-session")
+async def office_new_session(
+    device_id: str,
+    office_slug: str,
+    request: Request,
+    principal: Principal = Depends(_principal_dep),
+):
+    """Reset the chat surface + Pi conversation memory for this office."""
+    from pathlib import Path
+    from src.ii_agent.server.event_bus import get_office_bus
+
+    # ── Layer 1: drop the bus backfill, capture floor event id ──
+    floor_event_id = 0
+    try:
+        bus = get_office_bus()
+        if hasattr(bus, "clear_office_buffer"):
+            floor_event_id = bus.clear_office_buffer(device_id, office_slug)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("new-session: bus clear failed (%s/%s): %s", device_id, office_slug, exc)
+
+    # ── Layer 2: walk each agent's stable workspace_dir and drop pi-session ──
+    # Roster comes from office.json; agent_ids are UUIDs.
+    agents_reset: list[str] = []
+    agent_errors: list[dict] = []
+    try:
+        office_dir = _office_path(device_id, office_slug)
+        meta_file = office_dir / "office.json"
+        if meta_file.exists():
+            with open(meta_file, "r", encoding="utf-8") as fp:
+                meta = json.load(fp)
+            roster = meta.get("agents") or []
+        else:
+            roster = []
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("new-session: failed to read office.json (%s/%s): %s", device_id, office_slug, exc)
+        roster = []
+
+    # HEADLESS_WORKSPACE_ROOT lives in headless_factory; reproduce the
+    # path here rather than importing the module (avoids circular import
+    # surface). The constant is documented to be ~/.ii-agent/headless/.
+    headless_root = Path.home() / ".ii-agent" / "headless"
+    for agent_id in roster:
+        agent_root = headless_root / str(agent_id)
+        if not agent_root.exists():
+            continue
+        # Each stable session lives in a short-hash subdirectory.
+        # Delete .pi-session inside each — pi-runner will mkdir a fresh
+        # one on the next spawn and start a new conversation.
+        try:
+            session_subdirs = [d for d in agent_root.iterdir() if d.is_dir()]
+        except Exception as exc:  # noqa: BLE001
+            agent_errors.append({"agent_id": str(agent_id), "error": f"iterdir failed: {exc}"})
+            continue
+        for sess_dir in session_subdirs:
+            pi_dir = sess_dir / ".pi-session"
+            if not pi_dir.exists():
+                continue
+            try:
+                import shutil
+                shutil.rmtree(pi_dir, ignore_errors=False)
+                logger.info("new-session: cleared %s", pi_dir)
+            except Exception as exc:  # noqa: BLE001
+                # Locked files on Windows when a pi-runner is mid-turn
+                # would land here. We swallow and move on — the agent
+                # just keeps its memory for that one stuck dir.
+                agent_errors.append({
+                    "agent_id": str(agent_id),
+                    "session_dir": sess_dir.name,
+                    "error": str(exc),
+                })
+                continue
+        if not any(e.get("agent_id") == str(agent_id) for e in agent_errors):
+            agents_reset.append(str(agent_id))
+
+    return JSONResponse({
+        "status": "ok",
+        "floor_event_id": floor_event_id,
+        "agents_reset": agents_reset,
+        "agents_errors": agent_errors,
+        "office_slug": office_slug,
+    })
+
+
 # Device-scoped variant of the approvals read API. Powers the home sidebar
 # "Approvals" view (cross-office, agent-wise rollup). Returns one flat list;
 # the frontend groups by agent_name for the rendered layout.
@@ -807,6 +908,11 @@ async def office_chat_stream(request: Request, principal: Principal = Depends(_p
             text=message or "", turn=0,
         )
 
+        # Files older than this request are prior-session leftovers in the
+        # agent's persistent reports/ dir — copying them re-floods drops/
+        # with months-old PDFs and re-fires file_generated for each.
+        _request_started_ts = time.time()
+
         for turn in range(MAX_CHAIN):
             agent_id = current_agent_def["id"]
             agent_display = current_agent_def.get("identity", {}).get("name", "") or current_agent_def.get("name", "")
@@ -1052,6 +1158,8 @@ async def office_chat_stream(request: Request, principal: Principal = Depends(_p
                         _drops_dir.mkdir(parents=True, exist_ok=True)
                         for _reports_dir in _reports_dirs:
                             for _file in _reports_dir.glob("*.*"):
+                                if _file.stat().st_mtime < _request_started_ts - 1:
+                                    continue  # pre-existing file, not this run's output
                                 _dst = _drops_dir / _file.name
                                 if _dst.exists() and _dst.stat().st_size == _file.stat().st_size:
                                     continue  # Already copied — skip duplicates
@@ -1467,6 +1575,8 @@ async def office_chat_stream(request: Request, principal: Principal = Depends(_p
                             _drops_dir = office_dir / "drops"
                             _drops_dir.mkdir(parents=True, exist_ok=True)
                             for _file in _headless_dir.glob("*.*"):
+                                if _file.stat().st_mtime < _request_started_ts - 1:
+                                    continue  # pre-existing file, not this run's output
                                 _dst = _drops_dir / _file.name
                                 if not (_dst.exists() and _dst.stat().st_size == _file.stat().st_size):
                                     _shutil.copy2(str(_file), str(_dst))

@@ -47,6 +47,9 @@ from src.ii_agent.tools.advanced_tools.audio_tool import (
 from src.ii_agent.tools.advanced_tools.video_gen_tool import VideoGenerateFromTextTool
 from src.ii_agent.tools.advanced_tools.image_gen_tool import ImageGenerateTool
 from src.ii_agent.tools.advanced_tools.pdf_tool import PdfTextExtractTool
+from src.ii_agent.tools.conversation_report_tool import PrepareReportTool
+from src.ii_agent.tools.pdf_report_tool import PdfReportTool
+
 # from src.ii_agent.tools.deep_research_tool import DeepResearchTool
 from src.ii_agent.tools.list_html_links_tool import ListHtmlLinksTool
 from datetime import datetime
@@ -76,6 +79,8 @@ def get_system_tools(
     container_id: Optional[str] = None,
     ask_user_permission: bool = False,
     tool_args: Dict[str, Any] = None,
+    memory_manager=None,
+    session_id=None,
 ) -> list[LLMTool]:
     """
     Retrieves a list of all system tools.
@@ -104,6 +109,8 @@ def get_system_tools(
         MessageTool(),
         SequentialThinkingTool(),
         ChartTool(),
+        PrepareReportTool(),
+        PdfReportTool(workspace_manager=workspace_manager),
     #     WebSearchTool(),
     #     VisitWebpageTool(),
     #     StaticDeployTool(workspace_manager=workspace_manager),
@@ -149,26 +156,26 @@ def get_system_tools(
         #         ]
         #     )
             
-        # # Browser tools
-        # if tool_args.get("browser", False):
-        #     browser = Browser()
-        #     tools.extend(
-        #         [
-        #             BrowserNavigationTool(browser=browser),
-        #             BrowserRestartTool(browser=browser),
-        #             BrowserScrollDownTool(browser=browser),
-        #             BrowserScrollUpTool(browser=browser),
-        #             BrowserViewTool(browser=browser),
-        #             BrowserWaitTool(browser=browser),
-        #             BrowserSwitchTabTool(browser=browser),
-        #             BrowserOpenNewTabTool(browser=browser),
-        #             BrowserClickTool(browser=browser),
-        #             BrowserEnterTextTool(browser=browser),
-        #             BrowserPressKeyTool(browser=browser),
-        #             BrowserGetSelectOptionsTool(browser=browser),
-        #             BrowserSelectDropdownOptionTool(browser=browser),
-        #         ]
-        #     )
+        # Browser tools
+        if tool_args.get("browser", False):
+            browser = Browser()
+            tools.extend(
+                [
+                    BrowserNavigationTool(browser=browser),
+                    BrowserRestartTool(browser=browser),
+                    BrowserScrollDownTool(browser=browser),
+                    BrowserScrollUpTool(browser=browser),
+                    BrowserViewTool(browser=browser),
+                    BrowserWaitTool(browser=browser),
+                    BrowserSwitchTabTool(browser=browser),
+                    BrowserOpenNewTabTool(browser=browser),
+                    BrowserClickTool(browser=browser),
+                    BrowserEnterTextTool(browser=browser),
+                    BrowserPressKeyTool(browser=browser),
+                    BrowserGetSelectOptionsTool(browser=browser),
+                    BrowserSelectDropdownOptionTool(browser=browser),
+                ]
+            )
 
         memory_tool = tool_args.get("memory_tool")
         if memory_tool == "compactify-memory":
@@ -176,18 +183,21 @@ def get_system_tools(
         elif memory_tool == "none":
             pass
         elif memory_tool == "simple":
-            tools.append(SimpleMemoryTool())
+            tools.append(SimpleMemoryTool(
+                memory_manager=memory_manager,
+                session_id=session_id,
+            ))
 
         if tool_args and tool_args.get("banking", False):
-        # Import here to avoid circular dependencies
+            # Import here to avoid circular dependencies
             from src.ii_agent.tools.banking_core_tools import get_banking_core_tools
-        
-              # Assume mcp_wrapper is passed in tool_args
-            mcp_wrapper = tool_args.get("mcp_wrapper")
-            if mcp_wrapper:
-                banking_tools = get_banking_core_tools(mcp_wrapper)
+            # mcp_wrapper is passed in tool_args
+            _mcp = tool_args.get("mcp_wrapper")
+            if _mcp:
+                banking_tools = get_banking_core_tools(_mcp)
                 tools.extend(banking_tools)
-        return tools
+
+    return tools  # always return — was missing when tool_args is falsy
 
 
 class AgentToolManager:
@@ -240,11 +250,11 @@ class AgentToolManager:
             message (str): The message to log
         """
         try:
-            self.logger_for_agent_logs.info(message)
-        except UnicodeEncodeError:
-            # Fallback: Remove problematic Unicode characters
+            # Remove or replace problematic Unicode characters
             safe_message = message.encode('ascii', 'replace').decode('ascii')
             self.logger_for_agent_logs.info(safe_message)
+        except Exception as e:
+            self.logger_for_agent_logs.info("[Message contains unprintable characters]")
 
     def run_tool(self, tool_params: ToolCallParameters, history: MessageHistory):
         """
@@ -256,10 +266,28 @@ class AgentToolManager:
         Returns:
             ToolResult: The result of the tool execution.
         """
-        llm_tool = self.get_tool(tool_params.tool_name)
         tool_name = tool_params.tool_name
         tool_input = tool_params.tool_input
-                    
+
+        # --- Graceful unknown-tool handling (ported from OpenClaw) ----------
+        # Instead of crashing with ValueError when the LLM hallucinates a tool
+        # name (or a skill references a non-existent tool), return a synthetic
+        # error result so the LLM can self-correct on the next turn.
+        try:
+            llm_tool = self.get_tool(tool_name)
+        except ValueError:
+            available = [t.name for t in self.get_tools()]
+            error_msg = (
+                f"ERROR: Tool '{tool_name}' does not exist. "
+                f"Available tools: {', '.join(available)}. "
+                f"Please use one of the available tools instead."
+            )
+            self.logger_for_agent_logs.warning(
+                f"Unknown tool requested: '{tool_name}' — returning synthetic error to LLM"
+            )
+            return error_msg
+        # -------------------------------------------------------------------
+
         self._safe_log_message(f"Running tool: {tool_name}")
         self._safe_log_message(f"Tool input: {tool_input}")
         result = llm_tool.run(tool_input, history)
@@ -294,33 +322,68 @@ class AgentToolManager:
         tool_name = tool_params.tool_name
         tool_input = tool_params.tool_input
         
-        # Emit tool call event
+        # Browser tool names — frontend expects the full content array for these
+        _BROWSER_TOOLS = {
+            "browser_navigation", "browser_restart", "browser_view", "browser_click",
+            "browser_enter_text", "browser_press_key", "browser_scroll_down",
+            "browser_scroll_up", "browser_wait", "browser_switch_tab",
+            "browser_open_new_tab", "browser_get_select_options",
+            "browser_select_dropdown_option",
+        }
+
+        # Emit tool call event — frontend reads tool_input (not parameters) for URL/thought
         if self.event_stream:
             await self.event_stream.emit_event(
                 EventType.TOOL_CALL,
                 {
                     "tool_name": tool_name,
-                    "parameters": tool_input,
+                    "tool_input": tool_input,   # frontend key
+                    "parameters": tool_input,   # keep for backward compat
                     "timestamp": datetime.now().isoformat()
                 }
             )
-        
+
+        # --- Graceful unknown-tool handling (async path) -------------------
         try:
-            # Get and execute tool
             llm_tool = self.get_tool(tool_name)
+        except ValueError:
+            available = [t.name for t in self.get_tools()]
+            error_msg = (
+                f"ERROR: Tool '{tool_name}' does not exist. "
+                f"Available tools: {', '.join(available)}. "
+                f"Please use one of the available tools instead."
+            )
+            self.logger_for_agent_logs.warning(
+                f"Unknown tool requested (async): '{tool_name}' — returning synthetic error to LLM"
+            )
+            if self.event_stream:
+                await self.event_stream.emit_event(
+                    EventType.TOOL_RESULT,
+                    {
+                        "tool_name": tool_name,
+                        "result": error_msg,
+                        "success": False,
+                        "timestamp": datetime.now().isoformat(),
+                    },
+                )
+            return error_msg
+        # -------------------------------------------------------------------
+
+        try:
             self._safe_log_message(f"Running tool: {tool_name}")
             self._safe_log_message(f"Tool input: {tool_input}")
-            
+
             # Execute tool
             result = llm_tool.run(tool_input, history)
-            
+
             # Log results
             tool_input_str = "\n".join([f" - {k}: {v}" for k, v in tool_input.items()])
             log_message = f"Calling tool {tool_name} with input:\n{tool_input_str}"
-            
+
             if isinstance(result, str):
                 log_message += f"\nTool output: \n{result}\n\n"
                 result_preview = result[:500] if len(result) > 500 else result
+                result_for_event = result_preview
             else:
                 result_to_log = deepcopy(result)
                 if isinstance(result_to_log, list):
@@ -329,29 +392,35 @@ class AgentToolManager:
                             result_to_log[i]["source"]["data"] = "[REDACTED]"
                 log_message += f"\nTool output: \n{result_to_log}\n\n"
                 result_preview = str(result_to_log)[:500]
-            
+                # For browser tools send the full content array so the frontend
+                # can extract the base64 screenshot and render it in the Browser tab
+                if tool_name in _BROWSER_TOOLS and isinstance(result, list):
+                    result_for_event = result  # full array: [{type:"image",...},{type:"text",...}]
+                else:
+                    result_for_event = result_preview
+
             self._safe_log_message(log_message)
-            
+
             # Emit tool result event
             if self.event_stream:
                 await self.event_stream.emit_event(
                     EventType.TOOL_RESULT,
                     {
                         "tool_name": tool_name,
-                        "result": result_preview,  # Truncated for events
+                        "result": result_for_event,
                         "success": True,
                         "timestamp": datetime.now().isoformat()
                     }
                 )
-            
+
             # Handle both ToolResult objects and tuples
             if isinstance(result, tuple):
                 tool_result, _ = result
             else:
                 tool_result = result
-                
+
             return tool_result
-            
+
         except Exception as e:
             # Emit error event
             if self.event_stream:
@@ -364,7 +433,7 @@ class AgentToolManager:
                         "timestamp": datetime.now().isoformat()
                     }
                 )
-            
+
             self.logger_for_agent_logs.error(f"Tool execution failed: {e}")
             raise
     def should_stop(self):

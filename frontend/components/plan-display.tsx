@@ -15,13 +15,13 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
   const getStepIcon = (status: PlanStep['status']) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle2 className="h-4 w-4 text-success" />;
+        return <CheckCircle2 className="size-4 text-success" />;
       case 'in-progress':
-        return <Loader2 className="h-4 w-4 text-primary animate-spin" />;
+        return <Loader2 className="size-4 text-primary animate-spin" />;
       case 'failed':
-        return <XCircle className="h-4 w-4 text-danger" />;
+        return <XCircle className="size-4 text-danger" />;
       default:
-        return <Circle className="h-4 w-4 text-muted-foreground" />;
+        return <Circle className="size-4 text-muted-foreground" />;
     }
   };
 
@@ -51,7 +51,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
         onClick={onToggle}
       >
         <div className="flex items-center gap-2">
-          <ListChecks className="h-4 w-4 text-primary" />
+          <ListChecks className="size-4 text-primary" />
           <span className="text-sm font-medium text-foreground">
             Agent Thinking ({completedCount}/{steps.length} completed)
           </span>
@@ -60,7 +60,7 @@ export function PlanDisplay({ plan, isCollapsed = false, onToggle }: PlanDisplay
           animate={{ rotate: isCollapsed ? 0 : 180 }}
           transition={{ duration: 0.2 }}
         >
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          <ChevronDown className="size-4 text-muted-foreground" />
         </motion.div>
       </div>
 

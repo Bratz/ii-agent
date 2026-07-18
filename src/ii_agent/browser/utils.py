@@ -192,7 +192,7 @@ def scale_b64_image(image_b64: str, scale_factor: float) -> str:
 
         # Convert back to base64
         buffer = BytesIO()
-        resized_image.save(buffer, format="PNG")
+        resized_image.save(buffer, format="JPEG", quality=75)
         resized_image_b64 = base64.b64encode(buffer.getvalue()).decode()
 
         return resized_image_b64

@@ -47,7 +47,7 @@ class ChutesModelRegistry:
     AVAILABLE_MODELS = {
         # Ultra Large Models
         "deepseek-v3": ModelInfo(
-            model_id="deepseek-ai/DeepSeek-V3-0324",
+            model_id="deepseek-ai/DeepSeek-V3-0324-TEE",
             name="DeepSeek V3",
             capabilities=[ModelCapability.TEXT, ModelCapability.VISION, ModelCapability.TOOL_CALLING],
             context_window=128000,
@@ -56,26 +56,10 @@ class ChutesModelRegistry:
             pricing_per_m=0.27,
             usage_7d="28.95M"
         ),
-        "nemotron-340b": ModelInfo(
-            model_id="NVIDIA/Nemotron-4-340B-Chat",
-            name="Nemotron 340B",
-            capabilities=[ModelCapability.TEXT, ModelCapability.TOOL_CALLING],
-            context_window=4096,
-            recommended_for=["research", "technical_writing", "complex_analysis", "fallback", "general_agents"],
-            cost_tier="premium",
-            pricing_per_m=0.10,
-            usage_7d="Unknown"
-        ),
+        # NOTE: NVIDIA/Nemotron-4-340B-Chat removed — no longer available on Chutes
         
         # Large Models
-        "deepseek-chat": ModelInfo(
-            model_id="deepseek-ai/DeepSeek-V3-Chat",
-            name="DeepSeek Chat",
-            capabilities=[ModelCapability.TEXT, ModelCapability.TOOL_CALLING],
-            context_window=32000,
-            recommended_for=["conversation", "general_tasks", "customer_support"],
-            cost_tier="standard"
-        ),
+        # NOTE: deepseek-ai/DeepSeek-V3-Chat removed — no longer available on Chutes
         "qwen-72b": ModelInfo(
             model_id="Qwen/Qwen3-72B-Instruct",
             name="Qwen 72B",
@@ -85,7 +69,7 @@ class ChutesModelRegistry:
             cost_tier="standard"
         ),
         "qwen-235b": ModelInfo(
-            model_id="Qwen/Qwen3-235B-A22B",
+            model_id="Qwen/Qwen3-235B-A22B-fp8-tput",
             name="Qwen 235B",
             capabilities=[ModelCapability.TEXT],
             context_window=8192,
@@ -94,14 +78,7 @@ class ChutesModelRegistry:
         ),
         
         # Vision Models
-        "llama-maverick": ModelInfo(
-            model_id="chutesai/Llama-4-Maverick-17B-128E-Instruct-FP8",
-            name="Llama Maverick Vision",
-            capabilities=[ModelCapability.TEXT, ModelCapability.VISION, ModelCapability.TOOL_CALLING],
-            context_window=128000,
-            recommended_for=["vision_tasks", "multimodal_analysis", "image_understanding"],
-            cost_tier="standard"
-        ),
+        # NOTE: chutesai/Llama-4-Maverick-17B-128E-Instruct-FP8 removed — no longer available on Chutes
         "qwen-vl": ModelInfo(
             model_id="Qwen/Qwen2.5-VL-32B-Instruct",
             name="Qwen Vision Language",
@@ -112,16 +89,8 @@ class ChutesModelRegistry:
         ),
         
         # Specialized Models
-        "deepseek-r1": ModelInfo(
-            model_id="deepseek-ai/DeepSeek-R1",
-            name="DeepSeek R1",
-            capabilities=[ModelCapability.TEXT, ModelCapability.REASONING, ModelCapability.TOOL_CALLING],
-            context_window=128000,
-            recommended_for=["complex_reasoning", "workflow_design", "copilot", "problem_solving", "math"],
-            cost_tier="economy",
-            pricing_per_m=0.27,
-            usage_7d="44.26M"
-        ),
+        # NOTE: "deepseek-r1" alias removed — was duplicate of "deepseek-r1-0528"
+        # Both pointed to deepseek-ai/DeepSeek-R1-0528, causing self-fallback loops
         "deepseek-r1-distill": ModelInfo(
             model_id="deepseek-ai/DeepSeek-R1-Distill-Llama-70B",
             name="DeepSeek R1 Distill",
@@ -167,14 +136,14 @@ class ChutesModelRegistry:
 
         # Additional DeepSeek Models (Hot - High Usage)
         "deepseek-r1-0528": ModelInfo(
-            model_id="deepseek-ai/DeepSeek-R1-0528",
+            model_id="deepseek-ai/DeepSeek-R1-0528-TEE",
             name="DeepSeek R1 0528",
             capabilities=[ModelCapability.TEXT, ModelCapability.REASONING, ModelCapability.TOOL_CALLING],
             context_window=128000,
-            recommended_for=["reasoning_agents"],
+            recommended_for=["complex_reasoning", "workflow_design", "copilot", "problem_solving", "math", "reasoning_agents"],
             cost_tier="economy",
             pricing_per_m=0.27,
-            usage_7d="4.31M"
+            usage_7d="44.26M"
         ),
         "deepseek-v3-base": ModelInfo(
             model_id="deepseek-ai/DeepSeek-V3",
@@ -300,46 +269,46 @@ class ChutesModelRegistry:
         ),
     }
     
-    # Role-based model recommendations
+    # Role-based model recommendations (only working Chutes models)
     ROLE_MODEL_MAPPING = {
-        "researcher": "nemotron-340b",
-        "analyzer": "deepseek-chat",
+        "researcher": "deepseek-v3",
+        "analyzer": "deepseek-v3",
         "writer": "qwen-72b",
         "coder": "deepseek-v3",
-        "vision_analyst": "llama-maverick",
-        "conversationalist": "deepseek-chat",
+        "vision_analyst": "qwen-vl",
+        "conversationalist": "deepseek-v3",
         "reviewer": "claude-opus-4",
         "fast_responder": "deepseek-r1-distill",
         "document_processor": "gemini-2.5-pro"
     }
     
-    # Workflow-specific configurations
+    # Workflow-specific configurations (only working Chutes models)
     WORKFLOW_CONFIGS = {
         "research_workflow": {
-            "researcher": "nemotron-340b",
-            "analyzer": "deepseek-chat",
+            "researcher": "deepseek-v3",
+            "analyzer": "deepseek-v3",
             "writer": "qwen-72b",
             "reviewer": "claude-opus-4"
         },
         "code_generation": {
             "architect": "deepseek-v3",
             "coder": "deepseek-v3",
-            "tester": "deepseek-chat",
+            "tester": "qwen-72b",
             "documenter": "qwen-72b"
         },
         "vision_analysis": {
-            "image_analyst": "llama-maverick",
+            "image_analyst": "qwen-vl",
             "caption_writer": "qwen-vl",
-            "report_generator": "deepseek-chat"
+            "report_generator": "deepseek-v3"
         },
         "customer_support": {
-            "intake": "deepseek-chat",
+            "intake": "deepseek-v3",
             "specialist": "deepseek-v3",
             "resolution": "qwen-72b"
         },
         "document_processing": {
             "reader": "gemini-2.5-pro",
-            "summarizer": "deepseek-chat",
+            "summarizer": "deepseek-v3",
             "analyzer": "deepseek-v3"
         }
     }
@@ -366,6 +335,9 @@ class ChutesModelRegistry:
         # Score each potential fallback model
         for key, info in cls.AVAILABLE_MODELS.items():
             if key == primary_model_key:
+                continue
+            # Skip models with same model_id as primary (prevents self-fallback loops)
+            if info.model_id == primary_info.model_id:
                 continue
             
             score = 0
@@ -474,12 +446,12 @@ class ChutesModelRegistry:
     @classmethod
     def get_default_fallback_chain(cls) -> List[str]:
         """Get a default fallback chain for general use"""
-        # Return a curated list of reliable models across different tiers
+        # Return a curated list of reliable, working Chutes models across different tiers
         return [
             cls.AVAILABLE_MODELS["deepseek-v3"].model_id,         # Premium, high capability
-            cls.AVAILABLE_MODELS["deepseek-chat"].model_id,       # Standard, good general model
-            cls.AVAILABLE_MODELS["qwen-72b"].model_id,           # Standard, text specialist
-            cls.AVAILABLE_MODELS["deepseek-r1-distill"].model_id, # Economy, fast
+            cls.AVAILABLE_MODELS["deepseek-r1-0528"].model_id,    # Economy, reasoning
+            cls.AVAILABLE_MODELS["qwen-72b"].model_id,            # Standard, text specialist
+            cls.AVAILABLE_MODELS["qwen-235b"].model_id,           # Premium, large
             cls.AVAILABLE_MODELS["glm-z1"].model_id               # Economy, general purpose
         ]
 
@@ -657,7 +629,7 @@ class ChutesModelRegistry:
         """Get recommended model ID for a specific agent role"""
         model_key = cls.ROLE_MODEL_MAPPING.get(role, "deepseek-v3")
         model_info = cls.AVAILABLE_MODELS.get(model_key)
-        return model_info.model_id if model_info else "deepseek-ai/DeepSeek-V3-0324"
+        return model_info.model_id if model_info else "deepseek-ai/DeepSeek-V3-0324-TEE"
     
     @classmethod
     def get_models_by_capability_enum(cls, capability: ModelCapability) -> List[str]:

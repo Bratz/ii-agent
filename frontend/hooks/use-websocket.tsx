@@ -9,6 +9,13 @@ interface WebSocketMessageContent {
   [key: string]: unknown;
 }
 
+// ── Module-level singleton to prevent duplicate WebSocket connections ──
+// This ensures only ONE WebSocket exists per browser tab, regardless of
+// how many times useWebSocket() is called or React StrictMode double-mounts.
+let _globalWs: WebSocket | null = null;
+let _globalWsDeviceId: string | null = null;
+let _globalWsConnecting = false;
+
 export function useWebSocket(
   deviceId: string,
   isReplayMode: boolean,
@@ -23,13 +30,18 @@ export function useWebSocket(
 ) {
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const { dispatch } = useAppContext();
-  
+
+  // Use a ref for the WebSocket so cleanup always sees the current instance
+  const wsRef = useRef<WebSocket | null>(null);
+  // Use a ref for handleEvent so the WS callbacks always call the latest version
+  const handleEventRef = useRef(handleEvent);
+  handleEventRef.current = handleEvent;
+
   // Use ReturnType for browser timer
   const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectAttemptsRef = useRef(0);
-  const isConnectingRef = useRef(false);
   const isMountedRef = useRef(true);
-  
+
   const maxReconnectAttempts = 5;
 
   const connectWebSocket = useCallback(() => {
@@ -37,13 +49,29 @@ export function useWebSocket(
     if (!deviceId) {
       return;
     }
-    // Prevent multiple simultaneous connections
-    if (isConnectingRef.current || socket?.readyState === WebSocket.OPEN) {
+
+    // ── Singleton guard: reuse existing global connection if valid ──
+    if (
+      _globalWs &&
+      (_globalWs.readyState === WebSocket.OPEN || _globalWs.readyState === WebSocket.CONNECTING) &&
+      _globalWsDeviceId === deviceId
+    ) {
+      // Already have a good connection for this device — just adopt it
+      if (wsRef.current !== _globalWs) {
+        wsRef.current = _globalWs;
+        setSocket(_globalWs);
+      }
       return;
     }
-    
-    isConnectingRef.current = true;
-    
+
+    // Prevent multiple simultaneous connection attempts
+    if (_globalWsConnecting) {
+      return;
+    }
+
+    _globalWsConnecting = true;
+    _globalWsDeviceId = deviceId;
+
     dispatch({
       type: "SET_WS_CONNECTION_STATE",
       payload: WebSocketConnectionState.CONNECTING,
@@ -53,28 +81,35 @@ export function useWebSocket(
       .split('; ')
       .find(row => row.startsWith('auth-token='))
       ?.split('=')[1];
-      
-    const params = new URLSearchParams({ 
+
+    const params = new URLSearchParams({
       device_id: deviceId,
       ...(token && { auth_token: token })
     });
-    
+
     const ws = new WebSocket(
       `${process.env.NEXT_PUBLIC_API_URL}/ws?${params.toString()}`
     );
 
+    // Store in module-level singleton immediately
+    _globalWs = ws;
+    wsRef.current = ws;
+
     ws.onopen = () => {
-      if (!isMountedRef.current) return;
-      
+      if (!isMountedRef.current) {
+        ws.close();
+        return;
+      }
+
       console.log("WebSocket connection established");
-      isConnectingRef.current = false;
+      _globalWsConnecting = false;
       reconnectAttemptsRef.current = 0;
-      
+
       dispatch({
         type: "SET_WS_CONNECTION_STATE",
         payload: WebSocketConnectionState.CONNECTED,
       });
-      
+
       // Request workspace info
       ws.send(
         JSON.stringify({
@@ -82,7 +117,7 @@ export function useWebSocket(
           content: {},
         })
       );
-      
+
       // Notify AG-UI client if it exists
       if (typeof window !== 'undefined' && window.aguiClient) {
         window.aguiClient.onWebSocketConnected(ws);
@@ -91,21 +126,29 @@ export function useWebSocket(
 
     ws.onmessage = (event) => {
       if (!isMountedRef.current) return;
-      
+
       try {
         const data = JSON.parse(event.data);
+
+        // Handle reauth_required from backend (OAuth token expired)
+        if (data.type === "reauth_required") {
+          console.warn("[WS] OAuth re-authentication required:", data.message);
+          // Dispatch custom event so any UI component can show a banner/toast
+          window.dispatchEvent(new CustomEvent("reauth_required", { detail: data }));
+          return;
+        }
 
         // Debug: log A2UI events at WebSocket level
         if (data.type === "a2ui_surface") {
           console.log("[WS] Received a2ui_surface event:", JSON.stringify(data).slice(0, 500));
         }
 
-        // Always handle the event through the normal flow
-        handleEvent({
+        // Always handle the event through the normal flow (use ref for latest handler)
+        handleEventRef.current({
           ...data,
           id: data.id || generateUniqueId(data.type)
         });
-        
+
         // Also notify AG-UI client if it's interested
         if (typeof window !== 'undefined' && window.aguiClient) {
           window.aguiClient.onWebSocketMessage(data);
@@ -117,8 +160,9 @@ export function useWebSocket(
 
     ws.onerror = (error) => {
       if (!isMountedRef.current) return;
-      
+
       console.error("WebSocket error:", error);
+      _globalWsConnecting = false;
       dispatch({
         type: "SET_WS_CONNECTION_STATE",
         payload: WebSocketConnectionState.DISCONNECTED,
@@ -126,28 +170,36 @@ export function useWebSocket(
     };
 
     ws.onclose = () => {
+      _globalWsConnecting = false;
+
+      // Clear the global singleton since this connection is dead
+      if (_globalWs === ws) {
+        _globalWs = null;
+        _globalWsDeviceId = null;
+      }
+
       if (!isMountedRef.current) return;
-      
+
       console.log("WebSocket connection closed");
-      isConnectingRef.current = false;
-      
+
       dispatch({
         type: "SET_WS_CONNECTION_STATE",
         payload: WebSocketConnectionState.DISCONNECTED,
       });
-      
+
+      wsRef.current = null;
       setSocket(null);
-      
+
       // Notify AG-UI client
       if (typeof window !== 'undefined' && window.aguiClient) {
         window.aguiClient.onWebSocketDisconnected();
       }
-      
+
       // Attempt reconnection with exponential backoff
       if (!isReplayMode && reconnectAttemptsRef.current < maxReconnectAttempts) {
         const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
         reconnectAttemptsRef.current++;
-        
+
         console.log(`Attempting reconnection ${reconnectAttemptsRef.current}/${maxReconnectAttempts} in ${delay}ms`);
         reconnectTimeoutRef.current = setTimeout(() => {
           if (isMountedRef.current) {
@@ -158,45 +210,57 @@ export function useWebSocket(
     };
 
     setSocket(ws);
-  }, [deviceId, dispatch, handleEvent, isReplayMode]);
+  }, [deviceId, dispatch, isReplayMode]);
+  // Note: handleEvent removed from deps — we use handleEventRef instead
+  // to avoid recreating connectWebSocket on every render.
 
   const sendMessage = useCallback((payload: {
     type: string;
     content: WebSocketMessageContent;
   }) => {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
+    const currentWs = wsRef.current;
+    if (!currentWs || currentWs.readyState !== WebSocket.OPEN) {
       toast.error("WebSocket connection is not open. Please try again.");
       return false;
     }
-    
+
     // Add unique ID to all messages
     const messageWithId = {
       ...payload,
       id: generateUniqueId(payload.type),
     };
-    
-    socket.send(JSON.stringify(messageWithId));
+
+    currentWs.send(JSON.stringify(messageWithId));
     return true;
-  }, [socket]);
+  }, []);
+  // sendMessage uses wsRef (always current) so no state deps needed.
 
   // Initial connection
   useEffect(() => {
     isMountedRef.current = true;
-    
+
     if (!isReplayMode) {
       connectWebSocket();
     }
 
     return () => {
       isMountedRef.current = false;
-      
+
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current);
       }
-      
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.close();
+
+      // Close the actual WebSocket via ref (not stale state)
+      const ws = wsRef.current;
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
       }
+      wsRef.current = null;
+
+      // Clear global singleton on unmount so a fresh mount can reconnect
+      _globalWs = null;
+      _globalWsDeviceId = null;
+      _globalWsConnecting = false;
     };
   }, []); // Empty dependency array - connect only once on mount
 
@@ -207,9 +271,9 @@ export function useWebSocket(
     }
   }, [socket]);
 
-  return { 
-    socket, 
+  return {
+    socket,
     sendMessage,
-    isConnected: socket?.readyState === WebSocket.OPEN 
+    isConnected: socket?.readyState === WebSocket.OPEN
   };
 }

@@ -31,6 +31,13 @@ class ToolMetadata:
     operation_id: Optional[str] = None
     parameters: List[Dict[str, Any]] = field(default_factory=list)
     examples: Dict[str, Any] = field(default_factory=dict)
+    # Backend routing -- which backend service this tool talks to.
+    # Drives `invoke_banking_api` dispatch. Defaults to bancs-core for
+    # backwards compatibility (every legacy tool lives there).
+    backend: str = "bancs-core"
+    # Optional explicit base URL (mostly informational; the actual
+    # base URL is held by the MCP server side, this is for display).
+    base_url: Optional[str] = None
     
     def validate_parameters(self, parameters: Dict[str, Any]) -> bool:
         """

@@ -72,6 +72,11 @@ class BrowserConfig:
             detector: Optional[Detector] = None
                     Detector instance for CV element detection. If None, CV detection is disabled.
 
+            profile_name: Optional[str] = None
+                    If set, launches a persistent context using the named profile's
+                    user-data-dir. If unset, preserves the existing ephemeral-context
+                    behavior. Cannot be combined with cdp_url.
+
     """
 
     cdp_url: Optional[str] = None
@@ -80,6 +85,7 @@ class BrowserConfig:
     )
     storage_state: Optional[StorageState] = None
     detector: Optional[Detector] = None
+    profile_name: Optional[str] = None
 
 
 class Browser:
@@ -91,6 +97,10 @@ class Browser:
         self, config: BrowserConfig = BrowserConfig(), close_context: bool = True
     ):
         logger.debug("Initializing browser")
+        if config.cdp_url and config.profile_name:
+            raise ValueError(
+                "BrowserConfig: cdp_url and profile_name are mutually exclusive"
+            )
         self.config = config
         self.close_context = close_context
         # Playwright-related attributes
@@ -137,8 +147,11 @@ class Browser:
         if self.playwright is None:
             self.playwright = await async_playwright().start()
 
-        # Initialize browser if needed
-        if self.playwright_browser is None:
+        # Initialize browser if needed.
+        # Branch order: cdp_url (remote) -> profile_name (persistent) -> default (ephemeral).
+        # The persistent branch creates self.context directly via launch_persistent_context
+        # and leaves self.playwright_browser as None — that is intentional.
+        if self.playwright_browser is None and self.context is None:
             if self.config.cdp_url:
                 logger.info(
                     f"Connecting to remote browser via CDP {self.config.cdp_url}"
@@ -164,10 +177,26 @@ class Browser:
                 logger.info(
                     f"Connected to remote browser via CDP {self.config.cdp_url}"
                 )
-            else:
-                logger.info("Launching new browser instance")
-                self.playwright_browser = await self.playwright.chromium.launch(
-                    headless=False,
+            elif self.config.profile_name:
+                # Persistent profile: single call produces BrowserContext directly.
+                from src.ii_agent.browser import profiles as profile_registry
+
+                profile = profile_registry.get(self.config.profile_name)
+                logger.info(
+                    f"Launching persistent browser context for profile "
+                    f"{profile.name!r} at {profile.user_data_dir}"
+                )
+                self.context = await self.playwright.chromium.launch_persistent_context(
+                    user_data_dir=str(profile.user_data_dir),
+                    headless=True,
+                    viewport=self.config.viewport_size,
+                    # NOTE: no user_agent override here — must match what the
+                    # login helper sees, or the server invalidates the session
+                    # (banking apps like BaNCS bind session cookies to UA).
+                    # Chromium will use its native UA, same as the login helper.
+                    java_script_enabled=True,
+                    bypass_csp=True,
+                    ignore_https_errors=True,
                     args=[
                         "--no-sandbox",
                         "--disable-blink-features=AutomationControlled",
@@ -175,6 +204,101 @@ class Browser:
                         "--disable-site-isolation-trials",
                         "--disable-features=IsolateOrigins,site-per-process",
                         f"--window-size={self.config.viewport_size['width']},{self.config.viewport_size['height']}",
+                        "--disable-gpu",
+                        "--disable-software-rasterizer",
+                        "--disable-dev-shm-usage",
+                        "--hide-scrollbars",
+                        "--mute-audio",
+                        "--force-device-scale-factor=1",
+                    ],
+                )
+                # launch_persistent_context already returns a live BrowserContext;
+                # apply anti-detection once here since the generic block below is
+                # skipped when self.context is already set.
+                await self._apply_anti_detection_scripts()
+
+                # Re-inject storage_state if the login helper saved one. Banking
+                # apps (like TCS BaNCS) issue pure session cookies that die on
+                # context close; the login helper captures them via
+                # `context.storage_state(path=...)` and we replay here so the
+                # fresh context appears authenticated.
+                #
+                # BaNCS also stores auth-adjacent state in localStorage (keys
+                # like `customerListTableModel` get populated on the logged-in
+                # home page), so cookies alone aren't enough — we replay
+                # localStorage too, which requires loading each origin once
+                # so Playwright has a document at that origin to write to.
+                _state_path = profile.user_data_dir.parent / "storage_state.json"
+                if _state_path.exists():
+                    try:
+                        import json as _json
+                        _data = _json.loads(_state_path.read_text(encoding="utf-8"))
+                        _cookies = _data.get("cookies") or []
+                        if _cookies:
+                            await self.context.add_cookies(_cookies)
+                            logger.info(
+                                f"Restored {len(_cookies)} cookies from "
+                                f"{_state_path.name} for profile {profile.name!r}"
+                            )
+                        _origins = _data.get("origins") or []
+                        if _origins:
+                            _replay_page = await self.context.new_page()
+                            try:
+                                for _origin_entry in _origins:
+                                    _origin = _origin_entry.get("origin")
+                                    _local = _origin_entry.get("localStorage") or []
+                                    if not _origin or not _local:
+                                        continue
+                                    # Visit the origin so page.evaluate has a
+                                    # same-origin document context for localStorage.
+                                    try:
+                                        await _replay_page.goto(
+                                            _origin, wait_until="domcontentloaded", timeout=15000
+                                        )
+                                    except Exception as _ge:
+                                        logger.warning(
+                                            f"Could not visit {_origin} to replay localStorage: {_ge}"
+                                        )
+                                        continue
+                                    await _replay_page.evaluate(
+                                        """(items) => {
+                                            for (const it of items) {
+                                                try { localStorage.setItem(it.name, it.value); } catch (e) {}
+                                            }
+                                        }""",
+                                        _local,
+                                    )
+                                    logger.info(
+                                        f"Restored {len(_local)} localStorage keys for {_origin}"
+                                    )
+                            finally:
+                                try:
+                                    await _replay_page.close()
+                                except Exception:
+                                    pass
+                    except Exception as _e:
+                        logger.warning(
+                            f"Could not restore storage_state for "
+                            f"{profile.name!r}: {_e}"
+                        )
+            else:
+                logger.info("Launching new browser instance")
+                self.playwright_browser = await self.playwright.chromium.launch(
+                    headless=True,
+                    args=[
+                        "--no-sandbox",
+                        "--disable-blink-features=AutomationControlled",
+                        "--disable-web-security",
+                        "--disable-site-isolation-trials",
+                        "--disable-features=IsolateOrigins,site-per-process",
+                        f"--window-size={self.config.viewport_size['width']},{self.config.viewport_size['height']}",
+                        # Required for headless screenshot capture on Windows / GPU-less environments
+                        "--disable-gpu",
+                        "--disable-software-rasterizer",
+                        "--disable-dev-shm-usage",
+                        "--hide-scrollbars",
+                        "--mute-audio",
+                        "--force-device-scale-factor=1",
                     ],
                 )
 
@@ -281,7 +405,10 @@ class Browser:
             # Close CDP session if exists
             self._cdp_session = None
 
-            # Close context
+            # Close context.
+            # In the persistent-profile branch, self.context was produced by
+            # launch_persistent_context (so self.playwright_browser is None);
+            # closing the context here is what tears down the underlying browser.
             if self.context:
                 try:
                     await self.context.close()
@@ -289,7 +416,7 @@ class Browser:
                     logger.debug(f"Failed to close context: {e}")
                 self.context = None
 
-            # Close browser
+            # Close browser (ephemeral / CDP paths only)
             if self.playwright_browser:
                 try:
                     await self.playwright_browser.close()
@@ -524,8 +651,9 @@ class Browser:
         # Use cached CDP session instead of creating a new one each time
         cdp_session = await self.get_cdp_session()
         screenshot_params = {
-            "format": "png",
-            "fromSurface": False,
+            "format": "jpeg",
+            "quality": 75,              # JPEG quality (75 = good quality, ~5-10x smaller than PNG)
+            "fromSurface": True,        # Must be True in headless mode (no real display surface)
             "captureBeyondViewport": False,
         }
 

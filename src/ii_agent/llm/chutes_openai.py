@@ -69,7 +69,7 @@ class ChutesOpenAIClient(LLMClient):
             api_key=api_key,
             base_url="https://llm.chutes.ai/v1",
             max_retries=1,
-            timeout=60 * 5,
+            timeout=60 * 5,  # 2 minutes - R1 models are slow but 5min was excessive
         )
         self.model_name = model_name
         self.max_retries = max_retries
@@ -84,16 +84,7 @@ class ChutesOpenAIClient(LLMClient):
         # Default fallback models for different scenarios
         if fallback_models is None:
             self.fallback_models = [
-                "NVIDIA/Nemotron-4-340B-Chat",  # Ultra large
-                "deepseek-ai/DeepSeek-V3-Chat",  # Large
-                "Qwen/Qwen3-72B-Instruct",  # Large
-                "chutesai/Llama-4-Maverick-17B-128E-Instruct-FP8",  # Vision capable
-                "Qwen/Qwen2.5-VL-32B-Instruct",  # Vision capable
-                "deepseek-ai/DeepSeek-R1",  # Text only
-                "claude-opus-4-0",  # Opus 4
-                "google/gemini-2.5-pro-preview", # New
-                "openai/gpt-4.1", # New
-                "google/gemini-2.5-flash-preview-05-20:thinking", # New
+                "Qwen/Qwen3-235B-A22B-Thinking-2507",  # Best open-source reasoning + tool calling
             ]
         else:
             self.fallback_models = fallback_models
@@ -165,6 +156,136 @@ class ChutesOpenAIClient(LLMClient):
         # Add jitter to avoid thundering herd
         jitter = random.uniform(0.8, 1.2)
         return delay * jitter
+
+    # ── DeepSeek raw tool-token parsing ──────────────────────────────────
+    # DeepSeek V3 sometimes emits its internal tool-calling format as plain
+    # text when the serving API doesn't intercept the special tokens:
+    #   <｜tool▁calls▁begin｜><｜tool▁call▁begin｜>function<｜tool▁sep｜>tool_name
+    #   ```json\n{...}\n```<｜tool▁call▁end｜><｜tool▁calls▁end｜>
+    # The tokens use full-width Unicode (｜ = U+FF5C, ▁ = U+2581).
+
+    _RAW_TOOL_TOKEN_MARKER = "\uff5ctool\u2581call"  # ｜tool▁call — no space, appears in all variants
+
+    def _contains_raw_tool_tokens(self, content: str) -> bool:
+        """Return True if content contains DeepSeek raw tool-call tokens."""
+        return self._RAW_TOOL_TOKEN_MARKER in content.lower()
+
+    def _parse_raw_tool_tokens(self, content: str, tools: list) -> list:
+        """Parse DeepSeek V3 raw tool-call tokens into ToolCall objects."""
+        import re
+
+        results = []
+        valid_tool_names = {tool.name for tool in tools} if tools else set()
+
+        # Pattern: <｜tool▁call▁begin｜>function<｜tool▁sep｜>TOOL_NAME\n```json\n{JSON}\n```<｜tool▁call▁end｜>
+        # Allow flexible whitespace and optional code-fence markers.
+        # IMPORTANT: No spaces between ｜ and token words — they are contiguous.
+        pattern = (
+            r'<\uff5ctool\u2581call\u2581begin\uff5c>'       # <｜tool▁call▁begin｜>
+            r'\s*function\s*'
+            r'<\uff5ctool\u2581sep\uff5c>'                    # <｜tool▁sep｜>
+            r'\s*(\S+)\s*'                                    # tool name (group 1)
+            r'(?:```(?:json)?\s*)?'                           # optional code fence
+            r'(\{.*?\})'                                      # JSON body (group 2)
+            r'(?:\s*```)?'                                    # optional closing fence
+            r'\s*(?:<\uff5ctool\u2581call\u2581end\uff5c>)?'  # optional end token
+        )
+
+        for match in re.finditer(pattern, content, re.DOTALL):
+            tool_name = match.group(1).strip()
+            json_str = match.group(2).strip()
+
+            if valid_tool_names and tool_name not in valid_tool_names:
+                logging.warning(f"[CHUTES] Raw-token tool '{tool_name}' not in valid tools {valid_tool_names}, skipping")
+                continue
+
+            try:
+                tool_input = json.loads(json_str)
+            except json.JSONDecodeError as e:
+                logging.warning(f"[CHUTES] Failed to parse raw-token JSON for '{tool_name}': {e}")
+                logging.warning(f"[CHUTES] JSON excerpt: {json_str[:300]}")
+                continue
+
+            tool_input = recursively_remove_invoke_tag(tool_input)
+
+            results.append(
+                ToolCall(
+                    tool_call_id=f"raw_{tool_name}_{int(time.time() * 1000)}",
+                    tool_name=tool_name,
+                    tool_input=tool_input,
+                )
+            )
+            logging.info(f"[CHUTES] Parsed raw-token tool call: {tool_name} → {tool_input}")
+
+        return results
+
+    # ── Tool-schema normalisation (ported from OpenClaw) ────────────
+    # OpenClaw's pi-tools.schema.ts normalises JSON-Schema tool
+    # definitions per provider — stripping keywords that Gemini, xAI,
+    # and some OpenAI-compatible proxies reject.  We apply a simpler
+    # version here to ensure clean schemas for Chutes.
+
+    # Keywords stripped by OpenClaw for Gemini compatibility
+    _UNSUPPORTED_SCHEMA_KEYS = frozenset({
+        "$schema", "patternProperties", "$ref", "$defs",
+        "definitions", "if", "then", "else", "not",
+        "dependentSchemas", "dependentRequired",
+        # xAI/Grok also strips these validation keywords:
+        "minLength", "maxLength", "minItems", "maxItems",
+        "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+        "multipleOf", "pattern", "format", "uniqueItems",
+    })
+
+    def _normalise_tool_schema(self, schema: dict) -> dict:
+        """Normalise a JSON-Schema dict for Chutes API compatibility.
+
+        - Ensures top-level ``type: "object"`` exists
+        - Strips unsupported keywords (matching OpenClaw's Gemini/xAI scrub)
+        - Recursively cleans nested property schemas
+        - Flattens simple ``anyOf`` / ``oneOf`` unions into a single object
+        """
+        if not isinstance(schema, dict):
+            return {"type": "object", "properties": {}}
+
+        cleaned = {}
+        for key, value in schema.items():
+            if key in self._UNSUPPORTED_SCHEMA_KEYS:
+                continue
+            if key == "additionalProperties":
+                # Some proxies only accept bool, not schema-object
+                if isinstance(value, dict):
+                    continue  # strip schema-valued additionalProperties
+                cleaned[key] = value
+            elif key == "properties" and isinstance(value, dict):
+                # Recursively clean property schemas
+                cleaned[key] = {
+                    prop_name: self._normalise_tool_schema(prop_schema)
+                    if isinstance(prop_schema, dict) else prop_schema
+                    for prop_name, prop_schema in value.items()
+                }
+            elif key == "items" and isinstance(value, dict):
+                cleaned[key] = self._normalise_tool_schema(value)
+            elif key in ("anyOf", "oneOf") and isinstance(value, list):
+                # Flatten simple unions: if all are objects, merge properties
+                if len(value) == 1 and isinstance(value[0], dict):
+                    merged = self._normalise_tool_schema(value[0])
+                    cleaned.update(merged)
+                else:
+                    cleaned[key] = [
+                        self._normalise_tool_schema(v)
+                        if isinstance(v, dict) else v
+                        for v in value
+                    ]
+            else:
+                cleaned[key] = value
+
+        # Ensure top-level has type: "object"
+        if "type" not in cleaned:
+            cleaned["type"] = "object"
+        if "properties" not in cleaned and cleaned.get("type") == "object":
+            cleaned["properties"] = {}
+
+        return cleaned
 
     def _is_tool_call_loop(self, tool_call_data: dict, recent_messages: list) -> bool:
         """Detect if this tool call would create a loop."""
@@ -366,24 +487,60 @@ class ChutesOpenAIClient(LLMClient):
                             continue
                 elif str(type(message)) == str(ToolFormattedResult):
                     message = cast(ToolFormattedResult, message)
+                    # Ensure tool_output is always a plain string
+                    # (browser tools can return list[dict] with images)
+                    raw_output = message.tool_output
+                    if isinstance(raw_output, list):
+                        # Extract text from multimodal content blocks
+                        text_parts = []
+                        for block in raw_output:
+                            if isinstance(block, dict) and block.get("type") == "text":
+                                text_parts.append(block.get("text", ""))
+                            elif isinstance(block, dict) and block.get("type") == "image":
+                                text_parts.append("[image content omitted]")
+                            elif isinstance(block, str):
+                                text_parts.append(block)
+                            else:
+                                text_parts.append(str(block))
+                        output_str = "\n".join(text_parts)
+                    elif isinstance(raw_output, dict):
+                        output_str = json.dumps(raw_output, ensure_ascii=False)
+                    else:
+                        output_str = str(raw_output)
+
                     if self.use_native_tool_calling and role == "user":
                         # Native tool calling mode - add tool result message
                         openai_messages.append({
                             "role": "tool",
                             "tool_call_id": message.tool_call_id,
-                            "content": str(message.tool_output)
+                            "content": output_str,
                         })
                         logging.info(f"[CHUTES] Added native tool result message")
                     else:
                         # JSON workaround mode - convert to regular text message with clear formatting
                         if role == "user":
                             # Format tool result clearly so the model understands it's a tool result
-                            result_text = f"Tool result from {message.tool_name}:\n{str(message.tool_output)}"
+                            result_text = f"Tool result from {message.tool_name}:\n{output_str}"
                             openai_messages.append({
                                 "role": "user",
                                 "content": result_text,
                             })
                             logging.info(f"[CHUTES] Converted ToolFormattedResult to formatted user message")
+
+        # Cap max_tokens per model — some models have strict non-streaming limits.
+        # The Chutes API returns 400 if max_tokens exceeds the model's ceiling.
+        # Distilled / smaller models typically cap at 6144 for non-streaming.
+        _MODEL_MAX_TOKENS = {
+            "deepseek-ai/DeepSeek-R1-Distill-Llama-70B": 6144,
+            "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B": 6144,
+            "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B": 6144,
+            "deepseek-ai/DeepSeek-R1-Distill-Llama-8B": 6144,
+            # Full-size models can handle larger values; add overrides here as needed.
+        }
+        _model_cap = _MODEL_MAX_TOKENS.get(self.model_name)
+        if _model_cap and max_tokens > _model_cap:
+            logging.info(f"[CHUTES] Capping max_tokens from {max_tokens} to {_model_cap} for model {self.model_name}")
+            max_tokens = _model_cap
 
         # Build the request payload - only include what's needed
         payload = {
@@ -397,28 +554,48 @@ class ChutesOpenAIClient(LLMClient):
         if tools:
             if self.use_native_tool_calling:
                 logging.info(f"[CHUTES] Using native tool calling for {len(tools)} tools")
-                # Convert tools to OpenAI format for native tool calling
+                # Convert tools to OpenAI format for native tool calling.
+                #
+                # Schema normalisation (ported from OpenClaw pi-tools.schema.ts):
+                # Some Chutes proxy backends choke on raw dict `parameters`.
+                # We strip unsupported JSON-Schema keywords that providers
+                # like xAI/Grok and Gemini reject (patternProperties,
+                # additionalProperties beyond bool, $schema, etc.) and
+                # ensure every `parameters` value is a clean JSON-Schema
+                # object with "type": "object" at the root.
                 openai_tools = []
                 for tool in tools:
+                    # Normalise input_schema → clean JSON-Schema object
+                    raw_schema = tool.input_schema
+                    if isinstance(raw_schema, dict):
+                        schema = self._normalise_tool_schema(raw_schema)
+                    elif isinstance(raw_schema, str):
+                        try:
+                            schema = json.loads(raw_schema)
+                        except (json.JSONDecodeError, TypeError):
+                            schema = {"type": "object", "properties": {}}
+                    else:
+                        schema = {"type": "object", "properties": {}}
+
                     openai_tool = {
                         "type": "function",
                         "function": {
                             "name": tool.name,
-                            "description": tool.description,
-                            "parameters": tool.input_schema
+                            "description": tool.description or "",
+                            "parameters": schema,
                         }
                     }
                     openai_tools.append(openai_tool)
-                
+
                 # Add tools to payload
                 payload["tools"] = openai_tools
-                
+
                 # Set tool choice if provided
                 if tool_choice:
                     payload["tool_choice"] = tool_choice
                 else:
                     payload["tool_choice"] = "auto"
-                
+
                 logging.info(f"[CHUTES] Added {len(openai_tools)} tools to payload for native calling")
             else:
                 logging.info(f"[CHUTES] Implementing JSON workaround for {len(tools)} tools")
@@ -472,8 +649,44 @@ class ChutesOpenAIClient(LLMClient):
             models_to_try = [self.model_name]
             logging.info(f"[CHUTES] Using only primary model (no_fallback=True): {self.model_name}")
         else:
-            models_to_try = [self.model_name] + self.fallback_models
+            # Deduplicate while preserving order (primary first, then unique fallbacks)
+            models_to_try = list(dict.fromkeys([self.model_name] + self.fallback_models))
         
+        # ── Sanitise content fields ──────────────────────────────────
+        # The Chutes API proxy does NOT support OpenAI's multimodal
+        # content format (list-of-dicts).  Ensure every ``content``
+        # field is a plain string (or None for assistant tool-call
+        # messages) to avoid server-side "can only concatenate str
+        # (not 'dict') to str" errors.
+        for msg in openai_messages:
+            c = msg.get("content")
+            if c is None:
+                continue  # assistant tool-call messages have content=None
+            if isinstance(c, str):
+                continue  # already fine
+            if isinstance(c, list):
+                # Extract text portions from multimodal content list
+                text_parts = []
+                for item in c:
+                    if isinstance(item, dict):
+                        if item.get("type") == "text":
+                            text_parts.append(item.get("text", ""))
+                        elif item.get("type") == "image_url":
+                            text_parts.append("[image]")
+                        elif item.get("type") == "image":
+                            text_parts.append("[image]")
+                        else:
+                            text_parts.append(str(item))
+                    elif isinstance(item, str):
+                        text_parts.append(item)
+                    else:
+                        text_parts.append(str(item))
+                msg["content"] = "\n".join(text_parts)
+                logging.info("[CHUTES] Sanitised list content to string for %s message", msg.get("role"))
+            elif isinstance(c, dict):
+                msg["content"] = str(c)
+                logging.info("[CHUTES] Sanitised dict content to string for %s message", msg.get("role"))
+
         # Log the messages being sent
         logging.info(f"[CHUTES DEBUG] Sending messages to OpenAI API:")
         for msg in openai_messages:
@@ -488,47 +701,18 @@ class ChutesOpenAIClient(LLMClient):
             # Update model in payload
             payload["model"] = current_model
 
-            # Special handling for "deepseek-ai/DeepSeek-R1-0528"
-            if current_model == "deepseek-ai/DeepSeek-R1-0528":
-                logging.info(f"[CHUTES] Applying <think></think> prefix for model {current_model}")
-                # payload["messages"] is the list of messages for the API
-                if payload.get("messages"): # Ensure messages list exists
-                    first_message_obj = payload["messages"][0] # Get the first message
-                    current_content = first_message_obj.get("content")
+            # NOTE: <think></think> prefix was REMOVED.
+            # It was being prepended to the SYSTEM message (messages[0]), which
+            # corrupted the system prompt and caused thinking models to return
+            # content=None, tool_calls=None.  The <think> tag trick only works
+            # as an assistant-prefill, not inside a system message.
+            #
+            # Thinking content from R1/Qwen3 models is already correctly handled
+            # post-response at the bottom of generate() — the code extracts
+            # <think>...</think> blocks, stores them in message_metadata for
+            # the UI thinking popup, and strips them from the displayed text.
+            # No suppression at the API level is needed.
 
-                    if isinstance(current_content, str):
-                        # Prepend to string content
-                        first_message_obj["content"] = "<think></think>" + current_content
-                    elif isinstance(current_content, list):
-                        # Handle list content (e.g., multimodal)
-                        # Try to prepend to the first text part
-                        inserted_think_in_list = False
-                        for part_idx, part in enumerate(current_content):
-                            if part.get("type") == "text" and isinstance(part.get("text"), str):
-                                current_content[part_idx]["text"] = "<think></think>" + part["text"]
-                                inserted_think_in_list = True
-                                break
-                        if not inserted_think_in_list:
-                            # If no text part, or first text part couldn't be modified,
-                            # insert a new text part at the beginning of the list.
-                            current_content.insert(0, {"type": "text", "text": "<think></think>"})
-                    elif current_content is None:
-                        # If content is None (e.g. an empty system prompt or a user prompt that became None)
-                        # We can set it to "<think></think>"
-                        first_message_obj["content"] = "<think></think>"
-                    else:
-                        # Log if content is of an unexpected type
-                        logging.warning(
-                            f"[CHUTES] Could not apply <think></think> prefix for {current_model}: "
-                            f"First message content is of unexpected type: {type(current_content)}"
-                        )
-                else:
-                    # Log if there are no messages in the payload
-                    logging.warning(
-                        f"[CHUTES] Could not apply <think></think> prefix for {current_model}: "
-                        f"Payload contains no messages."
-                    )
-            
             # Retry logic for current model
             for retry in range(self.max_retries):
                 try:
@@ -584,6 +768,32 @@ class ChutesOpenAIClient(LLMClient):
                     # Explicitly handle token/context length errors to trigger fallback
                     error_message = str(e)
                     logging.error(f"[CHUTES] BadRequestError for model {current_model}: {error_message}")
+
+                    # ── Tool-serialisation proxy bug ─────────────────
+                    # Chutes proxy for some models (e.g. DeepSeek V3)
+                    # can't handle the native `tools` parameter and
+                    # crashes with "can only concatenate str (not 'dict')
+                    # to str".  When detected, disable native tool
+                    # calling for this request and retry immediately
+                    # with JSON workaround mode.
+                    if "can only concatenate str" in error_message.lower() and "dict" in error_message.lower():
+                        logging.warning(
+                            f"[CHUTES] Detected tool-serialisation proxy bug for {current_model}. "
+                            f"Disabling native tool calling and retrying with JSON workaround."
+                        )
+                        self.use_native_tool_calling = False
+                        # Re-invoke generate() with native tools disabled
+                        return self.generate(
+                            messages=messages,
+                            max_tokens=max_tokens,
+                            system_prompt=system_prompt,
+                            temperature=temperature,
+                            tools=tools,
+                            tool_choice=tool_choice,
+                            thinking_tokens=thinking_tokens,
+                            _retry_count=_retry_count + 1,
+                        )
+
                     if (
                         "maximum context length" in error_message.lower()
                         or "maximum token" in error_message.lower()
@@ -608,7 +818,12 @@ class ChutesOpenAIClient(LLMClient):
 
                 except (OpenAI_APIConnectionError, OpenAI_RateLimitError) as e:
                     if retry < self.max_retries - 1:
-                        backoff_time = 1.0 if self.test_mode else 15 * random.uniform(0.8, 1.2)
+                        # Use exponential backoff for rate limits (30s, 60s, 120s)
+                        # Chutes TEE models have strict rate limits
+                        if isinstance(e, OpenAI_RateLimitError):
+                            backoff_time = self._get_backoff_time(retry, base_delay=30.0)
+                        else:
+                            backoff_time = 1.0 if self.test_mode else 10 * random.uniform(0.8, 1.2)
                         logging.warning(
                             f"[CHUTES] {type(e).__name__} for model {current_model} "
                             f"(attempt {retry + 1}/{self.max_retries}). "
@@ -899,6 +1114,18 @@ class ChutesOpenAIClient(LLMClient):
                 # Add content as TextResult if any
                 if message.content and message.content.strip():
                     internal_messages.append(TextResult(text=message.content))
+            elif self.use_native_tool_calling and message.content and self._contains_raw_tool_tokens(message.content):
+                # Fallback: model returned raw tool-call tokens as plain text
+                # (e.g. DeepSeek V3 via Chutes API not converting to structured tool_calls)
+                logging.warning("[CHUTES] Detected raw tool-call tokens in content, parsing manually")
+                parsed_calls = self._parse_raw_tool_tokens(message.content, tools)
+                if parsed_calls:
+                    internal_messages.extend(parsed_calls)
+                    logging.info(f"[CHUTES] Extracted {len(parsed_calls)} tool call(s) from raw tokens")
+                else:
+                    # Parsing failed — fall through to text
+                    logging.warning("[CHUTES] Failed to parse raw tool tokens, treating as text")
+                    internal_messages.append(TextResult(text=message.content))
             elif message.content:
                 internal_messages.append(TextResult(text=message.content))
 
@@ -907,13 +1134,70 @@ class ChutesOpenAIClient(LLMClient):
         # Check if we got empty internal messages and retry if needed
         if not internal_messages and _retry_count < 3:
             logging.warning(f"[CHUTES] Received empty internal messages, attempting retry {_retry_count + 1}/3")
-            
-            # Use the helper method to enhance the prompt
+
+            # Detect the "done but forgot to write" pattern:
+            # model returned content=None, tool_calls=[] — it thinks the task is complete
+            # but produced no text.
+            _is_null_no_tools = (
+                response
+                and response.choices
+                and response.choices[0].message.content is None
+                and not response.choices[0].message.tool_calls
+            )
+
+            if _is_null_no_tools:
+                if _retry_count == 0:
+                    # First retry: keep tools — the empty response may be transient
+                    # (e.g. model confusion, API hiccup). Give the model another chance
+                    # to actually invoke a tool.
+                    logging.warning(
+                        "[CHUTES] Model returned content=None, tool_calls=[] — "
+                        "retrying WITH tools (attempt 1)"
+                    )
+                    enhanced_system_prompt = self._enhance_system_prompt(
+                        system_prompt,
+                        "\n\nIMPORTANT: You MUST respond with either a tool call or a text answer. "
+                        "Do not return an empty response. The user is waiting for your help."
+                    )
+                    return self.generate(
+                        messages=messages,
+                        max_tokens=max_tokens,
+                        system_prompt=enhanced_system_prompt,
+                        temperature=temperature,
+                        tools=tools,           # keep tools on first retry
+                        tool_choice=tool_choice,
+                        thinking_tokens=thinking_tokens,
+                        _retry_count=_retry_count + 1,
+                    )
+                else:
+                    # Second+ retry: the model genuinely can't/won't use tools.
+                    # Strip tools to force a plain-text answer.
+                    logging.warning(
+                        "[CHUTES] Model returned content=None, tool_calls=[] again — "
+                        "stripping tools on retry to force plain-text answer"
+                    )
+                    enhanced_system_prompt = self._enhance_system_prompt(
+                        system_prompt,
+                        "\n\nIMPORTANT: You have already gathered the information you need. "
+                        "Now write your final answer as plain text. Do NOT attempt to call any tools."
+                    )
+                    return self.generate(
+                        messages=messages,
+                        max_tokens=max_tokens,
+                        system_prompt=enhanced_system_prompt,
+                        temperature=temperature,
+                        tools=[],          # strip tools — forces text response
+                        tool_choice=None,
+                        thinking_tokens=thinking_tokens,
+                        _retry_count=_retry_count + 1,
+                    )
+
+            # Generic empty-response retry (non-null content edge cases)
             enhanced_system_prompt = self._enhance_system_prompt(
                 system_prompt,
                 "\n\nIMPORTANT: Please provide a substantive response to the user's request. Do not return empty content."
             )
-            
+
             # Recursive retry with enhanced prompt
             return self.generate(
                 messages=messages,
@@ -941,5 +1225,26 @@ class ChutesOpenAIClient(LLMClient):
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
         }
+
+        # Extract R1 thinking content from <think> tags in response text
+        # DeepSeek-R1 models wrap reasoning in <think>...</think> tags
+        # We extract this for the thinking popup in the UI
+        if internal_messages:
+            import re
+            for i, msg in enumerate(internal_messages):
+                if isinstance(msg, TextResult) and msg.text:
+                    think_match = re.search(r'<think>(.*?)</think>', msg.text, re.DOTALL)
+                    if think_match:
+                        thinking_content = think_match.group(1).strip()
+                        if thinking_content:
+                            message_metadata["thinking_content"] = thinking_content
+                            logging.info(f"[CHUTES] Extracted R1 thinking content: {len(thinking_content)} chars")
+                        # Remove <think>...</think> from the displayed text
+                        cleaned_text = re.sub(r'<think>.*?</think>\s*', '', msg.text, flags=re.DOTALL).strip()
+                        if cleaned_text:
+                            internal_messages[i] = TextResult(text=cleaned_text)
+                        else:
+                            # If only thinking content, keep a minimal response
+                            internal_messages[i] = TextResult(text="Processing complete.")
 
         return internal_messages, message_metadata

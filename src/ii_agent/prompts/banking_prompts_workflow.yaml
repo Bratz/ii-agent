@@ -1,3 +1,7 @@
+# DEPRECATED: Banking personality now moves to SOUL templates in agent_builder.py.
+# DB-backed agents define banking behavior via SOUL text + Banking API skill.
+# Kept for the legacy init flow.
+#
 # Enterprise Banking Platform - Workflow-Oriented Prompt Configuration
 # Version: 2.2.1
 # Optimized for two-tier MCP structure with clear parameter rules

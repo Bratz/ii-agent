@@ -10,8 +10,57 @@ from typing import Dict, Any, List, Optional
 from src.ii_agent.tools.base import LLMTool, ToolImplOutput
 from src.ii_agent.llm.message_history import MessageHistory
 
+import asyncio
 import nest_asyncio
 nest_asyncio.apply()
+
+# Centralized MCP error detection — implemented once in the wrapper, used
+# by every MCP tool integration. See wrappers/mcp_client_wrapper.py for
+# the full layered-detection logic (isError flag → envelope peel →
+# structural keys → anchored regex).
+from wrappers.mcp_client_wrapper import is_mcp_error as _detect_api_error  # noqa: F401
+
+
+def _legacy_detect_api_error(result) -> bool:
+    """Deprecated — kept only for ad-hoc debugging. Production code should
+    use the centralized ``_detect_api_error`` (alias of
+    ``wrappers.mcp_client_wrapper.is_mcp_error``) which the entire MCP
+    pipeline shares.
+
+    See wrappers/mcp_client_wrapper.py for canonical implementation.
+    """
+    return False
+
+
+def _run_async_safe(coro, mcp_wrapper=None):
+    """Run an async coroutine safely from sync context.
+
+    Handles the headless daemon-thread scenario where run_headless_turn()
+    creates a fresh event loop via asyncio.new_event_loop(). The MCP
+    transport's httpx.AsyncClient is bound to that loop, so we MUST use
+    the same loop for tool execution.
+
+    Priority:
+    1. Use mcp_wrapper._mcp_loop if available and open (headless agents)
+    2. Reuse current thread's event loop if open (nest_asyncio)
+    3. Fall back to asyncio.run() (creates new loop)
+    """
+    # Try the MCP wrapper's dedicated loop first (set by headless_factory)
+    if mcp_wrapper:
+        _mcp_loop = getattr(mcp_wrapper, '_mcp_loop', None)
+        if _mcp_loop and not _mcp_loop.is_closed():
+            return _mcp_loop.run_until_complete(coro)
+
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_closed():
+            raise RuntimeError("closed")
+        # Loop exists and is open — run_until_complete reuses it
+        # (nest_asyncio allows nesting)
+        return loop.run_until_complete(coro)
+    except RuntimeError:
+        # No event loop at all — safe to use asyncio.run()
+        return asyncio.run(coro)
 
 
 class ListBankingAPIs(LLMTool):
@@ -19,21 +68,20 @@ class ListBankingAPIs(LLMTool):
     
     name = "list_banking_apis"
     description = """Discover available banking API endpoints using the MCP server.
-    This searches through actual banking APIs (not MCP tools).
 
-    IMPORTANT: Start with list_banking_apis() (no parameters) to see available tags!
+    IMPORTANT: `tag` MUST be one of the 27 valid categories in the schema enum — do not guess.
+    Most-used tags: customermanagement, accountmanagement, payments, loans, deposits,
+    riskmanagement, reports, retailservices.
 
-    Use filters:
-    - search_query: Search in API names/descriptions (use SINGLE WORDS: "balance", "transfer")
-    - tag: Filter by category - use LOWERCASE tags from available_tags list!
-    - method: Filter by HTTP method (GET, POST, etc.)
+    Filters:
+    - search_query: SINGLE WORDS only (e.g., "balance", "transfer")
+    - tag: One of the enum values (lowercase). Empty string = no filter.
+    - method: HTTP method (GET, POST, etc.)
 
-    Common lowercase tags: customermanagement, accountmanagement, loans, deposits
-    
     Example workflow:
-    1. list_banking_apis() -> see available_tags
-    2. list_banking_apis(tag="customermanagement", search_query="details")"""
-    
+    1. list_banking_apis(tag="customermanagement") -> see customer APIs
+    2. list_banking_apis(tag="accountmanagement", search_query="balance")"""
+
     input_schema = {
         "type": "object",
         "properties": {
@@ -43,7 +91,18 @@ class ListBankingAPIs(LLMTool):
             },
             "tag": {
                 "type": "string",
-                "description": "Filter by category - use LOWERCASE (e.g., 'customermanagement' not 'CustomerManagement')"
+                "enum": [
+                    "", "accountmanagement", "assetinformation", "bankstructure",
+                    "collateral auth", "collateralmanagement", "crypto",
+                    "customermanagement", "deposits", "digitalsecurity",
+                    "financialaccounting", "interfaceservices", "loc",
+                    "liquiditymanagement", "loans", "marketinformation",
+                    "payablereceivable", "payments", "pricingservices",
+                    "productsetup", "referencedata", "reports", "retailservices",
+                    "riskmanagement", "sharemanagement", "syndication",
+                    "tradefinance", "virtualaccountmanagement"
+                ],
+                "description": "Filter by category - MUST be one of the enum values (lowercase). Empty string = no filter."
             },
             "method": {
                 "type": "string",
@@ -67,6 +126,28 @@ class ListBankingAPIs(LLMTool):
     async def run_impl_async(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Execute API discovery through MCP's list_api_endpoints"""
         try:
+            # Reject `category` — it is NOT in the schema. LLMs sometimes send
+            # it from training priors; return a hard error so they retry with
+            # the enum-constrained `tag` field instead.
+            if 'category' in tool_input and 'tag' not in tool_input:
+                valid_tags = [
+                    "accountmanagement", "customermanagement", "payments",
+                    "loans", "deposits", "riskmanagement", "reports",
+                    "retailservices", "assetinformation", "bankstructure",
+                    "collateralmanagement", "crypto", "digitalsecurity",
+                    "financialaccounting", "interfaceservices", "loc",
+                    "liquiditymanagement", "marketinformation", "payablereceivable",
+                    "pricingservices", "productsetup", "referencedata",
+                    "sharemanagement", "syndication", "tradefinance",
+                    "virtualaccountmanagement", "collateral auth",
+                ]
+                return ToolImplOutput(
+                    tool_output=(
+                        f"Error: use parameter 'tag' (not 'category'). "
+                        f"Valid tags: {', '.join(valid_tags)}."
+                    ),
+                    tool_result_message="Invalid parameter name",
+                )
             # Map our input to MCP tool parameters
             mcp_params = {
                 "search_query": tool_input.get('search_query', ''),
@@ -133,14 +214,7 @@ class ListBankingAPIs(LLMTool):
     
     def run_impl(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Sync wrapper for async implementation"""
-        import asyncio
-        # loop = asyncio.new_event_loop()
-        # asyncio.set_event_loop(loop)
-        # try:
-        #     return loop.run_until_complete(self.run_impl_async(tool_input, message_history))
-        # finally:
-        #     loop.close()
-        return asyncio.run(self.run_impl_async(tool_input, message_history))
+        return _run_async_safe(self.run_impl_async(tool_input, message_history), self.mcp_wrapper)
 
 
 class GetAPIStructure(LLMTool):
@@ -179,8 +253,11 @@ class GetAPIStructure(LLMTool):
     async def run_impl_async(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Get API structure through MCP's get_api_endpoint_schema"""
         try:
-            # Use the MCP tool
-            result = await self.mcp_wrapper.execute_tool('get_api_endpoint_schema', tool_input)
+            # Map parameter names: LLM may send apiName/api_name, MCP expects endpoint_name
+            ep_name = (tool_input.get('endpoint_name') or tool_input.get('api_name')
+                      or tool_input.get('apiName') or tool_input.get('operation_id', ''))
+            mcp_params = {"endpoint_name": ep_name}
+            result = await self.mcp_wrapper.execute_tool('get_api_endpoint_schema', mcp_params)
             
             if isinstance(result, dict) and 'error' in result:
                 return ToolImplOutput(
@@ -202,14 +279,7 @@ class GetAPIStructure(LLMTool):
     
     def run_impl(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Sync wrapper for async implementation"""
-        import asyncio
-        # loop = asyncio.new_event_loop()
-        # asyncio.set_event_loop(loop)
-        # try:
-        #     return loop.run_until_complete(self.run_impl_async(tool_input, message_history))
-        # finally:
-        #     loop.close()
-        return asyncio.run(self.run_impl_async(tool_input, message_history))
+        return _run_async_safe(self.run_impl_async(tool_input, message_history), self.mcp_wrapper)
 
 class InvokeBankingAPI(LLMTool):
     """Tool for executing banking API endpoints"""
@@ -239,8 +309,8 @@ class InvokeBankingAPI(LLMTool):
                 "description": "OpenAPI operation ID (alternative to endpoint_name)"
             },
             "params": {
-                "type": "object",
-                "description": "Parameters for the API call"
+                "description": "Parameters as JSON object or JSON string",
+                "additionalProperties": True
             }
         },
         "required": ["params"]
@@ -254,8 +324,34 @@ class InvokeBankingAPI(LLMTool):
     async def run_impl_async(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Execute API through MCP's invoke_api_endpoint"""
         try:
-            # Use the MCP tool
-            result = await self.mcp_wrapper.execute_tool('invoke_api_endpoint', tool_input)
+            # Map parameter names: LLM may send apiName/api_name, MCP expects endpoint_name + params
+            ep_name = (tool_input.get('endpoint_name') or tool_input.get('api_name')
+                      or tool_input.get('apiName') or tool_input.get('operation_id', ''))
+            params = tool_input.get('params') or tool_input.get('parameters', {})
+            if isinstance(params, str):
+                try:
+                    params = json.loads(params)
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            # MCP schema expects params as object (dict), not string
+            if isinstance(params, str):
+                try:
+                    params = json.loads(params)
+                except (json.JSONDecodeError, TypeError):
+                    params = {}
+            if not isinstance(params, dict):
+                params = {}
+            # The MCP tool routes body params by parameter name ("request_body").
+            # It iterates endpoint["parameters"] and puts matching keys into body_params.
+            # So params MUST have "request_body" key for POST endpoints.
+            #
+            # If params already has "request_body": pass as-is (MCP routes it to body)
+            # If params has bare payload fields: wrap in "request_body" for MCP routing
+            if isinstance(params, dict) and "request_body" not in params and params:
+                # Bare payload — wrap it so MCP can route to body
+                params = {"request_body": params}
+            mcp_params = {"endpoint_name": ep_name, "params": params}
+            result = await self.mcp_wrapper.execute_tool('invoke_api_endpoint', mcp_params)
             
             # Track execution
             self._execution_history.append({
@@ -270,11 +366,23 @@ class InvokeBankingAPI(LLMTool):
                     tool_output=f"API execution failed: {result.get('error', 'Unknown error')}",
                     tool_result_message="API execution failed"
                 )
-            
-            # Format response
-            response = "API executed successfully!\n\n"
-            response += "Result:\n"
-            response += result if isinstance(result, str) else json.dumps(result, indent=2)
+
+            # Check for error in result content. Use structural detection (JSON
+            # field names) rather than substring scanning — fields like
+            # accountReference '401123400102180' or customerReference 100205
+            # contain digit sequences that previously false-flagged success
+            # responses as failures and confused downstream agent reasoning.
+            result_str = result if isinstance(result, str) else json.dumps(result, indent=2)
+            _is_error = _detect_api_error(result)
+
+            if _is_error:
+                response = "API execution FAILED.\n\n"
+                response += "Error response:\n"
+                response += result_str
+            else:
+                response = "API executed successfully!\n\n"
+                response += "Result:\n"
+                response += result_str
             
             return ToolImplOutput(
                 tool_output=response,
@@ -300,14 +408,7 @@ class InvokeBankingAPI(LLMTool):
     
     def run_impl(self, tool_input: Dict[str, Any], message_history: MessageHistory) -> ToolImplOutput:
         """Sync wrapper for async implementation"""
-        import asyncio
-        # loop = asyncio.new_event_loop()
-        # asyncio.set_event_loop(loop)
-        # try:
-        #     return loop.run_until_complete(self.run_impl_async(tool_input, message_history))
-        # finally:
-        #     loop.close()
-        return asyncio.run(self.run_impl_async(tool_input, message_history))
+        return _run_async_safe(self.run_impl_async(tool_input, message_history), self.mcp_wrapper)
 
 def get_banking_core_tools(mcp_wrapper) -> List[LLMTool]:
     """Get the three core banking tools that wrap MCP's two-tier structure"""

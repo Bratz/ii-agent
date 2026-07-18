@@ -42,8 +42,11 @@ export function Chart({
 }: ChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
+  // Ensure data is an array — LLMs sometimes send objects or strings
+  const safeData = Array.isArray(data) ? data : typeof data === 'object' && data !== null ? Object.values(data) : [];
+
   // Transform data to expected format
-  const transformedData = data.map((item: any) => {
+  const transformedData = safeData.map((item: any) => {
     let x = item[xAxisKey] ?? item.x ?? item.name ?? item.date ?? item.label ?? item.category;
     let y = item[yAxisKey] ?? item.y ?? item.value ?? item.amount ?? item.score ?? 0;
     

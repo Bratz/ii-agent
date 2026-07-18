@@ -100,7 +100,7 @@ export function SoulEditor({ value, onChange }: SoulEditorProps) {
         placeholder="# My Agent\n\nDescribe your agent's personality, role, and instructions..."
         className="w-full rounded-lg border border-border bg-muted/30
                    text-foreground placeholder-muted-foreground p-3 text-sm
-                   font-mono focus:outline-none focus:ring-2 focus:ring-ring
+                   font-mono focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
                    resize-y transition-colors"
       />
     </div>

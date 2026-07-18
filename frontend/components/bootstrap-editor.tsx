@@ -398,7 +398,7 @@ export function BootstrapEditor({
                 rows={8}
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                            font-mono resize-y"
               />
 
@@ -451,7 +451,7 @@ export function BootstrapEditor({
                 rows={8}
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                            font-mono resize-y"
               />
             </div>

@@ -14,7 +14,7 @@ export function DebugControls() {
         className={state.debuggerEnabled ? "bg-primary/20 border-primary" : ""}
         title="Toggle Debugger"
       >
-        <Bug className="h-5 w-5" />
+        <Bug className="size-5" />
       </Button>
       
       <Button
@@ -24,7 +24,7 @@ export function DebugControls() {
         className={state.monitoringEnabled ? "bg-primary/20 border-primary" : ""}
         title="Toggle Monitoring"
       >
-        <BarChart3 className="h-5 w-5" />
+        <BarChart3 className="size-5" />
       </Button>
     </div>
   );

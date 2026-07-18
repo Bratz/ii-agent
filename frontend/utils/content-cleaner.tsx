@@ -115,11 +115,52 @@ export function cleanContent(content: string): string {
  */
 export function sanitizeForReact(content: string): string {
   if (!content || typeof content !== 'string') return '';
-  
+
   // Only escape dangerous tags, don't clean again
   return content
     .replace(/<(think|THINK|thinking|THINKING)>/g, '&lt;$1&gt;')
     .replace(/<\/(think|THINK|thinking|THINKING)>/g, '&lt;/$1&gt;');
+}
+
+/**
+ * HTML tags that the markdown renderer (rehype-raw) recognises as real
+ * HTML. Anything NOT in this set, when seen in `<word>` form, is almost
+ * certainly a placeholder/literal that the user wants displayed verbatim
+ * (e.g. `<PMT-...>`, `<amount>`, `<ref>`, `<your_value>`). The browser
+ * was logging "The tag <ref> is unrecognized in this browser" warnings.
+ */
+const KNOWN_HTML_TAGS = new Set([
+  'a', 'b', 'i', 'u', 'em', 'strong', 'code', 'pre', 'blockquote',
+  'br', 'hr', 'p', 'span', 'div', 'ul', 'ol', 'li',
+  'table', 'thead', 'tbody', 'tr', 'td', 'th',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'img', 'sub', 'sup', 'del', 'ins', 'mark',
+  'kbd', 'small', 'figure', 'figcaption',
+  'details', 'summary', 'section', 'article',
+  'header', 'footer', 'nav', 'main', 'aside',
+  // Custom React components from the chat UI that we ship rehype-raw
+  // bridges for (cite, etc.) — leave them unescaped.
+  'cite',
+]);
+
+/**
+ * Escape angle-bracketed tokens that aren't real HTML/known tags so the
+ * markdown renderer doesn't try to mount them as components. Safe for
+ * any markdown source — preserves real HTML, escapes literal placeholders.
+ *
+ * Use BEFORE passing to <Markdown> when the source might contain
+ * placeholder-style angle brackets (skill bodies, charters with
+ * "<your_value>"-style examples, agent reply text quoting templates).
+ */
+export function escapeUnknownTags(content: string): string {
+  if (!content || typeof content !== 'string') return content;
+  return content.replace(
+    /<\/?([a-zA-Z][a-zA-Z0-9_-]*)\b[^>]*>/g,
+    (match, tag) => {
+      if (KNOWN_HTML_TAGS.has(tag.toLowerCase())) return match;
+      return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    },
+  );
 }
 
 /**

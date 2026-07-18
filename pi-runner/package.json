@@ -1,0 +1,23 @@
+{
+  "name": "ii-agent-pi-runner",
+  "version": "0.1.0",
+  "description": "Embedded Pi runner with custom tools for ii-agent (OpenClaw pattern)",
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "dev": "tsc --watch"
+  },
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "^0.55.3",
+    "@mariozechner/pi-agent-core": "^0.55.3",
+    "@sinclair/typebox": "^0.34.48",
+    "@mozilla/readability": "^0.6.0",
+    "linkedom": "^0.18.9"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0"
+  }
+}

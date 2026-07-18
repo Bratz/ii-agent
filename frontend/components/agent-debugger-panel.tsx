@@ -123,22 +123,22 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
 
   const getEventIcon = (type: string) => {
     switch (type) {
-      case 'agent_thinking': return <Brain className="h-4 w-4 text-primary" />;
-      case 'tool_call': return <Database className="h-4 w-4 text-primary" />;
-      case 'tool_result': return <CheckCircle className="h-4 w-4 text-success" />;
-      case 'error': return <XCircle className="h-4 w-4 text-danger" />;
-      case 'user_message': return <Activity className="h-4 w-4 text-warn" />;
-      default: return <Activity className="h-4 w-4 text-muted-foreground" />;
+      case 'agent_thinking': return <Brain className="size-4 text-primary" />;
+      case 'tool_call': return <Database className="size-4 text-primary" />;
+      case 'tool_result': return <CheckCircle className="size-4 text-success" />;
+      case 'error': return <XCircle className="size-4 text-danger" />;
+      case 'user_message': return <Activity className="size-4 text-warn" />;
+      default: return <Activity className="size-4 text-muted-foreground" />;
     }
   };
 
   const getToolIcon = (toolName?: string) => {
-    if (!toolName) return <Database className="h-4 w-4" />;
-    if (toolName.includes('terminal')) return <TerminalIcon className="h-4 w-4 text-success" />;
-    if (toolName.includes('browser')) return <Globe className="h-4 w-4 text-primary" />;
-    if (toolName.includes('code')) return <Code className="h-4 w-4 text-primary" />;
-    if (toolName.includes('file')) return <FileText className="h-4 w-4 text-warn" />;
-    return <Database className="h-4 w-4 text-warn" />;
+    if (!toolName) return <Database className="size-4" />;
+    if (toolName.includes('terminal')) return <TerminalIcon className="size-4 text-success" />;
+    if (toolName.includes('browser')) return <Globe className="size-4 text-primary" />;
+    if (toolName.includes('code')) return <Code className="size-4 text-primary" />;
+    if (toolName.includes('file')) return <FileText className="size-4 text-warn" />;
+    return <Database className="size-4 text-warn" />;
   };
 
   // Minimized view
@@ -152,7 +152,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
           className="flex items-center gap-2 p-3 hover:bg-muted"
           title="Maximize debugger (Ctrl+D)"
         >
-          <Brain className="h-5 w-5 text-primary" />
+          <Brain className="size-5 text-primary" />
           <span className="text-foreground font-semibold">Agent Debugger</span>
           <div className="flex items-center gap-2 ml-4">
             <span className="text-xs text-muted-foreground">
@@ -164,7 +164,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
               </span>
             )}
           </div>
-          <Maximize2 className="h-4 w-4 ml-2" />
+          <Maximize2 className="size-4 ml-2" />
         </Button>
       </div>
     );
@@ -176,30 +176,30 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-border bg-card">
         <div className="flex items-center gap-2">
-          <Brain className="h-5 w-5 text-primary" />
+          <Brain className="size-5 text-primary" />
           <span className="text-foreground font-semibold">Agent Debugger</span>
         </div>
-        
+
         {/* Metrics Bar */}
         <div className="flex items-center gap-4 text-sm">
           <div className="flex items-center gap-1">
-            <Activity className="h-4 w-4 text-primary" />
+            <Activity className="size-4 text-primary" />
             <span className="text-muted-foreground">Tokens:</span>
             <span className="text-foreground font-mono">{metrics.totalTokens.toLocaleString()}</span>
           </div>
           <div className="flex items-center gap-1">
-            <Clock className="h-4 w-4 text-success" />
+            <Clock className="size-4 text-success" />
             <span className="text-muted-foreground">Time:</span>
             <span className="text-foreground font-mono">{(metrics.totalDuration / 1000).toFixed(1)}s</span>
           </div>
           <div className="flex items-center gap-1">
-            <Database className="h-4 w-4 text-warn" />
+            <Database className="size-4 text-warn" />
             <span className="text-muted-foreground">Tools:</span>
             <span className="text-foreground font-mono">{metrics.toolCallCount}</span>
           </div>
           {metrics.errorCount > 0 && (
             <div className="flex items-center gap-1">
-              <AlertCircle className="h-4 w-4 text-danger" />
+              <AlertCircle className="size-4 text-danger" />
               <span className="text-danger font-mono">{metrics.errorCount}</span>
             </div>
           )}
@@ -210,7 +210,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
             className="h-8 w-8"
             title="Minimize debugger (Ctrl+D)"
           >
-            <Minimize2 className="h-4 w-4" />
+            <Minimize2 className="size-4" />
           </Button>
         </div>
       </div>
@@ -235,7 +235,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
       {/* Controls Bar */}
       <div className="flex items-center gap-3 px-4 py-2 border-b border-border bg-muted/30">
         <div className="flex items-center gap-2 flex-1">
-          <Search className="h-4 w-4 text-muted-foreground" />
+          <Search className="size-4 text-muted-foreground" />
           <Input
             type="text"
             placeholder="Search events..."
@@ -272,7 +272,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                   onClick={() => toggleEventExpansion(event.id)}
                 >
                   <div className="mt-0.5">
-                    {expandedEvents.has(event.id) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    {expandedEvents.has(event.id) ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                   </div>
                   {getEventIcon(event.type)}
                   <div className="flex-1">
@@ -291,13 +291,13 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                       <div className="flex items-center gap-3 mt-2 text-xs">
                         {event.duration && (
                           <span className="text-muted-foreground">
-                            <Clock className="inline h-3 w-3 mr-1" />
+                            <Clock className="inline size-3 mr-1" />
                             {event.duration}ms
                           </span>
                         )}
                         {event.tokens && (
                           <span className="text-muted-foreground">
-                            <Activity className="inline h-3 w-3 mr-1" />
+                            <Activity className="inline size-3 mr-1" />
                             {event.tokens} tokens
                           </span>
                         )}
@@ -347,11 +347,11 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
                         <span className="text-xs text-muted-foreground">{event.duration}ms</span>
                       )}
                       {event.status === 'success' ? (
-                        <CheckCircle className="h-4 w-4 text-success" />
+                        <CheckCircle className="size-4 text-success" />
                       ) : event.status === 'error' ? (
-                        <XCircle className="h-4 w-4 text-danger" />
+                        <XCircle className="size-4 text-danger" />
                       ) : (
-                        <Loader2 className="h-4 w-4 text-warn animate-spin" />
+                        <Loader2 className="size-4 text-warn animate-spin" />
                       )}
                     </div>
                   </div>
@@ -359,7 +359,7 @@ const AgentDebuggerPanel: React.FC<AgentDebuggerPanelProps> = ({
               ))
             ) : (
               <div className="text-center text-muted-foreground py-8">
-                <Database className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <Database className="size-8 mx-auto mb-2 opacity-50" />
                 <p>No network requests yet</p>
               </div>
             )}

@@ -1,6 +1,9 @@
 import asyncio
+import json
 import logging
-from typing import Any, Optional
+import queue as thread_queue
+import time
+from typing import Any, Optional, TYPE_CHECKING
 import uuid
 
 from typing import List
@@ -16,6 +19,10 @@ from src.ii_agent.db.manager import DatabaseManager
 from src.ii_agent.tools import AgentToolManager
 from src.ii_agent.utils.constants import COMPLETE_MESSAGE
 from src.ii_agent.utils.workspace_manager import WorkspaceManager
+from src.ii_agent.agents.loop_detector import LoopDetector
+
+if TYPE_CHECKING:
+    from src.ii_agent.db.pg_manager import AgentManager
 
 TOOL_RESULT_INTERRUPT_MESSAGE = "Tool execution interrupted by user."
 AGENT_INTERRUPT_MESSAGE = "Agent interrupted by user."
@@ -94,11 +101,47 @@ try breaking down the task into smaller steps. After call this tool to update or
         self.history = MessageHistory(context_manager)
         self.session_id = session_id
 
-        # Initialize database manager
+        # Transient per-turn system prompt injection (OpenClaw extraSystemPrompt pattern).
+        # Set externally (e.g. by ws_server @mention routing); cleared after one LLM call.
+        self._extra_system_hint: Optional[str] = None
+
+        # ── Async sub-agent completion injection (OpenClaw auto-announce) ──
+        # Thread-safe queue: background threads push completions here,
+        # the turn loop drains them as synthetic user messages.
+        self._pending_injections: thread_queue.Queue = thread_queue.Queue()
+
+        # ── Reply-back queues (OpenClaw synchronous reply) ──
+        # When an inter-agent message has expects_reply=True, the sender's
+        # reply_queue is stored here so we can push the LLM's response back.
+        self._reply_queues: list = []
+
+        # ── Loop detection (OpenClaw-style guardrails) ──
+        self._loop_detector = LoopDetector()
+
+        # Initialize database manager (SQLite — legacy path)
         self.db_manager = DatabaseManager()
+
+        # PostgreSQL persistence flags — set by ws_server.py for DB-backed agents
+        self._use_pg_events: bool = False
+        self._pg_agent_manager: Optional["AgentManager"] = None
+        self._pg_session_id: Optional[str] = None
 
         self.message_queue = message_queue
         self.websocket = websocket
+
+    def _event_to_role(self, event: RealtimeEvent) -> str:
+        """Map a RealtimeEvent type to a message role for PG persistence."""
+        role_map = {
+            EventType.USER_MESSAGE: "user",
+            EventType.AGENT_RESPONSE: "assistant",
+            EventType.AGENT_RESPONSE_INTERRUPTED: "assistant",
+            EventType.AGENT_THINKING: "assistant",
+            EventType.TOOL_CALL: "tool",
+            EventType.TOOL_RESULT: "tool",
+            EventType.PROCESSING: "system",
+            EventType.ERROR: "system",
+        }
+        return role_map.get(event.type, "system")
 
     async def _process_messages(self):
         try:
@@ -106,9 +149,34 @@ try breaking down the task into smaller steps. After call this tool to update or
                 try:
                     message: RealtimeEvent = await self.message_queue.get()
 
-                    # Save all events to database if we have a session
+                    # Save events to the appropriate database
                     if self.session_id is not None:
-                        self.db_manager.save_event(self.session_id, message)
+                        if self._use_pg_events and self._pg_agent_manager and self._pg_session_id:
+                            # DB-backed agent → persist to PostgreSQL (spinedb.agent_message)
+                            try:
+                                content_text = ""
+                                if isinstance(message.content, dict):
+                                    content_text = message.content.get(
+                                        "text", message.content.get("message", "")
+                                    )
+                                elif isinstance(message.content, str):
+                                    content_text = message.content
+
+                                self._pg_agent_manager.save_agent_message(
+                                    session_id=uuid.UUID(str(self._pg_session_id)),
+                                    role=self._event_to_role(message),
+                                    content=str(content_text)[:10000] if content_text else None,
+                                    event_type=message.type.value if hasattr(message.type, 'value') else str(message.type),
+                                    event_payload=message.content if isinstance(message.content, dict) else {"text": str(message.content)},
+                                )
+                            except Exception as pg_err:
+                                self.logger_for_agent_logs.warning(
+                                    f"PG event persistence failed (falling back to SQLite): {pg_err}"
+                                )
+                                self.db_manager.save_event(self.session_id, message)
+                        else:
+                            # Legacy path → persist to SQLite
+                            self.db_manager.save_event(self.session_id, message)
                     else:
                         self.logger_for_agent_logs.info(
                             f"No session ID, skipping event: {message}"
@@ -155,6 +223,163 @@ try breaking down the task into smaller steps. After call this tool to update or
         """Start processing the message queue."""
         return asyncio.create_task(self._process_messages())
 
+    # ── Async sub-agent injection helpers (OpenClaw auto-announce) ────
+
+    def _drain_pending_injections(self) -> bool:
+        """Drain pending sub-agent completions into conversation history.
+
+        OpenClaw equivalent: auto-announce dispatch — when a child session
+        completes, the result is injected as a synthetic user message into
+        the parent's conversation so the LLM sees it on the next turn.
+
+        Returns True if any completions were injected.
+        """
+        injected = False
+        while True:
+            try:
+                completion = self._pending_injections.get_nowait()
+            except thread_queue.Empty:
+                break
+
+            # Check if this is an inter-agent message
+            if completion.get("inter_agent_message"):
+                sender = completion.get("sender_label", "Unknown Agent")
+                sender_sid = completion.get("sender_session_id", "?")
+                msg = completion.get("message", "")
+                expects_reply = completion.get("expects_reply", False)
+                reply_queue = completion.get("_reply_queue")
+
+                reply_tag = ""
+                if expects_reply and reply_queue is not None:
+                    reply_tag = " [REPLY REQUESTED]"
+                    self._reply_queues.append((reply_queue, sender_sid))
+
+                inject_msg = (
+                    f"[Message from {sender} (session {sender_sid[:8]}){reply_tag}]\n\n"
+                    f"{msg}"
+                )
+                self.history.add_user_prompt(inject_msg, [])
+                self.logger_for_agent_logs.info(
+                    "Injected inter-agent message from %s (%d chars, expects_reply=%s)",
+                    sender, len(msg), expects_reply,
+                )
+                injected = True
+                continue
+
+            # Check if this is a canvas eval result
+            if completion.get("canvas_eval_result"):
+                eval_id = completion.get("eval_id", "?")
+                result = completion.get("result", "")
+                surface_id = completion.get("surface_id", "")
+                inject_msg = (
+                    f"[Canvas eval result (surface '{surface_id}')]\n\n"
+                    f"eval_id: {eval_id}\n"
+                    f"Result: {result}"
+                )
+                self.history.add_user_prompt(inject_msg, [])
+                self.logger_for_agent_logs.info(
+                    "Injected canvas eval result: %s", eval_id[:8],
+                )
+                injected = True
+                continue
+
+            # Check if this is a canvas snapshot response
+            if completion.get("canvas_snapshot"):
+                snapshot_id = completion.get("snapshot_id", "?")
+                surface_id = completion.get("surface_id", "")
+                messages = completion.get("messages", [])
+                inject_msg = (
+                    f"[Canvas snapshot (surface '{surface_id}')]\n\n"
+                    f"snapshot_id: {snapshot_id}\n"
+                    f"Components: {len(messages)} A2UI messages captured\n"
+                    f"State: {json.dumps(messages[:3], indent=2) if messages else '(empty)'}..."
+                )
+                self.history.add_user_prompt(inject_msg, [])
+                self.logger_for_agent_logs.info(
+                    "Injected canvas snapshot: %s", snapshot_id[:8],
+                )
+                injected = True
+                continue
+
+            # Check if this is a cron event vs sub-agent completion
+            if "cron_task" in completion:
+                cron_name = completion.get("cron_job_name", "unnamed")
+                cron_task = completion.get("cron_task", "")
+                inject_msg = (
+                    f"[Scheduled Task '{cron_name}' fired]\n\n"
+                    f"Task instruction: {cron_task}\n\n"
+                    f"Please execute this scheduled task now."
+                )
+                self.history.add_user_prompt(inject_msg, [])
+                self.logger_for_agent_logs.info(
+                    "Injected cron task: %s", cron_name,
+                )
+                injected = True
+                continue
+
+            subagent_id = completion.get("subagent_id", "?")
+            label = completion.get("subagent_label", "")
+            status = completion.get("status", "completed")
+            result = completion.get("result", "")
+            error = completion.get("error")
+
+            label_str = f" ({label})" if label else ""
+
+            if status == "completed":
+                inject_msg = (
+                    f"[Sub-agent{label_str} {subagent_id[:8]} completed]\n\n"
+                    f"{result}"
+                )
+            else:
+                inject_msg = (
+                    f"[Sub-agent{label_str} {subagent_id[:8]} failed]\n\n"
+                    f"Error: {error or 'Unknown error'}"
+                )
+
+            # Inject as synthetic user message (OpenClaw auto-announce pattern)
+            self.history.add_user_prompt(inject_msg, [])
+            self.logger_for_agent_logs.info(
+                "Injected sub-agent completion: id=%s status=%s (%d chars)",
+                subagent_id[:8], status, len(result) if result else 0,
+            )
+
+            # Emit event to frontend
+            self.message_queue.put_nowait(
+                RealtimeEvent(
+                    type=EventType.SUBAGENT_COMPLETED,
+                    content=completion,
+                )
+            )
+            injected = True
+
+        return injected
+
+    def _has_active_subagents(self) -> bool:
+        """Check if there are any running sub-agents for this session."""
+        try:
+            from src.ii_agent.agents.subagent import SubagentRegistry
+            registry = SubagentRegistry.get_instance()
+            session_id_str = str(self.session_id) if self.session_id else ""
+            return registry.get_active_count(session_id_str) > 0
+        except Exception:
+            return False
+
+    def _wait_for_subagent_completions(self, timeout: float = 120.0) -> bool:
+        """Block until at least one sub-agent completion arrives or timeout.
+
+        OpenClaw equivalent: the parent session polls for child completion
+        events when it has no other work to do.
+
+        Returns True if a completion arrived, False on timeout.
+        """
+        try:
+            completion = self._pending_injections.get(timeout=timeout)
+            # Put it back — _drain_pending_injections will process it
+            self._pending_injections.put(completion)
+            return True
+        except thread_queue.Empty:
+            return False
+
     def run_impl(
         self,
         tool_input: dict[str, Any],
@@ -197,6 +422,7 @@ try breaking down the task into smaller steps. After call this tool to update or
 
         self.history.add_user_prompt(instruction, image_blocks)
         self.interrupted = False
+        self._loop_detector.reset()
 
         remaining_turns = self.max_turns
         while remaining_turns > 0:
@@ -205,6 +431,16 @@ try breaking down the task into smaller steps. After call this tool to update or
 
             delimiter = "-" * 45 + " NEW TURN " + "-" * 45
             self.logger_for_agent_logs.info(f"\n{delimiter}\n")
+
+            # ── Drain async sub-agent completions (OpenClaw auto-announce) ──
+            # If any child agents completed since last turn, inject their
+            # results as synthetic user messages so the LLM sees them.
+            if self._drain_pending_injections():
+                # Grant extra turns for processing completions
+                remaining_turns = max(remaining_turns, 3)
+                self.logger_for_agent_logs.info(
+                    "Sub-agent completions injected, continuing turn loop"
+                )
 
             # Get tool parameters for available tools
             all_tool_params = self._validate_tool_parameters()
@@ -221,12 +457,34 @@ try breaking down the task into smaller steps. After call this tool to update or
                 f"(Current token count: {self.history.count_tokens()})\n"
             )
 
-            model_response, _ = self.client.generate(
+            # OpenClaw extraSystemPrompt pattern: prepend transient hint
+            effective_system_prompt = self.system_prompt
+            if getattr(self, '_extra_system_hint', None):
+                effective_system_prompt = self._extra_system_hint + "\n\n" + self.system_prompt
+                self._extra_system_hint = None  # one-turn only
+
+            model_response, response_metadata = self.client.generate(
                 messages=self.history.get_messages_for_llm(),
                 max_tokens=self.max_output_tokens,
                 tools=all_tool_params,
-                system_prompt=self.system_prompt,
+                system_prompt=effective_system_prompt,
             )
+
+            # Emit R1 thinking content to the frontend popup if present
+            # DeepSeek-R1 models wrap reasoning in <think>...</think> tags
+            # which chutes_openai.py extracts into response_metadata['thinking_content']
+            if isinstance(response_metadata, dict):
+                thinking_content = response_metadata.get("thinking_content")
+                if thinking_content:
+                    self.logger_for_agent_logs.info(
+                        f"Emitting R1 thinking content ({len(thinking_content)} chars)"
+                    )
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.AGENT_THINKING,
+                            content={"text": thinking_content},
+                        )
+                    )
 
             if len(model_response) == 0:
                 model_response = [TextResult(text=COMPLETE_MESSAGE)]
@@ -234,11 +492,63 @@ try breaking down the task into smaller steps. After call this tool to update or
             # Add the raw response to the canonical history
             self.history.add_assistant_turn(model_response)
 
+            # ── Reply-back: push assistant response to waiting senders ──
+            # If any inter-agent messages had expects_reply=True, push the
+            # LLM's latest response back to the sender's reply queue.
+            if self._reply_queues:
+                reply_text = self.history.get_last_assistant_text_response()
+                if reply_text:
+                    for rq, sender_sid in self._reply_queues:
+                        try:
+                            rq.put_nowait(reply_text)
+                            self.logger_for_agent_logs.info(
+                                "Pushed reply (%d chars) to sender %s",
+                                len(reply_text), sender_sid[:8],
+                            )
+                        except Exception as e:
+                            self.logger_for_agent_logs.warning(
+                                "Failed to push reply to sender %s: %s",
+                                sender_sid[:8], e,
+                            )
+                # Record last_reply_at for session persistence (headless reuse)
+                if self.session_id is not None:
+                    try:
+                        from src.ii_agent.agents.session_registry import record_last_reply
+                        record_last_reply(self.session_id)
+                    except Exception:
+                        pass  # Non-critical — don't break reply flow
+                self._reply_queues.clear()
+
             # Handle tool calls
             pending_tool_calls = self.history.get_pending_tool_calls()
 
             if len(pending_tool_calls) == 0:
-                # No tools were called, so assume the task is complete
+                # No tools were called — but check if sub-agents are still running.
+                # OpenClaw pattern: don't exit the loop while children are active;
+                # wait for their completions and let the LLM synthesize results.
+                if self._has_active_subagents():
+                    self.logger_for_agent_logs.info(
+                        "[no tools called, but sub-agents still running — waiting for completions]"
+                    )
+                    # Emit a "waiting" status to the frontend
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.PROCESSING,
+                            content={"message": "Waiting for sub-agents to complete..."},
+                        )
+                    )
+                    # Block until a completion arrives (up to 2 min per child)
+                    if self._wait_for_subagent_completions(timeout=120.0):
+                        # Completion arrived — grant turns and re-enter loop
+                        remaining_turns = max(remaining_turns + 1, 3)
+                        continue
+                    else:
+                        self.logger_for_agent_logs.warning(
+                            "Timeout waiting for sub-agent completions"
+                        )
+                        # Fall through to normal exit
+
+                # Normal exit: no tool calls, no active children
                 self.logger_for_agent_logs.info("[no tools were called]")
                 response_text = self.history.get_last_assistant_text_response()
                 self.logger_for_agent_logs.info(f"Sending final response: {response_text[:100]}...")
@@ -319,15 +629,133 @@ try breaking down the task into smaller steps. After call this tool to update or
                     tool_output=TOOL_RESULT_INTERRUPT_MESSAGE,
                     tool_result_message=TOOL_RESULT_INTERRUPT_MESSAGE,
                 )
-            tool_result = self.tool_manager.run_tool(tool_call, self.history)
+            # Special handling: prepare_report needs the full conversation
+            # history to scan for reportable items. Pass self.history explicitly
+            # so PrepareReportTool.run_impl receives message_history correctly.
+            if tool_call.tool_name == "prepare_report":
+                try:
+                    llm_tool = self.tool_manager.get_tool("prepare_report")
+                    tool_result = llm_tool.run(tool_call.tool_input, self.history)
+                except ValueError:
+                    # prepare_report tool not registered — degrade gracefully
+                    tool_result = (
+                        "ERROR: Tool 'prepare_report' is not available in this session. "
+                        "Please use 'return_control_to_user' or 'message' instead."
+                    )
+            else:
+                # run_tool() now handles unknown tools gracefully — returns
+                # a synthetic error string instead of raising ValueError
+                tool_result = self.tool_manager.run_tool(tool_call, self.history)
+
+            # ── Loop detection: record call + result, check patterns ──
+            self._loop_detector.record_call(tool_call.tool_name, tool_call.tool_input)
+            if isinstance(tool_result, str):
+                self._loop_detector.record_result(tool_result)
+            else:
+                self._loop_detector.record_result(str(tool_result)[:5000])
+
+            loop_result = self._loop_detector.check()
+            if loop_result.detected:
+                self.logger_for_agent_logs.warning(
+                    "Loop detected (%s): %s", loop_result.detector, loop_result.message
+                )
+                # Inject warning as part of the tool result
+                warning_prefix = (
+                    f"\n\n⚠️ LOOP DETECTED ({loop_result.detector}): "
+                    f"{loop_result.message}\n"
+                    f"You MUST try a different approach. Do NOT repeat the same action.\n\n"
+                )
+                if isinstance(tool_result, str):
+                    tool_result = warning_prefix + tool_result
+
+                # After 3 consecutive warnings, force-stop
+                if self._loop_detector.consecutive_warnings >= 3:
+                    self.logger_for_agent_logs.error(
+                        "Loop detector: 3 consecutive warnings — aborting agent"
+                    )
+                    self.add_tool_call_result(tool_call, tool_result)
+                    abort_msg = (
+                        "Agent stopped: persistent loop detected after 3 warnings. "
+                        f"Pattern: {loop_result.detector} on tool '{loop_result.tool_name}'. "
+                        "Please rephrase your request or provide additional guidance."
+                    )
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.AGENT_RESPONSE,
+                            content={"text": abort_msg},
+                        )
+                    )
+                    return ToolImplOutput(
+                        tool_output=abort_msg,
+                        tool_result_message="Loop detected — agent stopped",
+                    )
 
             self.add_tool_call_result(tool_call, tool_result)
             if self.tool_manager.should_stop():
+                # The model called return_control_to_user or complete.
+                # get_final_answer() returns:
+                #   - For ReturnControlToUserTool: the formatted 'message' from tool input
+                #   - For CompleteTool: the 'answer' from tool input
+                #   - Fallback: "Task completed"
+                final_answer = self.tool_manager.get_final_answer()
+                
+                # Check if the tool call already carried a message that ws_server
+                # would have sent as AGENT_RESPONSE (to avoid double-sending).
+                # ws_server handles return_control_to_user tool_input.message directly.
+                tool_had_message = (
+                    tool_call.tool_name == "return_control_to_user"
+                    and tool_call.tool_input.get("message", "").strip()
+                )
+                
+                if tool_had_message:
+                    # ws_server.process_agent_messages already sent this as AGENT_RESPONSE
+                    # from the TOOL_CALL event, so just log and don't double-send
+                    response_to_send = final_answer
+                    self.logger_for_agent_logs.info(
+                        f"Tool carried message ({len(response_to_send)} chars), "
+                        f"ws_server will handle AGENT_RESPONSE"
+                    )
+                else:
+                    # Model sent empty message or used CompleteTool — we need to
+                    # emit the response ourselves
+                    if final_answer and final_answer.strip() and final_answer != "Task completed":
+                        response_to_send = final_answer
+                    else:
+                        last_text = self.history.get_last_assistant_text_response()
+                        if last_text and last_text.strip() and last_text != COMPLETE_MESSAGE:
+                            response_to_send = last_text
+                        else:
+                            # Last resort: extract the last substantive tool result
+                            last_tool_output = None
+                            try:
+                                msgs = self.history.get_messages_for_llm()
+                                for msg_group in reversed(msgs):
+                                    for msg in reversed(msg_group):
+                                        if hasattr(msg, 'tool_output') and msg.tool_output:
+                                            output_str = str(msg.tool_output)
+                                            if len(output_str) > 50:
+                                                last_tool_output = output_str
+                                                break
+                                    if last_tool_output:
+                                        break
+                            except Exception as e:
+                                self.logger_for_agent_logs.warning(f"Could not extract last tool output: {e}")
+                            
+                            response_to_send = last_tool_output or final_answer or "Task completed"
+                    
+                    self.logger_for_agent_logs.info(f"Sending final response before stop: {response_to_send[:200]}...")
+                    self.message_queue.put_nowait(
+                        RealtimeEvent(
+                            type=EventType.AGENT_RESPONSE,
+                            content={"text": response_to_send},
+                        )
+                    )
+                
                 # Add a fake model response, so the next turn is the user's
                 # turn in case they want to resume
-                self.add_fake_assistant_turn(self.tool_manager.get_final_answer())
+                self.add_fake_assistant_turn(final_answer)
                 return ToolImplOutput(
-                    tool_output=self.tool_manager.get_final_answer(),
+                    tool_output=final_answer,
                     tool_result_message="Task completed",
                 )
 
@@ -415,16 +843,11 @@ try breaking down the task into smaller steps. After call this tool to update or
         )
 
     def add_fake_assistant_turn(self, text: str):
-        """Add a fake assistant turn to the history and send it to the message queue."""
-        self.history.add_assistant_turn([TextResult(text=text)])
-        if self.interrupted:
-            rsp_type = EventType.AGENT_RESPONSE_INTERRUPTED
-        else:
-            rsp_type = EventType.AGENT_RESPONSE
+        """Add a fake assistant turn to the history so the next turn is the user's.
 
-        self.message_queue.put_nowait(
-            RealtimeEvent(
-                type=rsp_type,
-                content={"text": text},
-            )
-        )
+        NOTE: This does NOT emit an AGENT_RESPONSE event because the response
+        has already been sent earlier (either by process_agent_messages
+        intercepting the tool call, or by the explicit emission in the
+        should_stop branch). Emitting here would cause duplicate messages.
+        """
+        self.history.add_assistant_turn([TextResult(text=text)])

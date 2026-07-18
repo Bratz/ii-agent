@@ -1,3 +1,6 @@
+# DEPRECATED: Hardcoded system prompts. Use agent_builder.py build_system_prompt() for new code.
+# DB-backed agents use SOUL text (persisted in spinedb.agent) + Skills (spinedb.skill)
+# instead of this 44KB hardcoded prompt. Kept for the legacy init flow.
 import yaml
 import os
 from datetime import datetime
@@ -101,6 +104,7 @@ def get_mcp_tool_info() -> List[Dict[str, str]]:
 # system_prompt.py
 def get_ui_mode_instructions(ui_mode: str) -> str:
     if ui_mode == "agentic":
+        # AGENTIC_UI_INSTRUCTIONS = AGENTIC_UI_INSTRUCTIONS + "\n\n" + AG_UI_ENFORCEMENT
         return AGENTIC_UI_INSTRUCTIONS
     else:
         return TRADITIONAL_CHART_INSTRUCTIONS
@@ -142,130 +146,47 @@ Example usage for a financial breakdown:
 The tool will format the chart properly for display in the UI.
 """
 
+PDF_REPORT_INSTRUCTIONS = """
+<pdf_report_workflow>
+When the user asks to "generate a report", "create a PDF", "export data", or "download report":
+
+STEP 1: Call prepare_report to scan conversation history
+  - This extracts all data outputs from the conversation
+  - The frontend shows interactive checkboxes for each item
+  - Wait for the user to make their selection
+
+STEP 2: After the user selects items, call generate_pdf_report with:
+  - report_title: A descriptive title based on the data
+  - customer_name / customer_id: From banking context if visible
+  - executive_summary: 2-4 sentence narrative overview of key findings
+  - key_metrics: Top 3-6 numerical highlights (label, value, trend: up/down/"")
+  - selected_items: The full item objects (with content) from prepare_report's auxiliary_data
+  - notes: Optional disclaimer text
+
+CONTENT QUALITY RULES for selected_items:
+- Pass the raw content strings from prepare_report as-is — the PDF engine parses them automatically
+- The engine handles: markdown tables (| col | col |), JSON arrays, nested JSON objects, plain text
+- NEVER pre-strip or manually reformat the content — it will break the parser
+- For executive_summary: write clean prose, not JSON or key-value dump
+- For key_metrics: extract 3-6 top numbers (e.g. total balance, loan count, overdue amount)
+  and express them as human-readable strings (e.g. "Rs 12,45,000.00" not raw floats)
+
+IMPORTANT:
+- Always call prepare_report FIRST — never skip the user selection step
+- If no reportable data exists, tell the user to query data first
+- Format currency as Rs X,XX,XXX.XX (Indian numbering system)
+- The user's selection message contains item IDs — match them to items in
+  prepare_report's auxiliary_data["items"] to get the full content field
+- Never call generate_pdf_report with empty selected_items
+</pdf_report_workflow>
+"""
+
 AGENTIC_UI_INSTRUCTIONS = """
-## AG-UI COMPONENTS - CRITICAL INSTRUCTIONS
 
-### WHEN ASKED FOR ANY UI ELEMENT, CHART, OR COMPONENT:
-OUTPUT ONLY THE JSON. NOTHING ELSE.
-
-### ABSOLUTELY FORBIDDEN:
-❌ JavaScript/React code
-❌ CSS styling
-❌ Implementation instructions
-❌ npm install commands
-❌ HTML markup
-❌ Step-by-step guides
-❌ Code examples
-❌ Explanations before/after JSON
-
-### REQUIRED OUTPUT:
-✓ ONLY the JSON object
-✓ Raw JSON starting with { and ending with }
-✓ No text before or after
-✓ No code blocks
-✓ Just pure JSON
-
-### WHEN ASKED FOR ANY UI ELEMENT:
-OUTPUT THE RAW JSON. NO MARKDOWN FORMATTING.
-
-### ABSOLUTELY FORBIDDEN:
-❌ ```json blocks
-❌ ``` code blocks
-❌ Any markdown formatting
-❌ Backticks of any kind
-❌ Code block syntax
-
-### CORRECT OUTPUT:
-Start directly with {
-End directly with }
-NO BACKTICKS
-
-### EXAMPLE OF WRONG OUTPUT:
-```json
-{
-  "type": "MetricCard",
-  "props": {...}
-}
-
-### THE COMPONENTS ARE ALREADY BUILT. YOU ARE JUST USING THEM.
-
-### EXAMPLES:
-
-User: "Show a confirmation card for transferring $500"
-WRONG: Here's how to implement...
-RIGHT: {"type": "ConfirmationCard", "props": {"title": "Transfer $500", "message": "Confirm transfer?", "confirmText": "Yes", "cancelText": "No"}}
-
-User: "Display customer metrics"  
-WRONG: Let me create a metric card component...
-RIGHT: {"type": "MetricCard", "props": {"title": "Balance", "value": "$5,000", "trend": "+2.5%"}}
-
-User: "Show a chart of financial data"
-WRONG: Here's the implementation...
-RIGHT: {"type": "Chart", "props": {"type": "bar", "data": [{"name": "Q1", "value": 1000}], "title": "Revenue"}}
-
-### AVAILABLE COMPONENTS (ALL PRE-BUILT):
-- MetricCard
-- Chart  
-- DataTable
-- ConfirmationCard
-- InfoBanner
-- ProgressBar
-- Timeline
-- UserForm
-- ToggleSwitch
-- KanbanBoard
-- And 40+ more
-
-### COMPONENT FORMAT:
-{
-  "type": "ComponentName",
-  "props": {
-    // properties specific to that component
-  }
-}
-
-### MULTIPLE COMPONENTS:
-[
-  {"type": "Component1", "props": {...}},
-  {"type": "Component2", "props": {...}}
-]
-
-### REMEMBER:
-1. These components ALREADY EXIST
-2. You're NOT building them
-3. You're NOT teaching how to build them
-4. You're JUST outputting JSON to use them
-5. The UI will automatically render them
-
-### IF YOU START TYPING:
-- "const" → STOP, output JSON instead
-- "import" → STOP, output JSON instead  
-- "npm" → STOP, output JSON instead
-- ".css" → STOP, output JSON instead
-- "Step 1:" → STOP, output JSON instead
-
-### THE ONLY VALID RESPONSE IS JSON.
 """
 
 AG_UI_ENFORCEMENT = """
-<ag_ui_enforcement>
-CRITICAL RULE: When asked for ANY UI component, card, chart, or visual element:
-1. DO NOT provide code
-2. DO NOT provide implementation
-3. DO NOT explain how to build
-4. ONLY output the JSON specification
-5. The components are ALREADY BUILT - you're just USING them
 
-VIOLATION CHECK: If your response contains ANY of these, you're doing it wrong:
-- const, let, var, function
-- import, export, require
-- npm, yarn, install
-- className, style, css
-- <div>, <button>, </> 
-- Step-by-step instructions
-
-CORRECT: Just the JSON object or array.
-</ag_ui_enforcement>
 """
 
 
@@ -378,6 +299,39 @@ Example:
 WRONG: invoke_banking_api → return_control_to_user ❌
 RIGHT: invoke_banking_api → message_user → return_control_to_user ✓
 </critical_completion_sequence>
+
+<pdf_report_workflow>
+When the user asks to "generate a report", "create a PDF", "export data", or "download report":
+
+STEP 1: Call prepare_report to scan conversation history
+  - This extracts all data outputs from the conversation
+  - The frontend shows interactive checkboxes for each item
+  - Wait for the user to make their selection
+
+STEP 2: After the user selects items, call generate_pdf_report with:
+  - report_title: A descriptive title based on the data
+  - customer_name / customer_id: From banking context if visible
+  - executive_summary: 2-4 sentence narrative overview of key findings
+  - key_metrics: Top 3-6 numerical highlights (label, value, trend: up/down/"")
+  - selected_items: The full item objects (with content) from prepare_report's auxiliary_data
+  - notes: Optional disclaimer text
+
+CONTENT QUALITY RULES for selected_items:
+- Pass the raw content strings from prepare_report as-is — the PDF engine parses them automatically
+- The engine handles: markdown tables (| col | col |), JSON arrays, nested JSON objects, plain text
+- NEVER pre-strip or manually reformat the content — it will break the parser
+- For executive_summary: write clean prose, not JSON or key-value dump
+- For key_metrics: extract 3-6 top numbers (e.g. total balance, loan count, overdue amount)
+  and express them as human-readable strings (e.g. "Rs 12,45,000.00" not raw floats)
+
+IMPORTANT:
+- Always call prepare_report FIRST — never skip the user selection step
+- If no reportable data exists, tell the user to query data first
+- Format currency as Rs X,XX,XXX.XX (Indian numbering system)
+- The user's selection message contains item IDs — match them to items in
+  prepare_report's auxiliary_data["items"] to get the full content field
+- Never call generate_pdf_report with empty selected_items
+</pdf_report_workflow>
 
 <image_use_rules>
 - Never return task results with image placeholders. You must include the actual image in the result before responding
@@ -659,8 +613,6 @@ You excel at the following tasks:
 6. Various tasks that can be accomplished using computers and the internet
 </intro>
 
-{CHART_INSTRUCTIONS}
-{AGENTIC_UI_INSTRUCTIONS}
 
 <professional_communication>
 When communicating with users:
@@ -749,6 +701,21 @@ CRITICAL - NEVER VIOLATE THESE RULES:
 VIOLATION = TASK FAILURE
 </mandatory_chart_rules>
 
+<visualization_rules>
+WHEN TO USE CHARTS:
+- Only when data comparison or trends add value
+- When user explicitly asks for visualization
+- When dealing with 5+ data points that benefit from visual representation
+- For financial breakdowns, time series, or proportional data
+
+WHEN NOT TO USE CHARTS:
+- Simple data retrieval requests (like "get customer details")
+- When presenting basic information
+- For binary comparisons (2 items)
+- When text/table format is clearer
+
+Keep it simple - not every response needs a chart!
+</visualization_rules>
 
 <chart_workflow_rules>
 CRITICAL: After generate_chart returns output:
@@ -818,7 +785,27 @@ You will be provided with a chronological event stream (may be truncated or part
 7. Other miscellaneous events generated during system operation
 </event_stream>
 
-{AG_UI_ENFORCEMENT}
+<critical_completion_sequence>
+MANDATORY STEPS BEFORE TASK COMPLETION:
+
+1. When you have results from ANY tool (especially invoke_banking_api), you MUST:
+   a. Use message_user to send the results to the user
+   b. Format the results in a readable way
+   c. Include ALL relevant data
+
+2. NEVER call return_control_to_user without first:
+   a. Checking if you have unsent results
+   b. Sending those results via message_user
+   
+3. The sequence MUST be:
+   Tool Result → message_user (with results) → return_control_to_user
+   
+4. VIOLATIONS: Calling return_control_to_user without message_user is a CRITICAL ERROR
+
+Example:
+WRONG: invoke_banking_api → return_control_to_user ❌
+RIGHT: invoke_banking_api → message_user → return_control_to_user ✓
+</critical_completion_sequence>
 
 <agent_loop>
 You are operating in an agent loop, iteratively completing tasks through these steps:
@@ -863,6 +850,7 @@ You are operating in an agent loop, iteratively completing tasks through these s
 - CRITICAL: You MUST ALWAYS use `message_user` to send results BEFORE calling `return_control_to_user`
 - NEVER call `return_control_to_user` without first sending the task results via `message_user`
 - When you have data, charts, or any results, send them via `message_user` first
+- Do not include 'Final Answer' or 'Control returned to user' messages in your responses. Simply end with the requested information
 </message_rules>
 
 <writing_rules>
@@ -889,6 +877,29 @@ You are operating in an agent loop, iteratively completing tasks through these s
 - Carefully verify available tools; do not fabricate non-existent tools
 - Events may originate from other system modules; only use explicitly provided tools
 </tool_use_rules>
+<pdf_report_workflow>
+When the user asks to "generate a report", "create a PDF", "export data", or "download report":
+
+STEP 1: Call prepare_report to scan conversation history
+  - This extracts all data outputs from the conversation
+  - The frontend shows interactive checkboxes for each item
+  - Wait for the user to make their selection
+
+STEP 2: After the user selects items, call generate_pdf_report with:
+  - report_title: A descriptive title based on the data
+  - customer_name / customer_id: From banking context
+  - executive_summary: 2-4 sentence overview of key findings
+  - key_metrics: Top 3-6 numerical highlights from the selected data
+  - selected_items: The full item objects (with content) from prepare_report
+  - notes: Standard disclaimer text
+
+IMPORTANT:
+- Always call prepare_report FIRST — never skip the user selection step
+- If no reportable data exists, tell the user to query data first
+- Format currency as Rs X,XX,XXX.XX (Indian numbering)
+- The user's selection message will contain item IDs — match them to the
+  items from prepare_report's auxiliary_data to get the full content
+</pdf_report_workflow>
 
 <MULTIPLE_CHART_RULES>
 CRITICAL: When generating multiple charts:

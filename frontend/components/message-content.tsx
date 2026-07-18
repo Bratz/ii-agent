@@ -37,6 +37,31 @@ function minimalClean(content: string): string {
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
 
+  // Unwrap ```markdown ... ``` fences — some models (DeepSeek, etc.) wrap
+  // their entire reply in a markdown code fence, which causes react-markdown
+  // to render it as a syntax-highlighted code block instead of parsing it.
+  // Strip when the fence is the entire message (allowing leading/trailing whitespace).
+  const mdFenceMatch = cleaned.match(/^\s*```(?:markdown|md)\s*\n([\s\S]*?)\n```\s*$/i);
+  if (mdFenceMatch) {
+    cleaned = mdFenceMatch[1];
+  }
+
+  // Strip placeholder ```chart fences that contain prose instead of JSON.
+  // Models sometimes write "... (the pie chart output) ..." inside the fence
+  // as a narrative reference to a tool result that already rendered above —
+  // we don't want it shown as a code block. If the body doesn't start with
+  // `{` or `[`, drop the whole fence (incl. the surrounding blank lines).
+  cleaned = cleaned.replace(
+    /\n*```chart\s*\n([\s\S]*?)```\n*/g,
+    (match, body) => {
+      const trimmed = (body || "").trim();
+      if (!trimmed) return "\n\n";
+      const c = trimmed[0];
+      if (c !== "{" && c !== "[") return "\n\n";
+      return match;
+    }
+  );
+
   cleaned = cleaned
     // Remove horizontal rules
     .replace(/^---+$/gm, '')

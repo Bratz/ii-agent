@@ -7,6 +7,7 @@ import {
   AgentEvent,
   AVAILABLE_MODELS,
   Message,
+  SkillDefinition,
   TAB,
   ToolSettings,
   WebSocketConnectionState,
@@ -54,6 +55,8 @@ interface AppState {
   agentInitialized: boolean;
   // Agent definition system
   selectedAgentId: string | null;
+  // Skill system (OpenClaw Skill API)
+  skills: SkillDefinition[];
 }
 
 // Define action types
@@ -99,7 +102,8 @@ type AppAction =
   | { type: "SET_AGENT_INITIALIZED"; payload: boolean }
   | { type: "SET_A2UI_MESSAGES"; payload: A2UISurfacePayload }
   | { type: "CLEAR_A2UI_MESSAGES" }
-  | { type: "SET_SELECTED_AGENT_ID"; payload: string | null };
+  | { type: "SET_SELECTED_AGENT_ID"; payload: string | null }
+  | { type: "SET_SKILLS"; payload: SkillDefinition[] };
     
 
 
@@ -175,6 +179,7 @@ const initialState: AppState = {
   },
   agentInitialized: false,
   selectedAgentId: null,
+  skills: [],
 };
 
 // Create the context
@@ -286,6 +291,8 @@ function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, a2uiMessages: [], a2uiSurfaceId: "" };
     case "SET_SELECTED_AGENT_ID":
       return { ...state, selectedAgentId: action.payload };
+    case "SET_SKILLS":
+      return { ...state, skills: action.payload };
     default:
       return state;
   }

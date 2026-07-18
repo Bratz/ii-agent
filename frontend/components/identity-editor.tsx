@@ -1,8 +1,9 @@
-"use client";
+﻿"use client";
 
 import React, { useState } from "react";
 import { User, ChevronDown } from "lucide-react";
 import { AgentIdentity } from "@/typings/agent";
+import { AGENT_ICON_MAP } from "@/components/inter-agent-thread";
 
 // ── Preset creatures ─────────────────────────────────────────────────
 const CREATURE_PRESETS = [
@@ -26,11 +27,12 @@ const VIBE_PRESETS = [
   "Analytical",
 ];
 
-// ── Popular emoji options ────────────────────────────────────────────
-const EMOJI_OPTIONS = [
-  "🤖", "🏦", "🔬", "💡", "📊", "🛡️", "🧠", "📋",
-  "🎯", "⚡", "🔧", "📈", "🌐", "💼", "🎓", "🔍",
-];
+// ── Icon options from the icon registry ──────────────────────────────
+const ICON_OPTIONS = Object.entries(AGENT_ICON_MAP).map(([key, Icon]) => ({
+  key,
+  Icon,
+  label: key.charAt(0).toUpperCase() + key.slice(1),
+}));
 
 interface IdentityEditorProps {
   value: AgentIdentity;
@@ -39,7 +41,7 @@ interface IdentityEditorProps {
 
 export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
   const [expanded, setExpanded] = useState(
-    !!(value.name || value.emoji || value.creature || value.vibe || value.avatar)
+    !!(value.name || value.emoji || value.icon || value.creature || value.vibe || value.avatar)
   );
 
   const update = (field: keyof AgentIdentity, val: string) => {
@@ -77,42 +79,35 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
               maxLength={100}
               className="w-full px-3 py-2 rounded-lg border border-border
                          bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                         focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+                         focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
             />
           </div>
 
-          {/* Emoji selector */}
+          {/* Icon selector */}
           <div>
-            <label className="block text-xs text-muted-foreground mb-1">
-              Signature Emoji
+            <label className="block text-xs text-muted-foreground mb-1.5">
+              Agent Icon
             </label>
             <div className="flex flex-wrap gap-2">
-              {EMOJI_OPTIONS.map((emoji) => (
+              {ICON_OPTIONS.map(({ key, Icon, label }) => (
                 <button
-                  key={emoji}
+                  key={key}
                   type="button"
-                  onClick={() => update("emoji", emoji)}
-                  className={`text-xl p-1.5 rounded-lg border transition-all
-                    ${
-                      value.emoji === emoji
-                        ? "border-primary bg-primary/20 scale-110"
-                        : "border-border hover:border-border hover:bg-muted/30"
+                  onClick={() => update("icon", key)}
+                  title={label}
+                  className={`p-2 rounded-lg transition-all
+                    ${value.icon === key
+                      ? "border border-primary bg-primary/20 scale-110 shadow-md ring-1 ring-primary/30"
+                      : "border border-border bg-muted hover:bg-muted/80"
                     }`}
                 >
-                  {emoji}
+                  <Icon className="size-5" style={{ color: value.icon === key ? "var(--primary)" : undefined }} />
                 </button>
               ))}
-              {/* Custom emoji input */}
-              <input
-                value={value.emoji && !EMOJI_OPTIONS.includes(value.emoji) ? value.emoji : ""}
-                onChange={(e) => update("emoji", e.target.value)}
-                placeholder="Custom"
-                maxLength={4}
-                className="w-16 px-2 py-1.5 text-center rounded-lg border border-border
-                           bg-muted/30 text-sm text-foreground placeholder-muted-foreground/40
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
-              />
             </div>
+            <p className="text-xs text-muted-foreground/50 mt-1.5">
+              Or leave blank to auto-detect from agent name
+            </p>
           </div>
 
           {/* Creature + Vibe (side by side) */}
@@ -127,7 +122,7 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
                 onChange={(e) => update("creature", e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-background text-sm text-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                            [&_option]:bg-background [&_option]:text-foreground"
               >
                 <option value="">Select or type below...</option>
@@ -142,7 +137,7 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
                 maxLength={100}
                 className="w-full mt-1 px-3 py-1.5 rounded-lg border border-border
                            bg-muted/20 text-xs text-foreground placeholder-muted-foreground/40
-                           focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
               />
             </div>
 
@@ -156,7 +151,7 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
                 onChange={(e) => update("vibe", e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-background text-sm text-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring transition-colors
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors
                            [&_option]:bg-background [&_option]:text-foreground"
               >
                 <option value="">Select or type below...</option>
@@ -171,7 +166,7 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
                 maxLength={100}
                 className="w-full mt-1 px-3 py-1.5 rounded-lg border border-border
                            bg-muted/20 text-xs text-foreground placeholder-muted-foreground/40
-                           focus:outline-none focus:ring-1 focus:ring-ring transition-colors"
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
               />
             </div>
           </div>
@@ -188,7 +183,7 @@ export function IdentityEditor({ value, onChange }: IdentityEditorProps) {
               placeholder="https://example.com/avatar.png"
               className="w-full px-3 py-2 rounded-lg border border-border
                          bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                         focus:outline-none focus:ring-2 focus:ring-ring transition-colors"
+                         focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
             />
             {value.avatar && (
               <div className="mt-2 flex items-center gap-2">

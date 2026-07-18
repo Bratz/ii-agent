@@ -22,6 +22,8 @@ class LLMSummarizingContextManager(ContextManager):
         token_budget: int = TOKEN_BUDGET,
         max_size: int = 100,
         max_event_length: int = 10_000,
+        memory_manager=None,
+        session_id=None,
     ):
         if max_size < 1:
             raise ValueError(f"max_size ({max_size}) cannot be non-positive")
@@ -31,6 +33,8 @@ class LLMSummarizingContextManager(ContextManager):
         self.max_size = max_size
         self.keep_first = 1
         self.max_event_length = max_event_length
+        self._memory_manager = memory_manager
+        self._session_id = session_id
 
     def _truncate_content(self, content: str) -> str:
         """Truncate the content to fit within the specified maximum event length."""
@@ -265,6 +269,17 @@ CURRENT_STATE: Last flip: Heads, Haiku count: 15/20
             self.logger.info(
                 f"Generated summary for {len(forgotten_events)} forgotten events"
             )
+
+            # Persist summary to DB if MemoryManager is attached
+            if self._memory_manager is not None and self._session_id is not None:
+                try:
+                    self._memory_manager.save_summary(
+                        session_id=self._session_id,
+                        summary_text=summary,
+                        event_count=len(forgotten_events),
+                    )
+                except Exception as persist_err:
+                    self.logger.warning(f"Failed to persist summary: {persist_err}")
 
         except Exception as e:
             self.logger.error(f"Failed to generate summary: {e}")

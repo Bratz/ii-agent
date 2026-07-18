@@ -8,6 +8,9 @@ from .scroll import BrowserScrollDownTool, BrowserScrollUpTool
 from .tab import BrowserSwitchTabTool, BrowserOpenNewTabTool
 from .navigate import BrowserNavigationTool, BrowserRestartTool
 from .dropdown import BrowserGetSelectOptionsTool, BrowserSelectDropdownOptionTool
+from .aria import BrowserAriaSnapshotTool
+from .cookies import BrowserGetCookiesTool, BrowserSetCookiesTool
+from .dialogs import BrowserArmDialogTool, BrowserArmFileChooserTool
 
 __all__ = [
     "BrowserTool",
@@ -24,4 +27,9 @@ __all__ = [
     "BrowserViewTool",
     "BrowserGetSelectOptionsTool",
     "BrowserSelectDropdownOptionTool",
+    "BrowserAriaSnapshotTool",
+    "BrowserGetCookiesTool",
+    "BrowserSetCookiesTool",
+    "BrowserArmDialogTool",
+    "BrowserArmFileChooserTool",
 ]

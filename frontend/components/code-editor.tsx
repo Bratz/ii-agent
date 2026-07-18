@@ -172,7 +172,7 @@ const CodeEditor = ({
     return (
       <div className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground border-b border-white/[0.06]">
         <span className="text-muted-foreground">{folderName}</span>
-        <ChevronRightIcon className="h-4 w-4" />
+        <ChevronRightIcon className="size-4" />
         <span className="text-foreground">{fileName}</span>
       </div>
     );
@@ -228,11 +228,11 @@ const CodeEditor = ({
               onClick={() => toggleFolder(fullPath)}
             >
               {isExpanded ? (
-                <ChevronDown className="h-4 w-4" />
+                <ChevronDown className="size-4" />
               ) : (
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="size-4" />
               )}
-              <Folder className="h-4 w-4" />
+              <Folder className="size-4" />
               {item.name}
             </button>
             {isExpanded && item.children && (
@@ -254,7 +254,7 @@ const CodeEditor = ({
             setActiveFile?.(fullPath);
           }}
         >
-          <File className="h-4 w-4" />
+          <File className="size-4" />
           {item.name}
         </button>
       );

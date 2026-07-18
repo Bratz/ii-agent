@@ -590,6 +590,8 @@ export function SkillEditor({
         description: editingSkill.description,
         skill_text: editingSkill.skill_text || "",
         is_enabled: editingSkill.is_enabled ?? true,
+        metadata: editingSkill.metadata,
+        invocation_policy: editingSkill.invocation_policy,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -697,7 +699,7 @@ export function SkillEditor({
                 placeholder="e.g. github, banking-api"
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
                            transition-colors"
               />
             </div>
@@ -711,10 +713,213 @@ export function SkillEditor({
                 placeholder="Short one-line description"
                 className="w-full px-3 py-2 rounded-lg border border-border
                            bg-muted/30 text-sm text-foreground placeholder-muted-foreground
-                           focus:outline-none focus:ring-2 focus:ring-ring
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
                            transition-colors"
               />
             </div>
+          </div>
+
+          {/* API Key (for skills with primaryEnv) */}
+          <div>
+            <label className="block text-xs text-muted-foreground mb-1">
+              API Key <span className="opacity-50">(optional — for skills requiring authentication)</span>
+            </label>
+            <div className="flex gap-2 items-center">
+              <input
+                type="password"
+                value={(editingSkill as any)?.api_key || ""}
+                onChange={(e) =>
+                  setEditingSkill({ ...editingSkill, api_key: e.target.value } as any)
+                }
+                placeholder="sk-... or leave empty to use environment variable"
+                className="flex-1 px-3 py-2 rounded-lg border border-border
+                           bg-muted/30 text-sm text-foreground placeholder-muted-foreground
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
+                           transition-colors font-mono"
+              />
+              <span className="text-xs text-muted-foreground/50 flex-shrink-0">
+                🔒 Encrypted
+              </span>
+            </div>
+          </div>
+
+          {/* ── OpenClaw Skill Metadata Configuration ── */}
+          <div className="grid grid-cols-2 gap-3">
+            {/* Primary Env Variable */}
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">
+                Primary Env Variable
+              </label>
+              <input
+                value={editingSkill.metadata?.primary_env || ""}
+                onChange={(e) =>
+                  setEditingSkill({
+                    ...editingSkill,
+                    metadata: { ...(editingSkill.metadata || {}), primary_env: e.target.value },
+                  })
+                }
+                placeholder="e.g. GITHUB_TOKEN"
+                className="w-full px-3 py-2 rounded-lg border border-border
+                           bg-muted/30 text-sm text-foreground placeholder-muted-foreground
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
+                           transition-colors font-mono"
+              />
+            </div>
+            {/* Required Binaries */}
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">
+                Required Binaries <span className="opacity-50">(comma-separated)</span>
+              </label>
+              <input
+                value={(editingSkill.metadata?.requires?.bins || []).join(", ")}
+                onChange={(e) => {
+                  const bins = e.target.value.split(",").map((b) => b.trim()).filter(Boolean);
+                  setEditingSkill({
+                    ...editingSkill,
+                    metadata: {
+                      ...(editingSkill.metadata || {}),
+                      requires: { ...(editingSkill.metadata?.requires || {}), bins },
+                    },
+                  });
+                }}
+                placeholder="e.g. gh, git, jq"
+                className="w-full px-3 py-2 rounded-lg border border-border
+                           bg-muted/30 text-sm text-foreground placeholder-muted-foreground
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
+                           transition-colors font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Invocation Policy + OS */}
+          <div className="flex flex-wrap gap-4 items-center">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingSkill.invocation_policy?.user_invocable !== false}
+                onChange={(e) =>
+                  setEditingSkill({
+                    ...editingSkill,
+                    invocation_policy: {
+                      ...(editingSkill.invocation_policy || {}),
+                      user_invocable: e.target.checked,
+                    },
+                  })
+                }
+                className="rounded border-border"
+              />
+              User can invoke (/slash)
+            </label>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingSkill.invocation_policy?.disable_model_invocation === true}
+                onChange={(e) =>
+                  setEditingSkill({
+                    ...editingSkill,
+                    invocation_policy: {
+                      ...(editingSkill.invocation_policy || {}),
+                      disable_model_invocation: e.target.checked,
+                    },
+                  })
+                }
+                className="rounded border-border"
+              />
+              Disable model invocation (slash-only)
+            </label>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>OS:</span>
+              {["darwin", "linux", "windows"].map((os) => (
+                <label key={os} className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={(editingSkill.metadata?.os || []).includes(os)}
+                    onChange={(e) => {
+                      const current = editingSkill.metadata?.os || [];
+                      const next = e.target.checked
+                        ? [...current, os]
+                        : current.filter((o: string) => o !== os);
+                      setEditingSkill({
+                        ...editingSkill,
+                        metadata: { ...(editingSkill.metadata || {}), os: next },
+                      });
+                    }}
+                    className="rounded border-border"
+                  />
+                  {os === "darwin" ? "macOS" : os === "linux" ? "Linux" : "Windows"}
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* Command Dispatch Config */}
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs text-muted-foreground mb-1">Command Dispatch</label>
+              <select
+                value={editingSkill.invocation_policy?.command_dispatch || ""}
+                onChange={(e) =>
+                  setEditingSkill({
+                    ...editingSkill,
+                    invocation_policy: {
+                      ...(editingSkill.invocation_policy || {}),
+                      command_dispatch: e.target.value || undefined,
+                    },
+                  })
+                }
+                className="w-full px-3 py-2 rounded-lg border border-border
+                           bg-muted/30 text-sm text-foreground
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
+              >
+                <option value="">None (LLM reads skill)</option>
+                <option value="tool">Direct Tool Dispatch ⚡</option>
+              </select>
+            </div>
+            {editingSkill.invocation_policy?.command_dispatch === "tool" && (
+              <>
+                <div>
+                  <label className="block text-xs text-muted-foreground mb-1">Target Tool</label>
+                  <input
+                    value={editingSkill.invocation_policy?.command_tool || ""}
+                    onChange={(e) =>
+                      setEditingSkill({
+                        ...editingSkill,
+                        invocation_policy: {
+                          ...(editingSkill.invocation_policy || {}),
+                          command_tool: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="e.g. web_search"
+                    className="w-full px-3 py-2 rounded-lg border border-border
+                               bg-muted/30 text-sm text-foreground placeholder-muted-foreground
+                               focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
+                               transition-colors font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-muted-foreground mb-1">Arg Mode</label>
+                  <select
+                    value={editingSkill.invocation_policy?.command_arg_mode || "raw"}
+                    onChange={(e) =>
+                      setEditingSkill({
+                        ...editingSkill,
+                        invocation_policy: {
+                          ...(editingSkill.invocation_policy || {}),
+                          command_arg_mode: e.target.value,
+                        },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg border border-border
+                               bg-muted/30 text-sm text-foreground
+                               focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
+                  >
+                    <option value="raw">Raw (text → first param)</option>
+                    <option value="json">JSON (structured args)</option>
+                  </select>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Template buttons */}
@@ -748,8 +953,8 @@ export function SkillEditor({
               placeholder="# Skill Name\n\n## When to Use\n..."
               className="w-full rounded-lg border border-border bg-muted/30
                          text-foreground placeholder-muted-foreground p-3 text-sm
-                         font-mono focus:outline-none focus:ring-2
-                         focus:ring-ring resize-y transition-colors"
+                         font-mono focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
+                         resize-y transition-colors"
             />
           </div>
 

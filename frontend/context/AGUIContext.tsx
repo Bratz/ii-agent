@@ -18,52 +18,51 @@ export function AGUIProvider({ children }: { children: React.ReactNode }) {
   const [capabilities, setCapabilities] = useState({});
   
   useEffect(() => {
-    // Use the existing WebSocket URL
-    const wsUrl = `${process.env.NEXT_PUBLIC_API_URL}/ws`;
-    
-    const initializeClient = async () => {
-      try {
-        // Check if already initialized
-        if (!client.initialized) {
-          await client.initialize(wsUrl);
-        }
-        setIsReady(true);
-        setCapabilities(client.clientCapabilities || {});
-      } catch (error) {
-        console.error('Failed to initialize AG-UI client:', error);
-        // Will retry on reconnection
+    // Do NOT create a separate WebSocket here. The main useWebSocket hook
+    // manages the single connection and notifies aguiClient via
+    // onWebSocketConnected(). We only listen for lifecycle events.
+
+    const initializeWithoutWs = () => {
+      // Mark as initialized without creating a WebSocket — the main
+      // useWebSocket hook will call aguiClient.onWebSocketConnected()
+      // once the shared connection is open.
+      if (!client.initialized) {
+        (client as any).isInitialized = true;
+        client.emit('initialized', {});
       }
+      setIsReady(true);
+      setCapabilities(client.clientCapabilities || {});
     };
-    
+
     // Set up event listeners
     const handleInitialized = (caps: any) => {
       setCapabilities(caps);
       setIsReady(true);
     };
-    
+
     const handleDisconnected = () => {
       setIsReady(false);
     };
-    
+
     const handleConnected = () => {
-      console.log('AG-UI client connected');
-      // Re-initialize if needed
-      if (!client.initialized) {
-        initializeClient();
-      }
+      console.log('AG-UI client connected via shared WebSocket');
+      setIsReady(true);
     };
-    
+
     client.on('initialized', handleInitialized);
     client.on('disconnected', handleDisconnected);
     client.on('connected', handleConnected);
-    
-    // Initialize on mount
-    initializeClient();
-    
+    // Also listen for the ws-connected event from the enhanced client
+    client.on('ws-connected', handleConnected);
+
+    // Initialize without creating a new WebSocket
+    initializeWithoutWs();
+
     return () => {
       client.off('initialized', handleInitialized);
       client.off('disconnected', handleDisconnected);
       client.off('connected', handleConnected);
+      client.off('ws-connected', handleConnected);
     };
   }, [client]);
   

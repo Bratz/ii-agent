@@ -94,7 +94,7 @@ function isChartJSFormat(data: SimpleDataPoint[] | ChartJSData<ChartJSType>): da
 
 // Fixed detectChartData function that returns ChartData | null
 export function detectChartData(content: string): ChartData | null {
-   console.log('=== detectChartData ===');
+   // Debug: console.log('=== detectChartData ===');
   // Early return for empty or dash-only content
   if (!content || content.trim() === '' || content.trim() === '-' || content.trim() === '--') {
     return null;
@@ -108,9 +108,18 @@ export function detectChartData(content: string): ChartData | null {
     }
 
     const chartContent = chartMatch[1].trim();
-    
+
     // Skip if the content is just dashes or empty
     if (!chartContent || /^-+$/.test(chartContent)) {
+      return null;
+    }
+
+    // Models occasionally emit prose ("... (the previous...)") inside the
+    // ```chart fence instead of JSON, especially when streaming or when they
+    // bail mid-thought. If the payload doesn't even start with `{` or `[`,
+    // treat it as not-a-chart and let the markdown renderer show it as text.
+    const firstChar = chartContent[0];
+    if (firstChar !== "{" && firstChar !== "[") {
       return null;
     }
 

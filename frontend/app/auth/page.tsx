@@ -75,23 +75,15 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-black flex items-center justify-center p-4">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
         className="w-full max-w-md"
       >
-        {/* Logo */}
+        {/* Title */}
         <div className="text-center mb-8">
-          <Image
-            src={brandingConfig.logos.main}
-            alt={brandingConfig.appName}
-            width={60}
-            height={60}
-            className="mx-auto mb-4"
-            priority
-          />
           <h1 className="text-2xl font-bold text-foreground mb-2">
             Welcome to {brandingConfig.appName}
           </h1>
@@ -101,22 +93,22 @@ export default function AuthPage() {
         </div>
 
         {/* Form */}
-        <div className="bg-gray-900/50 backdrop-blur border border-gray-800 rounded-2xl p-8">
+        <div className="surface-1 p-8">
           {!codeSent ? (
             <form onSubmit={handleSendCode} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="email" className="block text-sm font-medium text-muted-foreground mb-2">
                   Email address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-500" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
                   <input
                     id="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-gray-800 border border-gray-700 rounded-lg 
-                             text-foreground placeholder-gray-500 focus:outline-none focus:border-blue-500 
+                    className="w-full pl-10 pr-4 py-3 bg-secondary border border-border rounded-lg
+                             text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none
                              transition-colors"
                     placeholder="you@example.com"
                     required
@@ -128,16 +120,16 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading || !email}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 
-                         disabled:cursor-not-allowed text-foreground font-medium rounded-lg 
+                className="w-full py-3 px-4 bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground
+                         disabled:cursor-not-allowed font-medium rounded-lg
                          transition-all duration-200 flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="size-5 animate-spin" />
                 ) : (
                   <>
                     Continue
-                    <ArrowRight className="h-5 w-5" />
+                    <ArrowRight className="size-5" />
                   </>
                 )}
               </button>
@@ -145,7 +137,7 @@ export default function AuthPage() {
           ) : (
             <form onSubmit={handleVerifyCode} className="space-y-4">
               <div>
-                <label htmlFor="code" className="block text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="code" className="block text-sm font-medium text-muted-foreground mb-2">
                   Verification code
                 </label>
                 <input
@@ -153,9 +145,9 @@ export default function AuthPage() {
                   type="text"
                   value={code}
                   onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
-                  className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg 
-                           text-foreground text-center text-xl tracking-widest placeholder-gray-500 
-                           focus:outline-none focus:border-blue-500 transition-colors"
+                  className="w-full px-4 py-3 bg-secondary border border-border rounded-lg
+                           text-foreground text-center text-xl tracking-widest placeholder:text-muted-foreground
+                           focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors"
                   placeholder="000000"
                   maxLength={6}
                   required
@@ -167,12 +159,12 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loading || code.length !== 6}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-700 
-                         disabled:cursor-not-allowed text-foreground font-medium rounded-lg 
+                className="w-full py-3 px-4 bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground
+                         disabled:cursor-not-allowed font-medium rounded-lg
                          transition-all duration-200 flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  <Loader2 className="size-5 animate-spin" />
                 ) : (
                   'Verify'
                 )}
@@ -193,7 +185,7 @@ export default function AuthPage() {
         </div>
 
         {/* Footer */}
-        <p className="text-center text-gray-500 text-sm mt-6">
+        <p className="text-center text-muted-foreground text-sm mt-6">
           By continuing, you agree to our Terms of Service
         </p>
       </motion.div>

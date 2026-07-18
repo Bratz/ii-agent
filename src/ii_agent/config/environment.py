@@ -108,5 +108,23 @@ class EnvironmentConfig:
         
         return True
 
+# Add to EnvironmentConfig class
+def get_swarm_paths(self) -> Dict[str, str]:
+    """Get SWARM-related paths from environment"""
+    return {
+        'docs_root': self.get('SWARM_DOCS_PATH', 
+            r'C:\Users\BHATTACHARYAMrSUBRAT\AVD5\awsbancs-mcp-server\rowboat\apps\docs\docs'),
+        'prompts_dir': self.get('SWARM_PROMPTS_DIR', 'prompts'),
+        'templates_dir': self.get('SWARM_TEMPLATES_DIR', 'templates'),
+        'agent_configs_dir': self.get('SWARM_AGENT_CONFIGS_DIR', 'agent_configs'),
+        'workflow_examples_dir': self.get('SWARM_WORKFLOW_EXAMPLES_DIR', 'workflow_examples')
+    }
+
+# Update the global instance usage
+def get_swarm_config() -> Dict[str, str]:
+    """Get SWARM configuration from environment"""
+    return env_config.get_swarm_paths()
+
+
 # Global instance
 env_config = EnvironmentConfig()

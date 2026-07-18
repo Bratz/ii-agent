@@ -617,7 +617,7 @@ class HeadlessAgentFactory:
                 from src.ii_agent.tools.pi.pi_session import PiSession
                 from src.ii_agent.agents.pi_native_agent import PiNativeAgent
 
-                pi_model = os.environ.get("PI_MODEL", "claude-sonnet-4-20250514")
+                pi_model = os.environ.get("PI_MODEL", "claude-sonnet-4-5")
                 # PERF FIX: OpenClaw disables thinking for AnthropicFC subagents
                 # (thinking_tokens=0). For Pi subagents, thinking adds 2048 tokens
                 # PER API CALL × 3-5 calls = 6-10K tokens of thinking overhead.
@@ -887,6 +887,12 @@ class HeadlessAgentFactory:
         agent.agent_definition_id = str(agent_id)
         agent.agent_manager = self._mgr
         agent.agent_session_id = db_session_id
+        # Routing context used downstream by run_agent_step to wire audit
+        # metadata onto ApprovalTool (memory.approvals + allowlist scoping).
+        # Stored on the agent so the wire site doesn't need them in its
+        # own closure scope.
+        agent.device_id = device_id
+        agent.office_slug = office_slug
 
         # PG event persistence
         agent._use_pg_events = True
@@ -1026,6 +1032,13 @@ def run_agent_step(
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     result_text = ""
+    # Track the message-pump task so the finally block can cancel it on ALL
+    # exit paths (success, TimeoutError, generic Exception, externally-killed
+    # Pi process).  Previously the cancel lived in the success branch only,
+    # which meant exception paths closed the loop with the task still
+    # awaiting q.get() — the source of "Task was destroyed but it is
+    # pending! / Event loop is closed" warnings.
+    msg_task = None
 
     # Gap #10: Save the old message_queue and event loop so we can restore
     # them after the turn.  The old queue may be an asyncio.Queue bound to
@@ -1057,38 +1070,96 @@ def run_agent_step(
             except Exception:
                 pass
 
-        # Wire RunEventBus onto ApprovalTool (if present) for SSE approval flow
-        # AND onto SessionsSendTool for P6.d sub-agent visibility.
+        # ── ApprovalTool: always-wire audit + policy context ──
+        # Previously this whole block lived inside `if event_bus is not None:`,
+        # which produced two real bugs:
+        #   (1) cron-fired / auto-waked agents with no SSE consumer had no
+        #       audit context wired — memory.approvals rows landed with
+        #       NULL device_id, office_slug, agent_id, agent_name.
+        #   (2) _ask_fallback was never set on the tool, so the tool kept
+        #       its hard-coded "deny" default no matter what the agent
+        #       definition said.
+        # Audit context + policy must wire regardless of delivery channel.
+        # event_bus wiring (the delivery channel itself) stays conditional
+        # below — without an SSE subscriber, ApprovalTool falls back to the
+        # legacy WebSocket-poll branch, which now also respects ask_fallback
+        # (see approval_tool.py).
+        _tools_list = []
+        if hasattr(agent, 'tool_manager'):
+            try:
+                _tools_list = agent.tool_manager.get_tools()
+            except Exception:
+                pass
+        elif hasattr(agent, '_tools'):
+            _tools_list = agent._tools or []
+
+        for _tool in _tools_list:
+            if getattr(_tool, 'name', '') != 'request_approval':
+                continue
+            # Policy
+            _fallback = getattr(agent, '_ask_fallback', 'deny')
+            _tool._ask_fallback = _fallback
+            # Audit context.  Three-tier fallback for agent_name because we
+            # observed the audit row landing with NULL despite the agent
+            # being well-known (Kavya 2026-06-10 06:45 incident — agent_id
+            # 7b944a53 was correctly populated but agent_name was NULL).
+            # Order: agent.agent_name → agent._agent_def["name"] → DB
+            # lookup by agent_id.  Only the DB lookup can fail (network/
+            # connection); guard it so a transient DB hiccup doesn't break
+            # the wire path.
+            _audit_device = getattr(agent, 'device_id', None)
+            _audit_office = getattr(agent, 'office_slug', None) or None
+            _audit_agent_id = getattr(agent, 'agent_definition_id', None)
+            _audit_session = getattr(agent, 'session_id', None)
+            _audit_agent_name = getattr(agent, 'agent_name', None) or (
+                (getattr(agent, '_agent_def', None) or {}).get('name')
+            )
+            if not _audit_agent_name and _audit_agent_id:
+                # Last-resort DB lookup.  AgentManager is on the agent
+                # object as `agent_manager` (set in create_headless_agent).
+                _mgr = getattr(agent, 'agent_manager', None)
+                if _mgr is not None:
+                    try:
+                        import uuid as _uuid_mod
+                        _def = _mgr.get_agent(_uuid_mod.UUID(str(_audit_agent_id)))
+                        if _def:
+                            _audit_agent_name = _def.get('name')
+                    except Exception as _name_err:
+                        logger.warning(
+                            "Audit wiring: agent_name DB lookup failed for "
+                            "agent_id=%s: %s", _audit_agent_id, _name_err,
+                        )
+            if not _audit_agent_name:
+                logger.warning(
+                    "Audit wiring: agent_name fallback chain exhausted "
+                    "(agent_id=%s, has_agent_def=%s, has_agent_manager=%s) — "
+                    "audit row will land with NULL agent_name",
+                    _audit_agent_id,
+                    getattr(agent, '_agent_def', None) is not None,
+                    getattr(agent, 'agent_manager', None) is not None,
+                )
+            _tool._device_id = _audit_device
+            _tool._office_slug = _audit_office
+            _tool._agent_id = str(_audit_agent_id) if _audit_agent_id else None
+            _tool._agent_name = _audit_agent_name
+            _tool._session_id = str(_audit_session) if _audit_session else None
+            logger.info(
+                "Wired ApprovalTool audit+policy (askFallback=%s, device=%s, office=%s, agent=%s)",
+                _fallback, _audit_device or "none", _audit_office or "none",
+                _audit_agent_name or "none",
+            )
+            break
+
+        # ── Event bus wiring — only when an SSE consumer is connected ──
         if event_bus is not None:
-            _tools_list = []
-            if hasattr(agent, 'tool_manager'):
-                try:
-                    _tools_list = agent.tool_manager.get_tools()
-                except Exception:
-                    pass
-            elif hasattr(agent, '_tools'):
-                _tools_list = agent._tools or []
-            _wired_approval = False
+            _wired_approval_bus = False
             _wired_sessions_send = False
             for _tool in _tools_list:
                 _tname = getattr(_tool, 'name', '')
-                if _tname == 'request_approval' and not _wired_approval:
+                if _tname == 'request_approval' and not _wired_approval_bus:
                     _tool._event_bus = event_bus
-                    # askFallback policy from agent object (set during create_headless_agent)
-                    _fallback = getattr(agent, '_ask_fallback', 'deny')
-                    _tool._ask_fallback = _fallback
-                    # Audit-trail context — ApprovalTool persists one row per
-                    # request_approval invocation to memory.approvals.
-                    _tool._device_id = device_id
-                    _tool._office_slug = office_slug or None
-                    _tool._agent_id = str(agent_id) if agent_id else None
-                    _tool._agent_name = agent_name
-                    _tool._session_id = str(session_uuid) if session_uuid else None
-                    logger.info(
-                        "Wired RunEventBus onto ApprovalTool (askFallback=%s, audit=device=%s office=%s)",
-                        _fallback, device_id or "none", office_slug or "none",
-                    )
-                    _wired_approval = True
+                    logger.info("Wired RunEventBus onto ApprovalTool (SSE delivery)")
+                    _wired_approval_bus = True
                 elif _tname == 'sessions_send' and not _wired_sessions_send:
                     # P6.d Option B — lets sessions_send emit a synthetic
                     # INTER_AGENT_MESSAGE onto the parent's bus when a
@@ -1097,7 +1168,7 @@ def run_agent_step(
                     _tool._event_bus = event_bus
                     logger.info("Wired RunEventBus onto SessionsSendTool (P6.d)")
                     _wired_sessions_send = True
-                if _wired_approval and _wired_sessions_send:
+                if _wired_approval_bus and _wired_sessions_send:
                     break
 
         # Start message processor (drains queue → DB persistence)
@@ -1177,12 +1248,9 @@ def run_agent_step(
             except Exception as _ep_err:
                 logger.warning("%s Episodic memory creation failed: %s", _tag, _ep_err)
 
-        # Cancel message processor
-        msg_task.cancel()
-        try:
-            loop.run_until_complete(msg_task)
-        except asyncio.CancelledError:
-            pass
+        # Success path cleanup moved into the finally block so it runs in
+        # exception paths too.  (Pi-killed-externally was the original
+        # reproducer — finally now catches what the success branch missed.)
 
     except asyncio.TimeoutError:
         result_text = f"Headless agent turn timed out after {timeout_seconds}s"
@@ -1207,6 +1275,26 @@ def run_agent_step(
         logger.error(result_text)
         logger.debug(traceback.format_exc())
     finally:
+        # Cancel the message-pump task on every exit path before closing the
+        # loop.  Order matters:
+        #   1. Cancel the task — schedules CancelledError into _process_messages_headless
+        #   2. Await it so the cancel propagates and the awaiting q.get()
+        #      cleans up its internal getter future.
+        #   3. Drain pending callbacks (asyncio.sleep(0)) — gives Queue.get's
+        #      `getter.cancel()` call_soon a chance to land BEFORE the loop
+        #      is closed.  Without this drain, the cancel callback fires
+        #      after loop.close() and raises "Event loop is closed".
+        #   4. Then close.
+        if msg_task is not None and not msg_task.done():
+            msg_task.cancel()
+            try:
+                loop.run_until_complete(msg_task)
+            except (asyncio.CancelledError, Exception):
+                pass
+            try:
+                loop.run_until_complete(asyncio.sleep(0))
+            except Exception:
+                pass
         try:
             loop.close()
         except Exception:

@@ -96,6 +96,53 @@ const QuestionInput = ({
   const [isFetchingAgents, setIsFetchingAgents] = useState(false);
   const mentionDropdownRef = useRef<HTMLDivElement>(null);
 
+  // ── /slash command state (OpenClaw skill dispatch) ─────────────
+  interface SlashCommand {
+    name: string;
+    description: string;
+    hasDispatch?: boolean; // true if command-dispatch: tool
+  }
+  const [showSlashCommands, setShowSlashCommands] = useState(false);
+  const [slashQuery, setSlashQuery] = useState("");
+  const [slashStartPos, setSlashStartPos] = useState(0);
+  const [availableSlashCommands, setAvailableSlashCommands] = useState<SlashCommand[]>([]);
+  const [selectedSlashIndex, setSelectedSlashIndex] = useState(0);
+  const slashDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Wrap handleSubmit to intercept /slash commands
+  const handleSubmitWithSlash = useCallback((text: string) => {
+    const trimmed = text.trim();
+    const slashMatch = trimmed.match(/^\/(\S+)\s*(.*)/s);
+    if (slashMatch) {
+      const skillName = slashMatch[1];
+      const args = slashMatch[2] || "";
+      // Check if this is a dispatch skill
+      const skill = (state.skills || []).find(
+        (s) => s.name.toLowerCase() === skillName.toLowerCase()
+      );
+      if (skill?.invocation_policy?.command_dispatch === "tool") {
+        // Direct dispatch — send with slash_command flag via WebSocket
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          socket.send(JSON.stringify({
+            type: "query",
+            content: {
+              text: trimmed,
+              slash_command: true,
+              skill_name: skill.name,
+              command_args: args,
+              resume: false,
+              files: [],
+            },
+          }));
+          setValue("");
+          return;
+        }
+      }
+    }
+    // Normal submit
+    handleSubmit(trimmed);
+  }, [handleSubmit, state.skills, socket, setValue]);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -518,7 +565,7 @@ const QuestionInput = ({
       try {
         const data = JSON.parse(event.data);
         if (data.type === AgentEvent.ACTIVE_SESSIONS || data.type === "active_sessions") {
-          const sessions: MentionableAgent[] = data.data?.sessions || data.sessions || [];
+          const sessions: MentionableAgent[] = data.content?.sessions || data.data?.sessions || data.sessions || [];
           setMentionableAgents(sessions);
           setIsFetchingAgents(false);
         }
@@ -569,8 +616,30 @@ const QuestionInput = ({
       } else {
         setShowMentions(false);
       }
+
+      // Check for /slash command pattern: / at start of input followed by optional word chars
+      const slashMatch = textBeforeCursor.match(/^\/(\w*)$/);
+      if (slashMatch && !showMentions) {
+        const query = slashMatch[1];
+        setSlashQuery(query);
+        setSlashStartPos(0);
+        setShowSlashCommands(true);
+        // Rebuild commands every time from latest state.skills (avoid stale closure)
+        const skills = state.skills || [];
+        const cmds: SlashCommand[] = skills
+          .filter((s: any) => s.is_enabled && s.invocation_policy?.user_invocable !== false)
+          .map((s: any) => ({
+            name: s.name,
+            description: s.description || "",
+            hasDispatch: s.invocation_policy?.command_dispatch === "tool",
+          }));
+        setAvailableSlashCommands(cmds);
+        console.log("[slash] skills count:", skills.length, "commands:", cmds.length);
+      } else {
+        setShowSlashCommands(false);
+      }
     },
-    [setValue, showMentions, requestMentionableAgents]
+    [setValue, showMentions, requestMentionableAgents, state.skills]
   );
 
   // Insert a selected mention into the text
@@ -579,7 +648,8 @@ const QuestionInput = ({
       const beforeMention = value.substring(0, mentionStartPos);
       const cursorPos = textareaRef.current?.selectionStart || value.length;
       const afterMention = value.substring(cursorPos);
-      const newValue = `${beforeMention}@${agent.name} ${afterMention}`;
+      const mentionToken = agent.name.replace(/\s+/g, ""); // strip spaces so backend regex @(\w+) matches
+      const newValue = `${beforeMention}@${mentionToken} ${afterMention}`;
 
       setValue(newValue);
       setShowMentions(false);
@@ -587,7 +657,7 @@ const QuestionInput = ({
       // Restore focus and set cursor after the inserted mention
       setTimeout(() => {
         if (textareaRef.current) {
-          const newCursorPos = mentionStartPos + agent.name.length + 2; // +2 for @ and space
+          const newCursorPos = mentionStartPos + mentionToken.length + 2; // +2 for @ and space
           textareaRef.current.focus();
           textareaRef.current.selectionStart = newCursorPos;
           textareaRef.current.selectionEnd = newCursorPos;
@@ -671,7 +741,7 @@ const QuestionInput = ({
                     </div>
                     {/* <button
                       onClick={() => removeFile(file.name)}
-                      className="absolute -top-2 -right-2 bg-black rounded-full p-1 hover:bg-gray-700"
+                      className="absolute -top-2 -right-2 bg-muted rounded-full p-1 hover:bg-muted"
                     >
                       <X className="size-4 text-foreground" />
                     </button> */}
@@ -720,7 +790,7 @@ const QuestionInput = ({
               return (
                 <div
                   key={file.name}
-                  className="flex items-center gap-2 bg-neutral-900 text-foreground rounded-full px-3 py-2 border border-gray-700 shadow-sm"
+                  className="flex items-center gap-2 bg-secondary text-foreground rounded-full px-3 py-2 border border-border shadow-sm"
                 >
                   <div
                     className={`flex items-center justify-center w-10 h-10 ${bgColor} rounded-full`}
@@ -735,7 +805,7 @@ const QuestionInput = ({
                     <span className="text-sm font-medium truncate max-w-[200px]">
                       {file.name}
                     </span>
-                    <span className="text-xs text-gray-500">{label}</span>
+                    <span className="text-xs text-muted-foreground">{label}</span>
                   </div>
                   {/* <button
                     onClick={() => removeFile(file.name)}
@@ -750,7 +820,7 @@ const QuestionInput = ({
         )}
         <Textarea
           className={`w-full p-4 pb-[64px] resize-none border-0 bg-transparent !text-base focus:ring-0 placeholder:text-muted-foreground ${
-            files.length > 0 ? "pt-24 h-60" : "h-50"
+            files.length > 0 ? "pt-24 h-60" : "h-44"
           } ${textareaClassName}`}
           placeholder={
             placeholder ||
@@ -759,6 +829,50 @@ const QuestionInput = ({
           value={value}
           onChange={(e) => handleValueChangeWithMention(e.target.value)}
           onKeyDown={(e) => {
+            // Handle /slash command keyboard navigation
+            if (showSlashCommands) {
+              const filtered = availableSlashCommands.filter(cmd =>
+                cmd.name.toLowerCase().includes(slashQuery.toLowerCase())
+              );
+              if (filtered.length > 0) {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSelectedSlashIndex((prev) =>
+                    prev < filtered.length - 1 ? prev + 1 : 0
+                  );
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSelectedSlashIndex((prev) =>
+                    prev > 0 ? prev - 1 : filtered.length - 1
+                  );
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  const cmd = filtered[selectedSlashIndex];
+                  if (cmd) {
+                    setValue(`/${cmd.name} `);
+                    setShowSlashCommands(false);
+                    setTimeout(() => {
+                      if (textareaRef.current) {
+                        textareaRef.current.focus();
+                        const pos = cmd.name.length + 2;
+                        textareaRef.current.selectionStart = pos;
+                        textareaRef.current.selectionEnd = pos;
+                      }
+                    }, 0);
+                  }
+                  return;
+                }
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setShowSlashCommands(false);
+                return;
+              }
+            }
             // Handle mention dropdown keyboard navigation
             if (showMentions && filteredMentions.length > 0) {
               if (e.key === "ArrowDown") {
@@ -835,12 +949,12 @@ const QuestionInput = ({
                       </div>
                       {/* Status badge */}
                       {agent.status === "live" ? (
-                        <span className="flex items-center gap-1 text-[10px] text-success flex-shrink-0">
+                        <span className="flex items-center gap-1 text-xs text-success flex-shrink-0">
                           <Zap className="size-3" />
                           Live
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1 text-[10px] text-muted-foreground flex-shrink-0">
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
                           <Moon className="size-3" />
                           Asleep
                         </span>
@@ -849,17 +963,94 @@ const QuestionInput = ({
                   ))}
                 </div>
               )}
-              <div className="border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground flex items-center gap-2">
-                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">↑↓</kbd> Navigate
-                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Tab</kbd> Select
-                <kbd className="px-1 py-0.5 bg-muted rounded text-[10px]">Esc</kbd> Close
+              <div className="border-t border-border/50 px-3 py-1.5 text-xs text-muted-foreground flex items-center gap-2">
+                <kbd className="px-1 py-0.5 bg-muted rounded text-xs">↑↓</kbd> Navigate
+                <kbd className="px-1 py-0.5 bg-muted rounded text-xs">Tab</kbd> Select
+                <kbd className="px-1 py-0.5 bg-muted rounded text-xs">Esc</kbd> Close
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
+        {/* ── /slash command autocomplete dropdown ── */}
+        <AnimatePresence>
+          {showSlashCommands && (() => {
+            const filtered = availableSlashCommands.filter(cmd =>
+              cmd.name.toLowerCase().includes(slashQuery.toLowerCase())
+            );
+            return (
+              <motion.div
+                ref={slashDropdownRef}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.15 }}
+                className="absolute bottom-[72px] left-3 right-3 z-50 rounded-lg border border-border bg-popover shadow-xl overflow-hidden"
+              >
+                {filtered.length === 0 ? (
+                  <div className="px-3 py-3 text-sm text-muted-foreground">
+                    {availableSlashCommands.length === 0
+                      ? "No skills with slash commands"
+                      : "No matching commands"}
+                  </div>
+                ) : (
+                  <div className="max-h-[200px] overflow-y-auto py-1">
+                    {filtered.map((cmd, index) => (
+                      <button
+                        key={cmd.name}
+                        type="button"
+                        className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors ${
+                          index === selectedSlashIndex
+                            ? "bg-accent text-accent-foreground"
+                            : "hover:bg-muted"
+                        }`}
+                        onMouseEnter={() => setSelectedSlashIndex(index)}
+                        onClick={() => {
+                          // Replace /query with /skill-name and a space
+                          setValue(`/${cmd.name} `);
+                          setShowSlashCommands(false);
+                          setTimeout(() => {
+                            if (textareaRef.current) {
+                              textareaRef.current.focus();
+                              const pos = cmd.name.length + 2;
+                              textareaRef.current.selectionStart = pos;
+                              textareaRef.current.selectionEnd = pos;
+                            }
+                          }, 0);
+                        }}
+                      >
+                        <div className="flex items-center justify-center size-7 rounded-full bg-primary/10 text-primary flex-shrink-0 text-xs font-bold">
+                          /
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium truncate">/{cmd.name}</span>
+                          {cmd.description && (
+                            <span className="ml-2 text-xs text-muted-foreground truncate">
+                              {cmd.description}
+                            </span>
+                          )}
+                        </div>
+                        {cmd.hasDispatch && (
+                          <span className="text-xs text-warn flex-shrink-0">
+                            ⚡ direct
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="border-t border-border/50 px-3 py-1.5 text-xs text-muted-foreground flex items-center gap-2">
+                  <kbd className="px-1 py-0.5 bg-muted rounded text-xs">↑↓</kbd> Navigate
+                  <kbd className="px-1 py-0.5 bg-muted rounded text-xs">Enter</kbd> Select
+                  <kbd className="px-1 py-0.5 bg-muted rounded text-xs">Esc</kbd> Close
+                </div>
+              </motion.div>
+            );
+          })()}
+        </AnimatePresence>
+
         <div className="flex justify-between items-center absolute bottom-0 left-0 right-0 px-3 py-2 border-t border-border">
-          <div className="flex items-center gap-x-3">
+          <div className="flex items-center gap-x-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -889,7 +1080,7 @@ const QuestionInput = ({
                 </DropdownMenuItem>
 
                 <DropdownMenuItem
-                  className="flex p-2 items-center gap-2 cursor-pointer hover:bg-gray-800"
+                  className="flex p-2 items-center gap-2 cursor-pointer hover:bg-muted"
                   onClick={handleGoogleDriveClick}
                   disabled={isGDriveAuthLoading}
                 >
@@ -917,7 +1108,7 @@ const QuestionInput = ({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="hover:bg-gray-700/50 size-10 rounded-full cursor-pointer border border-[#ffffff0f] shadow-sm"
+                    className="cursor-pointer"
                     onClick={() => setIsSettingsOpen(true)}
                     disabled={state.isLoading}
                   >
@@ -944,7 +1135,7 @@ const QuestionInput = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="hover:bg-gray-700/50 size-10 rounded-full cursor-pointer border border-[#ffffff0f] shadow-sm"
+                  className="cursor-pointer"
                   onClick={handleEnhancePrompt}
                   disabled={
                     state.isGeneratingPrompt ||
@@ -987,7 +1178,7 @@ const QuestionInput = ({
                   state.isLoading ||
                   state.isUploading
                 }
-                onClick={() => handleSubmit(value)}
+                onClick={() => handleSubmitWithSlash(value)}
               >
                 <ArrowUp className="size-4" />
                 Send

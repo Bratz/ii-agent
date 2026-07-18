@@ -26,7 +26,7 @@ const Browser = ({ className, url, screenshot, raw }: BrowserProps) => {
         </div>
         <div className="flex-1 flex items-center overflow-hidden">
           <div className="bg-secondary px-3 py-1.5 rounded-lg w-full flex items-center gap-2 group transition-colors">
-            <Globe className="h-3.5 w-3.5 text-foreground flex-shrink-0" />
+            <Globe className="size-3.5 text-foreground flex-shrink-0" />
             <span className="text-sm text-foreground truncate flex-1 font-medium">
               {url}
             </span>
@@ -37,7 +37,7 @@ const Browser = ({ className, url, screenshot, raw }: BrowserProps) => {
             className="p-1.5 rounded hover:bg-white/[0.08] transition-colors"
             onClick={() => window.open(url, "_blank")}
           >
-            <SquareArrowOutUpRight className="h-4 w-4 text-foreground" />
+            <SquareArrowOutUpRight className="size-4 text-foreground" />
           </button>
         </div>
       </div>

@@ -18,7 +18,7 @@ export function FallbackComponent({ componentType, props, error }: FallbackCompo
       </CardHeader>
       <CardContent className="space-y-4">
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <AlertCircle className="size-4" />
           <AlertTitle>Error</AlertTitle>
           <AlertDescription>{error || `Could not render component of type "${componentType}"`}</AlertDescription>
         </Alert>

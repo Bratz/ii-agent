@@ -1,7 +1,11 @@
 "use client";
 
-import { RefObject, useRef, useEffect } from "react";
-// ponytail: trailing-edge debounce, replaces lodash (this file was its only importer)
+import { RefObject, useRef, useEffect, useCallback } from "react";
+import { toast } from "sonner";
+
+// ponytail: trailing-edge debounce only, replaces lodash (this file was its only
+// importer). Swap for a cancelable implementation when a caller needs
+// .cancel()/.flush() or leading-edge invocation.
 function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number) {
   let t: ReturnType<typeof setTimeout>;
   return (...args: A) => {
@@ -9,12 +13,11 @@ function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number) {
     t = setTimeout(() => fn(...args), ms);
   };
 }
-import { toast } from "sonner";
 
 import { useAppContext } from "@/context/app-context";
-import { AgentEvent, TOOL, ActionStep, Message, TAB, PlanStep, A2UIMessage } from "@/typings/agent";
+import { AgentEvent, TOOL, ActionStep, Message, TAB, PlanStep } from "@/typings/agent";
 import { Terminal as XTerm } from "@xterm/xterm";
-import { cleanContent, cleanAIResponse, extractThinkingContent } from '@/utils/content-cleaner';
+import { cleanContent, cleanAIResponse, extractThinkingContent, hasThinkingTags } from '@/utils/content-cleaner';
 
 // Store tool start times for duration calculation
 const toolStartTimes = new Map<string, number>();
@@ -46,11 +49,93 @@ export function useAppEvents({
 }) {
   const { state, dispatch } = useAppContext();
 
-  // Keep a ref to messages so event handlers always see latest state
-  const messagesRef = useRef(state.messages);
+  // ── Event Coalescing & Human-like Pacing ──────────────────────
+  const COALESCE_DELAY = 150; // ms — batch rapid micro-updates
+  const FIRST_RESPONSE_DELAY = 300; // ms — slight pause before first chunk
+
+  // Response coalescing refs
+  const responseBuffer = useRef<string>("");
+  const responseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isFirstResponse = useRef<boolean>(true);
+
+  // Thinking coalescing refs
+  const thinkingBuffer = useRef<string>("");
+  const thinkingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const thinkingIdRef = useRef<string>("");
+
+  // Flush buffered response text as a single dispatch
+  const flushResponseBuffer = useCallback(() => {
+    if (responseTimer.current) {
+      clearTimeout(responseTimer.current);
+      responseTimer.current = null;
+    }
+    const text = responseBuffer.current;
+    if (text && text.trim().length > 0) {
+      dispatch({
+        type: "ADD_MESSAGE",
+        payload: {
+          id: Date.now().toString(),
+          role: "assistant",
+          content: text,
+          timestamp: Date.now(),
+        },
+      });
+    }
+    responseBuffer.current = "";
+  }, [dispatch]);
+
+  // Flush buffered thinking text as a single dispatch
+  const flushThinkingBuffer = useCallback(() => {
+    if (thinkingTimer.current) {
+      clearTimeout(thinkingTimer.current);
+      thinkingTimer.current = null;
+    }
+    const text = thinkingBuffer.current;
+    const id = thinkingIdRef.current;
+    if (text && text.trim().length > 0) {
+      // Extract thinking vs cleaned content
+      const thinkingContent = extractThinkingContent(text);
+      const cleanedContent = cleanContent(text);
+
+      // Only dispatch ADD_MESSAGE when the buffered text contains EXPLICIT
+      // <think>/<thinking> tags — meaning the blob mixes reasoning and response
+      // and we need to surface both. For plain streams (Pi default), AGENT_RESPONSE
+      // brings the main bubble; adding one here too creates a duplicate render.
+      if (hasThinkingTags(text) && cleanedContent && cleanedContent.trim().length > 0) {
+        dispatch({
+          type: "ADD_MESSAGE",
+          payload: {
+            id: id || Date.now().toString(),
+            role: "assistant",
+            content: cleanedContent,
+            timestamp: Date.now(),
+          },
+        });
+      }
+
+      const thinkingPayload = thinkingContent || text;
+      if (thinkingPayload && thinkingPayload.trim().length > 0) {
+        dispatch({
+          type: "ADD_THINKING_MESSAGE",
+          payload: {
+            id: id || Date.now().toString(),
+            content: thinkingPayload,
+            timestamp: Date.now(),
+          },
+        });
+      }
+    }
+    thinkingBuffer.current = "";
+    thinkingIdRef.current = "";
+  }, [dispatch]);
+
+  // Clean up timers on unmount
   useEffect(() => {
-    messagesRef.current = state.messages;
-  }, [state.messages]);
+    return () => {
+      if (responseTimer.current) clearTimeout(responseTimer.current);
+      if (thinkingTimer.current) clearTimeout(thinkingTimer.current);
+    };
+  }, []);
 
   // Helper function to extract steps from text
   function extractStepsFromText(text: string): PlanStep[] {
@@ -87,7 +172,7 @@ export function useAppEvents({
   const handleEvent = (
     data: {
       id: string;
-      type: AgentEvent | string; // Allow string for custom events
+      type: AgentEvent;
       content: Record<string, unknown>;
     },
     workspacePath?: string
@@ -221,17 +306,6 @@ export function useAppEvents({
           });
           break;
 
-        case "connection_established":
-          // Track connection established event
-          debugEvent = {
-            id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-            timestamp,
-            type: 'connection',
-            content: data.content,
-            status: 'success'
-          };
-          break;
-
         case AgentEvent.PROCESSING:
         case 'COMPLETED' as any:
         case 'STOPPED' as any:
@@ -242,6 +316,7 @@ export function useAppEvents({
         case AgentEvent.AGENT_INITIALIZED:
         case AgentEvent.SYSTEM:
         case AgentEvent.UPLOAD_SUCCESS:
+        case AgentEvent.STREAM_COMPLETE:
           // Track these as agent_response events
           debugEvent = {
             id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -272,30 +347,9 @@ export function useAppEvents({
 
     // Handle the actual event logic
     switch (data.type) {
-      case "connection_established":
-        console.log("Connection established with session:", data.content.session_id);
-        
-        // Update workspace info if provided
-        if (data.content.workspace_path) {
-          dispatch({
-            type: "SET_WORKSPACE_INFO",
-            payload: data.content.workspace_path as string,
-          });
-        }
-        
-        // Store session information if needed
-        if (data.content.session_id) {
-          // You can store this in state if you have a session state
-          // dispatch({ type: "SET_SESSION_ID", payload: data.content.session_id });
-        }
-        
-        // Show connection success message
-        if (data.content.message) {
-          toast.success(data.content.message as string);
-        }
-        break;
-
       case AgentEvent.USER_MESSAGE:
+        // Reset first-response flag for this new conversation turn
+        isFirstResponse.current = true;
         dispatch({
           type: "ADD_MESSAGE",
           payload: {
@@ -316,6 +370,10 @@ export function useAppEvents({
         break;
 
       case 'COMPLETED' as any:
+        // Flush any coalesced buffers before marking complete
+        flushResponseBuffer();
+        flushThinkingBuffer();
+        isFirstResponse.current = true;
         dispatch({ type: "SET_COMPLETED", payload: true });
         dispatch({ type: "SET_LOADING", payload: false });
         
@@ -342,6 +400,10 @@ export function useAppEvents({
         break;
 
       case 'STOPPED' as any:
+        // Flush any coalesced buffers before marking stopped
+        flushResponseBuffer();
+        flushThinkingBuffer();
+        isFirstResponse.current = true;
         dispatch({ type: "SET_STOPPED", payload: true });
         dispatch({ type: "SET_LOADING", payload: false });
         
@@ -382,6 +444,7 @@ export function useAppEvents({
         break;
 
       case AgentEvent.AGENT_THINKING:
+        console.log("[thinking] AGENT_THINKING received, content:", data.content);
         // Handle the type properly - content could be string or Record<string, unknown>
         let thinkingText: string;
 
@@ -394,17 +457,13 @@ export function useAppEvents({
           break;
         }
 
-        // Extract thinking content: use <think> tag content if present, otherwise use raw text
-        // The backend sends agent_thinking events with plain text (from sequential_thinking tool)
-        // so we should NOT require <think> tags to be present
-        const thinkingContent = extractThinkingContent(thinkingText) || thinkingText;
-
-        // Check if this is a plan
+        // Check if this is a plan — plans dispatch immediately (no coalescing)
         const planMatch = thinkingText.match(/(?:plan|steps|approach):/i);
         if (planMatch) {
-          // Extract steps from the thinking text
           const steps = extractStepsFromText(thinkingText);
           if (steps.length > 0) {
+            // Flush any buffered thinking first
+            flushThinkingBuffer();
             const planMessage: Message = {
               id: data.id || Date.now().toString(),
               role: "assistant",
@@ -415,20 +474,20 @@ export function useAppEvents({
               }
             };
             dispatch({ type: "ADD_MESSAGE", payload: planMessage });
+            break;
           }
         }
 
-        // Always add thinking content to the thinking panel
-        if (thinkingContent && thinkingContent.trim().length > 0) {
-          dispatch({
-            type: "ADD_THINKING_MESSAGE",
-            payload: {
-              id: data.id || Date.now().toString(),
-              content: thinkingContent,
-              timestamp: Date.now()
-            }
-          });
+        // Coalesce thinking fragments: buffer and debounce
+        thinkingBuffer.current += thinkingText;
+        thinkingIdRef.current = data.id || Date.now().toString();
+
+        if (thinkingTimer.current) {
+          clearTimeout(thinkingTimer.current);
         }
+        thinkingTimer.current = setTimeout(() => {
+          flushThinkingBuffer();
+        }, COALESCE_DELAY);
         break;
 
       case AgentEvent.TOOL_CALL:
@@ -508,18 +567,18 @@ export function useAppEvents({
           dispatch({ type: "ADD_MESSAGE", payload: message });
 
           // ── Outbound inter-agent message bubble ──────────────────
-          // When sessions_send is called with action='send', emit an
-          // outbound inter-agent bubble so the chat shows the conversation flow.
+          const isSessionsSendCall = data.content.tool_name === TOOL.SESSIONS_SEND
+            || data.content.tool_name === "pi:sessions_send";
           if (
-            data.content.tool_name === TOOL.SESSIONS_SEND &&
+            isSessionsSendCall &&
             toolInput?.action === "send" &&
             toolInput?.message
           ) {
             dispatch({
               type: "ADD_MESSAGE",
               payload: {
-                id: `outbound-${data.id}`,
-                role: "inter_agent" as any,
+                id: `outbound-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                role: "inter_agent",
                 content: toolInput.message as string,
                 timestamp: Date.now(),
                 metadata: {
@@ -531,34 +590,38 @@ export function useAppEvents({
               },
             });
           }
-          // Auto-switch tab only for browser/search tools.
-          // Bash and editor results display inline in the tool card (OpenClaw-style).
-          const toolName = data.content.tool_name as TOOL;
-          const skipAutoSwitch = (
-            toolName === TOOL.BASH ||
-            toolName === TOOL.STR_REPLACE_EDITOR ||
-            (typeof toolName === "string" && toolName.startsWith("pi:"))
-          );
-          if (!skipAutoSwitch) {
-            handleClickAction(message.action);
-          }
+
+          handleClickAction(message.action);
         }
         break;
-      
+
       case AgentEvent.AGENT_INITIALIZED:
         // Handle agent initialization success
         dispatch({ type: "SET_LOADING", payload: false });
-        
+
         // Log the initialization details
+        console.warn(">>> AGENT_INITIALIZED handler reached, agent_id=", data.content?.agent_id);
         console.log("Agent initialized:", data.content);
-        
+
         // You might want to show a success toast
         toast.success(`Agent initialized with ${data.content.model}`);
-        
+
         // Store any relevant info like tool summary
         if (data.content.tool_summary) {
-          // You could add a new state to track available tools
           console.log("Available tools:", data.content.tool_summary);
+        }
+
+        // Fetch skills for slash command dropdown (OpenClaw Skill API)
+        if (data.content.agent_id) {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
+          fetch(`${apiUrl}/api/agents/${data.content.agent_id}/skills?enabled_only=true`)
+            .then(r => r.json())
+            .then(resp => {
+              const skills = resp.skills || [];
+              console.log("[skills] Loaded", skills.length, "skills for agent", data.content.agent_id);
+              dispatch({ type: "SET_SKILLS", payload: skills });
+            })
+            .catch(err => console.warn("[skills] Failed to fetch skills:", err));
         }
         break;
 
@@ -581,7 +644,7 @@ export function useAppEvents({
         } else if (systemContent.warning) {
           // Handle warnings (like MCP initialization failures)
           const message = systemContent.message as string;
-          toast.info(message, { duration: 10000 });
+          toast.info(message, {duration: 10000});
         } else {
           // General system message
           console.log("System message:", systemContent.message);
@@ -620,7 +683,7 @@ export function useAppEvents({
         break;
 
       case AgentEvent.FILE_EDIT:
-        const messages = [...messagesRef.current];
+        const messages = [...state.messages];
         const lastMessage = structuredClone(messages[messages.length - 1]);
 
         if (
@@ -642,8 +705,10 @@ export function useAppEvents({
             },
           });
 
-          // Don't auto-switch to code tab — let user click the card.
-          // Just update the message with file content.
+          setTimeout(() => {
+            handleClickAction(lastMessage.action);
+          }, 500);
+
           dispatch({
             type: "UPDATE_MESSAGE",
             payload: lastMessage,
@@ -728,48 +793,113 @@ export function useAppEvents({
         }
 
         // ── Synchronous reply from sessions_send ──────────────────
-        // When sessions_send returns with status "ok" and a reply,
-        // emit an inbound inter-agent reply bubble.
-        if (data.content.tool_name === TOOL.SESSIONS_SEND) {
-          const result = data.content.result as string;
-          if (result) {
-            try {
-              const parsed = typeof result === "string" ? JSON.parse(result) : result;
-              if (parsed.status === "ok" && parsed.reply) {
-                dispatch({
-                  type: "ADD_MESSAGE",
-                  payload: {
-                    id: `reply-${data.id || Date.now()}`,
-                    role: "inter_agent" as any,
-                    content: parsed.reply as string,
-                    timestamp: Date.now(),
-                    metadata: {
-                      direction: "inbound",
-                      sender_label: parsed.target_session_id?.slice(0, 8) || "Agent",
-                      sender_session_id: parsed.target_session_id?.slice(0, 8),
-                      provenance: "inter_session",
-                    },
-                  },
-                });
+        {
+          const toolName = String(data.content.tool_name || "").toLowerCase();
+          const isSessionsSendResult = toolName === "sessions_send"
+            || toolName === "pi:sessions_send"
+            || toolName.includes("sessions_send");
+          console.log("[inter-agent] TOOL_RESULT tool_name=", data.content.tool_name, "isMatch=", isSessionsSendResult);
+
+          // Deep-unwrap the result through all nesting layers:
+          // Layer 1: data.content.result may be string or object
+          // Layer 2: may be {"output": "..."} bridge wrapper
+          // Layer 3: inner may be '{"status":"ok","reply":"..."}' structured envelope
+          let parsed: any = null;
+          const resultStr = String(data.content.result || "");
+
+          // Attempt to parse at each layer
+          const tryParse = (s: string): any => {
+            try { return JSON.parse(s); } catch { return null; }
+          };
+
+          if (isSessionsSendResult && resultStr) {
+            // Step 1: Parse the raw result string
+            let obj = typeof data.content.result === "object" ? data.content.result : tryParse(resultStr);
+
+            // Step 2: Unwrap {"output": "..."} bridge wrapper — capture raw output before loop
+            let rawOutput: string | null = null;
+            for (let depth = 0; depth < 3 && obj; depth++) {
+              if (obj.status === "ok" && obj.reply) {
+                parsed = obj;
+                break;
               }
-            } catch {
-              // Not JSON — ignore
+              if (obj.output) {
+                // Capture the raw output string before trying to JSON.parse it
+                if (typeof obj.output === "string") rawOutput = obj.output;
+                obj = typeof obj.output === "string" ? tryParse(obj.output) : obj.output;
+              } else {
+                break;
+              }
             }
+
+            // Step 3: Parse plain text format "[From: Agent Name]\n..."
+            // The bridge returns {"output": "[From: Agent]\n..."} — rawOutput has the plain text
+            if (!parsed && rawOutput) {
+              const fromMatch = rawOutput.match(/^\[From:\s*(.+?)\]\n([\s\S]*)/);
+              if (fromMatch) {
+                parsed = {
+                  status: "ok",
+                  reply: fromMatch[2],
+                  agent_name: fromMatch[1],
+                };
+                console.log("[inter-agent] ✅ Parsed plain text [From:] format, agent=", fromMatch[1]);
+              }
+            }
+
+            // Step 4: Also try direct string search as fallback (legacy JSON envelope)
+            if (!parsed && resultStr.includes('"status"') && resultStr.includes('"reply"')) {
+              const matches = resultStr.match(/\{[^{}]*"status"\s*:\s*"ok"[^{}]*"reply"\s*:\s*"[^"]*"/);
+              if (matches) {
+                const startIdx = resultStr.indexOf(matches[0]);
+                let braceCount = 0;
+                let endIdx = startIdx;
+                for (let i = startIdx; i < resultStr.length; i++) {
+                  if (resultStr[i] === '{') braceCount++;
+                  if (resultStr[i] === '}') braceCount--;
+                  if (braceCount === 0) { endIdx = i + 1; break; }
+                }
+                parsed = tryParse(resultStr.slice(startIdx, endIdx));
+              }
+            }
+          }
+
+          if (parsed && parsed.status === "ok" && typeof parsed.reply === "string" && parsed.reply.length > 0) {
+            console.log("[inter-agent] ✅ Dispatching inbound bubble:", "agent=", parsed.agent_name, "reply=", parsed.reply?.slice?.(0, 120), "sessionKey=", parsed.sessionKey);
+            dispatch({
+              type: "ADD_MESSAGE",
+              payload: {
+                id: `reply-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                role: "inter_agent",
+                content: parsed.reply as string,
+                timestamp: Date.now(),
+                metadata: {
+                  direction: "inbound",
+                  sender_label: parsed.agent_name || parsed.sessionKey || "Agent",
+                  sender_session_id: parsed.sessionKey || parsed.target_session_id?.slice(0, 8),
+                  provenance: "inter_session",
+                },
+              },
+            });
+          } else if (isSessionsSendResult && resultStr.length > 10) {
+            // Log why it didn't match — helps debug nesting issues
+            console.warn("[inter-agent] ❌ No structured envelope found. resultStr sample=", resultStr.slice(0, 250));
           }
         }
 
-        // Auto-open PDF panel when generate_pdf_report or pi:pdf_report completes
-        const toolName = data.content.tool_name as string;
-        if (toolName === TOOL.GENERATE_PDF_REPORT || toolName === "pi:pdf_report" || toolName === "pdf_report") {
-          const result = data.content.result as string;
-          // Extract the workspace path from the tool result message
-          // Format 1 (Python tool): [Download Report](/workspace/{session_id}/reports/file.pdf)
-          // Format 2 (Pi bridge):   Download: /workspace/reports/file.pdf
-          const pdfMatch = result?.match(/\[Download Report\]\((\/workspace\/[^)]+\.pdf)\)/)
-            || result?.match(/Download:\s*(\/workspace\/[^\s]+\.pdf)/);
+        // ── PDF detection: auto-switch to PDF tab when a report is generated ──
+        {
+          const resultStr = typeof data.content.result === 'string'
+            ? data.content.result
+            : JSON.stringify(data.content.result || '');
+          // Match /workspace/... .pdf links from pdf_report_tool output
+          const pdfMatch = resultStr.match(/\/workspace\/([^\s)]+\.pdf)/);
           if (pdfMatch) {
-            const proxyUrl = pdfMatch[1].replace("/workspace/", "/api/workspace/");
-            dispatch({ type: "SET_PDF_URL", payload: proxyUrl });
+            // PDF is served by the backend (FastAPI StaticFiles), not the frontend (Next.js).
+            // Prepend the backend API URL so the browser fetches from port 9001.
+            const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:9001";
+            const pdfUrl = `${backendUrl}${pdfMatch[0]}`;
+            console.log('[PDF] Detected PDF report:', pdfUrl);
+            dispatch({ type: "SET_PDF_URL", payload: pdfUrl });
             dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.PDF });
           }
         }
@@ -790,34 +920,16 @@ export function useAppEvents({
             data.content.tool_name !== TOOL.SEQUENTIAL_THINKING &&
             data.content.tool_name !== TOOL.PRESENTATION &&
             data.content.tool_name !== TOOL.MESSAGE_USER &&
-            data.content.tool_name !== TOOL.RETURN_CONTROL_TO_USER &&
-            data.content.tool_name !== TOOL.GENERATE_PDF_REPORT &&
-            data.content.tool_name !== TOOL.PREPARE_REPORT &&
-            data.content.tool_name !== "pi:pdf_report" &&
-            data.content.tool_name !== "pdf_report"
+            data.content.tool_name !== TOOL.RETURN_CONTROL_TO_USER
           ) {
-            // Search backwards for the matching tool-call message
-            // Use messagesRef to avoid stale closure over state.messages
-            const messages = [...messagesRef.current];
-            const resultCallId = data.content.tool_call_id as string | undefined;
-            let matchIdx = -1;
-            for (let i = messages.length - 1; i >= 0; i--) {
-              const action = messages[i]?.action;
-              if (!action || action.data?.isResult) continue;
-              // Prefer exact tool_call_id match (Pi tools), fall back to tool_name match
-              if (resultCallId && action.data?.tool_call_id === resultCallId) {
-                matchIdx = i;
-                break;
-              }
-              if (action.type === data.content.tool_name) {
-                matchIdx = i;
-                break;
-              }
-            }
+            const messages = [...state.messages];
+            const lastMessage = structuredClone(messages[messages.length - 1]);
 
-            if (matchIdx >= 0) {
-              const matched = structuredClone(messages[matchIdx]);
-              matched.action!.data.result = `${data.content.result}`;
+            if (
+              lastMessage?.action &&
+              lastMessage.action?.type === data.content.tool_name
+            ) {
+              lastMessage.action.data.result = `${data.content.result}`;
               if (
                 [
                   TOOL.BROWSER_VIEW,
@@ -835,34 +947,22 @@ export function useAppEvents({
                   TOOL.BROWSER_RESTART,
                 ].includes(data.content.tool_name as TOOL)
               ) {
-                matched.action!.data.result =
+                lastMessage.action.data.result =
                   data.content.result && Array.isArray(data.content.result)
                     ? data.content.result.find((item) => item.type === "image")
                         ?.source?.data
                     : undefined;
               }
-              matched.action!.data.isResult = true;
-
-              // Auto-switch tab only for browser tools.
-              // Bash/editor/Pi results display inline in the card.
-              const resultToolName = data.content.tool_name as TOOL;
-              if (
-                resultToolName !== TOOL.BASH &&
-                resultToolName !== TOOL.STR_REPLACE_EDITOR &&
-                !(typeof resultToolName === "string" && resultToolName.startsWith("pi:"))
-              ) {
-                setTimeout(() => {
-                  handleClickAction(matched.action);
-                }, 500);
-              }
+              lastMessage.action.data.isResult = true;
+              setTimeout(() => {
+                handleClickAction(lastMessage.action);
+              }, 500);
 
               dispatch({
                 type: "UPDATE_MESSAGE",
-                payload: matched,
+                payload: lastMessage,
               });
             } else {
-              // No matching tool-call found — add as new message
-              const lastMessage = structuredClone(messages[messages.length - 1]);
               dispatch({
                 type: "ADD_MESSAGE",
                 payload: { ...lastMessage, action: data.content as ActionStep },
@@ -871,30 +971,40 @@ export function useAppEvents({
           }
         }
         break;      
-      
       case AgentEvent.AGENT_RESPONSE:
         const responseText = data.content.text as string;
         const cleanedResponse = cleanAIResponse(responseText);
-        
+
         if (cleanedResponse && cleanedResponse.trim().length > 0) {
-          dispatch({
-            type: "ADD_MESSAGE",
-            payload: {
-              id: Date.now().toString(),
-              role: "assistant",
-              content: cleanedResponse,
-              timestamp: Date.now(),
-            },
-          });
+          // Append to coalescing buffer
+          responseBuffer.current += cleanedResponse;
+
+          // Determine delay: first response in a turn gets a small pacing delay
+          const delay = isFirstResponse.current
+            ? FIRST_RESPONSE_DELAY
+            : COALESCE_DELAY;
+
+          if (isFirstResponse.current) {
+            isFirstResponse.current = false;
+          }
+
+          if (responseTimer.current) {
+            clearTimeout(responseTimer.current);
+          }
+          responseTimer.current = setTimeout(() => {
+            flushResponseBuffer();
+            dispatch({ type: "SET_COMPLETED", payload: true });
+            dispatch({ type: "SET_LOADING", payload: false });
+          }, delay);
+        } else {
+          // Empty response — still mark completed
+          dispatch({ type: "SET_COMPLETED", payload: true });
+          dispatch({ type: "SET_LOADING", payload: false });
         }
-        dispatch({ type: "SET_COMPLETED", payload: true });
-        dispatch({ type: "SET_LOADING", payload: false });
         break;
 
-      case AgentEvent.STREAM_COMPLETE:
-        // Agent run finished — ensure loading state is cleared
-        dispatch({ type: "SET_COMPLETED", payload: true });
-        dispatch({ type: "SET_LOADING", payload: false });
+      case AgentEvent.CONNECTION_ESTABLISHED:
+        // Connection confirmed — no action needed (toast handled by WebSocket hook)
         break;
 
       case AgentEvent.UPLOAD_SUCCESS:
@@ -916,175 +1026,58 @@ export function useAppEvents({
         dispatch({ type: "SET_GENERATING_PROMPT", payload: false });
         break;
 
-      case AgentEvent.A2UI_SURFACE: {
-        const a2uiPayload = data.content as {
-          messages: unknown[];
-          surface_id: string;
-          summary?: string;
-          is_update?: boolean;
-        };
-
-        console.log("[A2UI] Received a2ui_surface event:", a2uiPayload);
-
-        if (a2uiPayload.messages && a2uiPayload.messages.length > 0) {
-          if (a2uiPayload.is_update && state.a2uiMessages.length > 0) {
-            // Incremental update: append new messages to existing ones
-            console.log("[Canvas] Incremental update — appending messages");
-            dispatch({
-              type: "SET_A2UI_MESSAGES",
-              payload: {
-                messages: [...state.a2uiMessages, ...a2uiPayload.messages] as A2UIMessage[],
-                surface_id: a2uiPayload.surface_id || state.a2uiSurfaceId,
-                summary: a2uiPayload.summary,
-              },
-            });
-          } else {
-            // Full surface creation: replace all messages
-            dispatch({
-              type: "SET_A2UI_MESSAGES",
-              payload: {
-                messages: a2uiPayload.messages as A2UIMessage[],
-                surface_id: a2uiPayload.surface_id || "bancs-surface",
-                summary: a2uiPayload.summary,
-              },
-            });
-          }
-          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.FORM });
-          console.log("[A2UI] Dispatched SET_A2UI_MESSAGES and SET_ACTIVE_TAB:FORM");
-        } else {
-          console.warn("[A2UI] a2ui_surface event received but messages empty", a2uiPayload);
-        }
-        break;
-      }
-
-      case AgentEvent.A2UI_EVAL: {
-        // Agent wants to execute JavaScript on the client
-        const evalRequest = data.content as {
-          eval_id: string;
-          surface_id: string;
-          code: string;
-        };
-        console.log("[Canvas] Eval request:", evalRequest);
-
-        // Execute in a sandboxed try/catch
-        let evalResult: string;
-        try {
-          // eslint-disable-next-line no-eval
-          const result = eval(evalRequest.code);
-          evalResult = JSON.stringify(result, null, 2) ?? "undefined";
-        } catch (err: any) {
-          evalResult = `Error: ${err.message}`;
-        }
-
-        // Send result back to server as a2ui_action with eval result
-        // The onAction callback from A2UISurface handles this
-        console.log("[Canvas] Eval result:", evalResult);
-
-        // Dispatch a custom event so ws handler can send it back
-        const evalResultEvt = new CustomEvent("a2ui_eval_result", {
-          detail: {
-            eval_id: evalRequest.eval_id,
-            surface_id: evalRequest.surface_id,
-            result: evalResult,
-          },
-        });
-        window.dispatchEvent(evalResultEvt);
-        break;
-      }
-
-      case AgentEvent.A2UI_SNAPSHOT_REQUEST: {
-        // Agent wants to capture the current surface state
-        const snapshotReq = data.content as {
-          snapshot_id: string;
-          surface_id: string;
-        };
-        console.log("[Canvas] Snapshot request:", snapshotReq);
-
-        // Capture current A2UI state from context
-        const snapshot = {
-          snapshot_id: snapshotReq.snapshot_id,
-          surface_id: snapshotReq.surface_id,
-          messages: state.a2uiMessages,
-          surface_id_active: state.a2uiSurfaceId,
-          timestamp: Date.now(),
-        };
-
-        // Send snapshot back to server
-        const snapshotEvt = new CustomEvent("a2ui_snapshot_response", {
-          detail: snapshot,
-        });
-        window.dispatchEvent(snapshotEvt);
-        break;
-      }
-
-      // ── Gap 2: Command Approval ─────────────────────────────────
-      case AgentEvent.APPROVAL_REQUIRED: {
-        // Dispatch a browser CustomEvent so ApprovalDialog can pick it up
-        const approvalEvt = new CustomEvent("approval_required", {
-          detail: data.content,
-        });
-        window.dispatchEvent(approvalEvt);
-        break;
-      }
-
       // ── Inter-Agent Communication Events ──────────────────────
       case AgentEvent.INTER_AGENT_MESSAGE:
         dispatch({
           type: "ADD_MESSAGE",
           payload: {
             id: data.id || Date.now().toString(),
-            role: "inter_agent" as any,
+            role: "inter_agent",
             content: data.content.message as string,
             timestamp: Date.now(),
             metadata: {
               direction: "inbound",
               sender_label: data.content.sender_label as string || "Agent",
-              sender_session_id: (data.content.sender_session_id as string || "").slice(0, 8),
+              sender_session_id: data.content.sender_session_id as string,
               provenance: "inter_session",
             },
           },
         });
         break;
 
-      case AgentEvent.SUBAGENT_SPAWNED:
-        dispatch({
-          type: "ADD_MESSAGE",
-          payload: {
-            id: data.id || Date.now().toString(),
-            role: "system_notification" as any,
-            content: `Sub-agent spawned: ${data.content.subagent_label || "worker"}`,
-            timestamp: Date.now(),
-            metadata: {
-              subagent_id: (data.content.subagent_id as string || "").slice(0, 8),
-              subagent_task: (data.content.subagent_task as string || "").slice(0, 120),
-              subagent_depth: data.content.depth as number,
-              provenance: "subagent_spawned",
-            },
-          },
-        });
+      // ── Stream Complete: flush all buffered content ──────────
+      case AgentEvent.STREAM_COMPLETE:
+        // Immediately flush any buffered text to avoid losing content
+        flushResponseBuffer();
+        flushThinkingBuffer();
+        // Reset first-response flag for the next conversation turn
+        isFirstResponse.current = true;
+        dispatch({ type: "SET_COMPLETED", payload: true });
+        dispatch({ type: "SET_LOADING", payload: false });
         break;
 
-      case AgentEvent.SUBAGENT_COMPLETED:
+      // ── A2UI Surface Events (Form Builder) ──────────────────
+      case AgentEvent.A2UI_SURFACE:
+        console.log("[A2UI] Surface event received, switching to FORM tab", data.content);
         dispatch({
-          type: "ADD_MESSAGE",
+          type: "SET_A2UI_MESSAGES",
           payload: {
-            id: data.id || Date.now().toString(),
-            role: "system_notification" as any,
-            content: data.content.status === "completed"
-              ? `Sub-agent completed: ${(data.content.result_preview as string || "").slice(0, 150)}`
-              : `Sub-agent failed: ${data.content.error || "Unknown error"}`,
-            timestamp: Date.now(),
-            metadata: {
-              subagent_id: (data.content.subagent_id as string || "").slice(0, 8),
-              subagent_status: data.content.status as string,
-              provenance: "subagent_completion",
-            },
+            messages: data.content.messages as any[],
+            surface_id: data.content.surface_id as string,
           },
         });
+        // Auto-switch to FORM tab so the user sees the form
+        dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.FORM });
         break;
 
-      case AgentEvent.ACTIVE_SESSIONS:
-        // Handled directly by home-content.tsx via socket listener — no dispatch needed.
+      // Handle inter-agent completion events (from async ping-pong)
+      case "agent_event" as any:
+        if (data.content?.event === "inter_agent_complete") {
+          console.log("[A2UI] Inter-agent ping-pong complete:", data.content.summary);
+          // Informational only — no message dispatch needed
+        } else {
+          console.warn(`Unhandled agent_event sub-type:`, data.content);
+        }
         break;
 
       default:
@@ -1096,6 +1089,7 @@ export function useAppEvents({
   const handleClickAction = debounce(
     (data: ActionStep | undefined, showTabOnly = false) => {
       if (!data) return;
+
       switch (data.type) {
         case TOOL.WEB_SEARCH:
           dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.BROWSER });
@@ -1163,21 +1157,7 @@ export function useAppEvents({
           }
           break;
 
-        case TOOL.GENERATE_PDF_REPORT:
-        case TOOL.PREPARE_REPORT:
-          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.PDF });
-          break;
-
-        case TOOL.RETURN_A2UI_TO_USER:
-          dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.FORM });
-          break;
-
         default:
-          // Pi tools (pi:Read, pi:Grep, pi:Find) — switch to code tab
-          if (typeof data.type === "string" && data.type.startsWith("pi:")) {
-            dispatch({ type: "SET_ACTIVE_TAB", payload: TAB.CODE });
-            dispatch({ type: "SET_CURRENT_ACTION_DATA", payload: data });
-          }
           break;
       }
     },

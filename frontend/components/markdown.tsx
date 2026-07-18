@@ -75,10 +75,10 @@ const Markdown = ({ children, className = "" }: MarkdownProps) => {
             );
           },
           
-          // Headers - Tight spacing (inline styles to override github-markdown.css)
-          h1: ({ ...props }) => <h1 style={{ marginTop: '0.5rem', marginBottom: '0.25rem' }} className="text-2xl font-bold" {...props} />,
-          h2: ({ ...props }) => <h2 style={{ marginTop: '0.4rem', marginBottom: '0.2rem', borderBottom: 'none', paddingBottom: 0 }} className="text-xl font-bold" {...props} />,
-          h3: ({ ...props }) => <h3 style={{ marginTop: '0.3rem', marginBottom: '0.15rem' }} className="text-lg font-semibold" {...props} />,
+          // Headers - Chat-scaled sizes (inline styles override github-markdown.css)
+          h1: ({ ...props }) => <h1 style={{ marginTop: '0.5rem', marginBottom: '0.25rem' }} className="text-base font-bold" {...props} />,
+          h2: ({ ...props }) => <h2 style={{ marginTop: '0.4rem', marginBottom: '0.2rem', borderBottom: 'none', paddingBottom: 0 }} className="text-sm font-bold" {...props} />,
+          h3: ({ ...props }) => <h3 style={{ marginTop: '0.3rem', marginBottom: '0.15rem' }} className="text-sm font-semibold" {...props} />,
 
           // Paragraphs - minimal margin (inline styles beat CSS specificity)
           p: ({ ...props }) => <p style={{ marginTop: 0, marginBottom: '0.15rem' }} className="leading-relaxed" {...props} />,
@@ -140,7 +140,7 @@ const Markdown = ({ children, className = "" }: MarkdownProps) => {
             }
             
             return (
-              <code className={className} {...props}>
+              <code className={`${className || ''} font-mono`} {...props}>
                 {content}
               </code>
             );

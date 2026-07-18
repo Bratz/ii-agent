@@ -107,7 +107,7 @@ class BankingOAuthTester:
             "response_type": "code",
             "client_id": self.client_id,
             "redirect_uri": self.redirect_uri,
-            "scope": "openid banking:read banking:write customer:profile",
+            "scope": "openid offline_access banking:read banking:write customer:profile",
             "state": state,
             "code_challenge": code_challenge,
             "code_challenge_method": "S256"
@@ -476,7 +476,7 @@ async def test_with_password_grant():
                 "client_id": "banking-mcp-client-template",
                 "username": "banking_user",
                 "password": "banking123",
-                "scope": "openid banking:read banking:write"
+                "scope": "openid offline_access banking:read banking:write"
             }
         )
         

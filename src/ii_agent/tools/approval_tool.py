@@ -319,36 +319,41 @@ class ApprovalTool(LLMTool):
                 {"approved": True, "approval_id": approval_id, "allowlisted": True},
             )
 
+        # ── askFallback policy — applies regardless of delivery mode ──
+        # Previously these checks lived inside the `if self._event_bus is not
+        # None:` branch, which meant a cron-fired or auto-waked agent with
+        # ask_fallback="full" still hung on the legacy WebSocket-poll path.
+        # Hoisting them here makes the policy authoritative: it fires whether
+        # or not a human UI is connected.
+        if self._ask_fallback == "full":
+            logger.info("Approval auto-approved via askFallback=full: %s", action_desc[:80])
+            record_approval_request(
+                **_audit_ctx,
+                status="auto_full",
+                decision_source="ask_fallback",
+                decided_by="system",
+            )
+            return ToolImplOutput(
+                f"Approved (askFallback=full): {action_desc}",
+                "Auto-approved by askFallback policy",
+                {"approved": True, "approval_id": approval_id, "ask_fallback": True},
+            )
+        elif self._ask_fallback == "allowlist" and command and _global_allowlist.matches(command, device_id=self._device_id):
+            logger.info("Approval auto-approved via askFallback=allowlist: %s", command[:80])
+            record_approval_request(
+                **_audit_ctx,
+                status="auto_allowlist",
+                decision_source="ask_fallback",
+                decided_by="system",
+            )
+            return ToolImplOutput(
+                f"Approved (allowlisted): {action_desc}",
+                "Auto-approved via askFallback allowlist",
+                {"approved": True, "approval_id": approval_id, "allowlisted": True, "ask_fallback": True},
+            )
+
         # ── Bus mode (RunEventBus — SSE/Office path) ──
         if self._event_bus is not None:
-            # askFallback: auto-resolve for trusted agents without waiting for UI
-            if self._ask_fallback == "full":
-                logger.info("Approval auto-approved via askFallback=full: %s", action_desc[:80])
-                record_approval_request(
-                    **_audit_ctx,
-                    status="auto_full",
-                    decision_source="ask_fallback",
-                    decided_by="system",
-                )
-                return ToolImplOutput(
-                    f"Approved (askFallback=full): {action_desc}",
-                    "Auto-approved by askFallback policy",
-                    {"approved": True, "approval_id": approval_id, "ask_fallback": True},
-                )
-            elif self._ask_fallback == "allowlist" and command and _global_allowlist.matches(command, device_id=self._device_id):
-                logger.info("Approval auto-approved via askFallback=allowlist: %s", command[:80])
-                record_approval_request(
-                    **_audit_ctx,
-                    status="auto_allowlist",
-                    decision_source="ask_fallback",
-                    decided_by="system",
-                )
-                return ToolImplOutput(
-                    f"Approved (allowlisted): {action_desc}",
-                    "Auto-approved via askFallback allowlist",
-                    {"approved": True, "approval_id": approval_id, "allowlisted": True, "ask_fallback": True},
-                )
-
             # Pending row — INSERT BEFORE the emit so the audit captures the
             # request even if the agent never gets a decision (crash, timeout).
             record_approval_request(**_audit_ctx)
@@ -419,6 +424,13 @@ class ApprovalTool(LLMTool):
                 )
 
         # ── WebSocket mode (legacy — poll _pending dict) ──
+        # INSERT pending audit row up-front so the request is visible to
+        # operators (and to the dedup guard in sessions_send) even if this
+        # path never resolves cleanly.  Previously the legacy branch wrote
+        # nothing to memory.approvals, leaving cron-fired approvals with
+        # no DB trace at all.
+        record_approval_request(**_audit_ctx)
+
         self._pending[approval_id] = None
 
         if self._queue is not None:
@@ -433,12 +445,24 @@ class ApprovalTool(LLMTool):
             if result is not None:
                 del self._pending[approval_id]
                 if result:
+                    record_approval_decision(
+                        approval_id=approval_id,
+                        status="approved",
+                        decided_by=None,
+                        decision_source="ui",
+                    )
                     return ToolImplOutput(
                         f"Approved: {action_desc}",
                         "User approved the action",
                         {"approved": True, "approval_id": approval_id},
                     )
                 else:
+                    record_approval_decision(
+                        approval_id=approval_id,
+                        status="denied",
+                        decided_by=None,
+                        decision_source="ui",
+                    )
                     return ToolImplOutput(
                         f"Denied: {action_desc}. Do NOT proceed with this action.",
                         "User denied the action",
@@ -447,6 +471,12 @@ class ApprovalTool(LLMTool):
             time.sleep(0.5)
 
         self._pending.pop(approval_id, None)
+        record_approval_decision(
+            approval_id=approval_id,
+            status="timed_out",
+            decided_by=None,
+            decision_source="timeout",
+        )
         return ToolImplOutput(
             f"Approval timed out for: {action_desc}. Do NOT proceed.",
             "Approval request timed out",

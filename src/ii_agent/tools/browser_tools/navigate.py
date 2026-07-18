@@ -46,7 +46,19 @@ class BrowserNavigationTool(BrowserTool):
         state = await self.browser.update_state()
         state = await self.browser.handle_pdf_url_navigation()
 
+        # Extract visible text so text-only models can read the page content
+        page_text = ""
+        try:
+            page = await self.browser.get_current_page()
+            raw = await page.inner_text("body")
+            lines = [l.strip() for l in raw.splitlines() if l.strip()]
+            page_text = "\n".join(lines)[:3000]
+        except Exception:
+            pass
+
         msg = f"Navigated to {url}"
+        if page_text:
+            msg += f"\n\nPage content (truncated):\n{page_text}"
 
         return utils.format_screenshot_tool_output(state.screenshot, msg)
 

@@ -309,24 +309,88 @@ class BankingCoreToolAdapter(LLMTool):
         )
     
     def _run_invoke_api(self, tool_input: Dict[str, Any]) -> ToolImplOutput:
-        """Invoke an API through MCP"""
-        api_name = tool_input['api_name']
+        """Invoke an API through MCP, routed by the tool's declared backend.
+
+        Each tool in `mcp_tool_registry` carries a `backend` field
+        (populated at discovery time from the `[BACKEND:<name>]` marker
+        on the tool's description, defaulting to "bancs-core"). The
+        dispatcher picks one of:
+
+        - **bancs-core** (default): route through the BaNCS Core OpenAPI
+          catalogue dispatcher (`invoke_api_endpoint` on the MCP server),
+          which constructs an HTTP call against `API_BASE_URL`.
+
+        - **anything else** (e.g., bancs-payments): direct dispatch via
+          raw MCP `tools/call`. The MCP server's FastMCP-registered tool
+          handles its own base URL (e.g., BANCS_PAYMENTS_BASE_URL for
+          the payments mock).
+
+        Adding a new backend is a metadata change, not a code change.
+        """
+        # Accept both api_name (snake) and apiName (camelCase from pi-runner).
+        api_name = tool_input.get('api_name') or tool_input.get('apiName')
         parameters = tool_input.get('parameters', {})
-        
-        # Execute through MCP wrapper
+
+        if not api_name:
+            return ToolImplOutput(
+                tool_output=json.dumps({
+                    "error": True,
+                    "message": "missing api_name (or apiName) in invoke_banking_api input",
+                }),
+                tool_result_message="invoke_banking_api: missing api_name"
+            )
+
+        meta = mcp_tool_registry.get_tool(api_name)
+        backend = meta.backend if (meta is not None and getattr(meta, "backend", None)) else "bancs-core"
+
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
         try:
-            result = loop.run_until_complete(
-                self.mcp_wrapper.execute_tool(api_name, parameters)
-            )
-            
+            if backend == "bancs-core":
+                # Catalogue dispatcher route. `execute_tool` ends up
+                # calling MCP server's `invoke_api_endpoint` which uses
+                # the BaNCS catalogue + API_BASE_URL.
+                self.logger.info(
+                    "invoke_banking_api: backend=bancs-core (catalog dispatch) for %s",
+                    api_name,
+                )
+                result = loop.run_until_complete(
+                    self.mcp_wrapper.execute_tool(api_name, parameters)
+                )
+            else:
+                # Direct FastMCP dispatch by tool name. Works for any
+                # backend the MCP server registers as a first-class tool.
+                self.logger.info(
+                    "invoke_banking_api: backend=%s (direct dispatch) for %s",
+                    backend, api_name,
+                )
+                result = loop.run_until_complete(
+                    self.mcp_wrapper.client.call_tool(api_name, parameters)
+                )
+                # Normalise pydantic CallToolResult / dict variants.
+                if hasattr(result, "model_dump"):
+                    result = result.model_dump()
+                elif hasattr(result, "__dict__"):
+                    result = dict(result.__dict__)
+
             output = json.dumps(result, indent=2) if isinstance(result, dict) else str(result)
-            
             return ToolImplOutput(
                 tool_output=output,
-                tool_result_message=f"Successfully executed {api_name}"
+                tool_result_message=f"Successfully executed {api_name} via {backend}"
+            )
+        except Exception as e:
+            self.logger.exception(
+                "invoke_banking_api dispatch failed for %s (backend=%s)",
+                api_name, backend,
+            )
+            return ToolImplOutput(
+                tool_output=json.dumps({
+                    "error": True,
+                    "message": f"dispatch failed: {e}",
+                    "api_name": api_name,
+                    "backend": backend,
+                }),
+                tool_result_message=f"Failed to execute {api_name}: {e}",
             )
         finally:
             loop.close()

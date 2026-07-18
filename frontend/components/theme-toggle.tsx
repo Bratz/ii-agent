@@ -25,12 +25,12 @@ export function ThemeToggle() {
     >
       {mounted ? (
         resolvedTheme === "light" ? (
-          <Moon className="h-4 w-4" />
+          <Moon className="size-4" />
         ) : (
-          <Sun className="h-4 w-4" />
+          <Sun className="size-4" />
         )
       ) : (
-        <Sun className="h-4 w-4 opacity-50" />
+        <Sun className="size-4 opacity-50" />
       )}
       <span className="sr-only">Toggle theme</span>
     </Button>

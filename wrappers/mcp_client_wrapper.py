@@ -3,6 +3,7 @@ MCP Client Wrapper with proper OAuth injection for StreamableHTTPTransport
 """
 import asyncio
 import os
+import re
 import logging
 from typing import Dict, List, Any, Optional, Union
 from collections import defaultdict
@@ -26,6 +27,146 @@ try:
     OAUTH_AVAILABLE = True
 except ImportError:
     OAUTH_AVAILABLE = False
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Backend marker parsing. MCP `tools/list` doesn't carry custom annotations
+# universally, so backend identity travels via a structured prefix on the
+# tool description: `[BACKEND:<name>] <real description>`. Tools without
+# a marker default to "bancs-core". Drives `invoke_banking_api` dispatch
+# in mcp_tool_adapter.
+# ──────────────────────────────────────────────────────────────────────
+
+_BACKEND_MARKER_RE = re.compile(r"^\s*\[BACKEND:([a-zA-Z0-9_\-]+)\]\s*(.*)$", re.DOTALL)
+
+
+def _parse_backend_marker(description: str, default: str = "bancs-core") -> tuple:
+    """Extract [BACKEND:<name>] from the start of a tool description.
+
+    Returns (backend_name, description_without_marker). If no marker is
+    present, returns (default, description) unchanged.
+    """
+    if not description:
+        return default, description or ""
+    m = _BACKEND_MARKER_RE.match(description)
+    if not m:
+        return default, description
+    return m.group(1), m.group(2).strip()
+
+
+# ──────────────────────────────────────────────────────────────────────
+# MCP error detection — centralized so EVERY tool integration benefits.
+#
+# Per the MCP spec (https://spec.modelcontextprotocol.io/specification/server/tools/),
+# a CallToolResult may carry `isError: true` to signal failure. Some servers
+# don't yet emit this and instead bury error JSON inside `content[*].text`
+# (e.g. the BaNCS MCP server returns {"error": true, "status_code": 400, ...}
+# as a string payload). Detection is layered:
+#
+#   1. `isError: true` — canonical, always trust first
+#   2. Top-level / 1-deep dict keys: error / errorDetails / errorCode / ...
+#   3. Peel the MCP envelope `content[*].text` and re-parse as JSON, recurse
+#   4. Anchored regex on free-form text — final fallback
+#
+# Anchored regex only — never bare-substring match on numbers (account refs
+# like '401123400102180' contain '401' as a substring, which previously
+# caused real successes to be flagged as failures).
+# ──────────────────────────────────────────────────────────────────────
+
+_MCP_ERROR_KEY_NAMES = {"error", "errorDetails", "errorCode", "errorMessage", "fault"}
+_MCP_ERROR_PATTERNS = [
+    re.compile(r'"error"\s*:'),
+    re.compile(r'"errorCode"\s*:'),
+    re.compile(r'"errorDetails"\s*:'),
+    re.compile(r'"errorMessage"\s*:'),
+    re.compile(r'\bHTTP\s+(?:400|401|403|404|500|502|503)\b'),
+    re.compile(r'\b(?:status|statusCode|httpStatus)\s*[:=]\s*"?(?:4\d\d|5\d\d)"?'),
+]
+
+
+def is_mcp_error(result: Any) -> bool:
+    """True if an MCP CallToolResult represents a failure.
+
+    Handles both Pydantic CallToolResult models (attribute access) and
+    plain dicts (key access). See module docstring for layering rules.
+    """
+    # Layer 1 — MCP-canonical isError flag (Pydantic OR dict)
+    _is_err_attr = getattr(result, "isError", None)
+    if _is_err_attr is True:
+        return True
+    if isinstance(result, dict):
+        if result.get("isError") is True:
+            return True
+
+        # Layer 2 — structural error keys at top level + 1-deep
+        for k, v in result.items():
+            if k in _MCP_ERROR_KEY_NAMES and v not in (None, "", [], {}):
+                return True
+            if isinstance(v, dict):
+                for k2, v2 in v.items():
+                    if k2 in _MCP_ERROR_KEY_NAMES and v2 not in (None, "", [], {}):
+                        return True
+
+        # Layer 3 — peel MCP envelope and recurse on inner JSON
+        content = result.get("content")
+        if isinstance(content, list):
+            for item in content:
+                if not isinstance(item, dict):
+                    continue
+                text = item.get("text")
+                if not isinstance(text, str):
+                    continue
+                try:
+                    inner = json.loads(text)
+                except Exception:
+                    # Layer 4 — regex on non-JSON text
+                    for pat in _MCP_ERROR_PATTERNS:
+                        if pat.search(text):
+                            return True
+                    continue
+                if is_mcp_error(inner):
+                    return True
+        return False
+
+    # Layer 4 — string fallback (regex only, never substring)
+    if isinstance(result, str):
+        for pat in _MCP_ERROR_PATTERNS:
+            if pat.search(result):
+                return True
+    return False
+
+
+def extract_mcp_error_text(result: Any, max_len: int = 200) -> str:
+    """Best-effort extraction of a short human-readable error description
+    from an MCP CallToolResult, for logging. Falls back to a generic stub
+    if the response shape doesn't expose anything informative."""
+    try:
+        if isinstance(result, dict):
+            content = result.get("content")
+            if isinstance(content, list) and content:
+                first = content[0]
+                if isinstance(first, dict) and isinstance(first.get("text"), str):
+                    txt = first["text"].strip()
+                    if len(txt) > max_len:
+                        txt = txt[: max_len - 1] + "…"
+                    return txt
+            # Try Pydantic model dump
+            for k in ("errorMessage", "error", "errorDetails"):
+                v = result.get(k)
+                if v:
+                    s = str(v)
+                    return s[:max_len] + ("…" if len(s) > max_len else "")
+        else:
+            # Pydantic model — try attributes
+            content = getattr(result, "content", None)
+            if content and len(content) > 0:
+                first = content[0]
+                txt = getattr(first, "text", None)
+                if isinstance(txt, str):
+                    return txt[:max_len] + ("…" if len(txt) > max_len else "")
+    except Exception:
+        pass
+    return "(no error detail available)"
 
 
 class OAuthStreamableHTTPTransport(StreamableHTTPTransport):
@@ -687,13 +828,26 @@ class MCPClientWrapper:
             for tool_config in mcp_tools:
                 try:
                     # Extract all available metadata
-                    name = tool_config.get('name')
+                    # Support both pydantic objects (MCP SDK) and dicts
+                    if hasattr(tool_config, 'name'):
+                        name = tool_config.name
+                    elif isinstance(tool_config, dict):
+                        name = tool_config.get('name')
+                    else:
+                        name = None
                     if not name:
                         self.logger.warning("Tool without name found, skipping")
                         continue
-                    
-                    # Handle both input_schema and inputSchema
-                    schema = tool_config.get('input_schema') or tool_config.get('inputSchema', {})
+
+                    # Handle both input_schema and inputSchema (pydantic or dict)
+                    if hasattr(tool_config, 'inputSchema'):
+                        schema = tool_config.inputSchema
+                    elif hasattr(tool_config, 'input_schema'):
+                        schema = tool_config.input_schema
+                    elif isinstance(tool_config, dict):
+                        schema = tool_config.get('input_schema') or tool_config.get('inputSchema', {})
+                    else:
+                        schema = {}
                     
                     # Ensure schema has basic structure
                     if not isinstance(schema, dict):
@@ -718,21 +872,42 @@ class MCPClientWrapper:
                                 schema['required'].remove('params')
                     # ============ END OF FIX ============
 
+                    # Helper to get attr from pydantic object or dict
+                    def _g(key, default=None):
+                        if hasattr(tool_config, key):
+                            return getattr(tool_config, key, default)
+                        elif isinstance(tool_config, dict):
+                            return tool_config.get(key, default)
+                        return default
+
                     # Extract enhanced metadata
+                    _category = _g('category', 'banking')
+                    _tags = list(_g('tags', []) or [])
+                    _description = _g('description', f'MCP tool: {name}')
+                    # Parse [BACKEND:<name>] marker that the MCP server
+                    # may have prepended to a tool's description. Tools
+                    # without a marker default to "bancs-core" which is
+                    # the legacy BaNCS Core OpenAPI catalogue. The
+                    # dispatcher (mcp_tool_adapter._run_invoke_api) uses
+                    # this to decide direct-FastMCP vs catalog routing.
+                    _backend, _description = _parse_backend_marker(
+                        _description, default="bancs-core"
+                    )
                     tool_metadata = ToolMetadata(
                         name=name,
-                        description=tool_config.get('description', f'MCP tool: {name}'),
+                        description=_description,
                         input_schema=schema,
-                        category=tool_config.get('category', 'banking'),
-                        permissions=tool_config.get('permissions', []),
-                        method=tool_config.get('method', 'POST'),
-                        path=tool_config.get('path', f'/{name}'),
-                        tags=tool_config.get('tags', []),
-                        deprecated=tool_config.get('deprecated', False),
-                        auth_required=tool_config.get('auth_required', True),
-                        operation_id=tool_config.get('operation_id'),
-                        parameters=tool_config.get('parameters', []),
-                        examples=tool_config.get('examples', {})
+                        category=_category,
+                        permissions=_g('permissions', []),
+                        method=_g('method', 'POST'),
+                        path=_g('path', f'/{name}'),
+                        tags=_tags,
+                        deprecated=_g('deprecated', False),
+                        auth_required=_g('auth_required', True),
+                        operation_id=_g('operation_id'),
+                        parameters=_g('parameters', []),
+                        examples=_g('examples', {}),
+                        backend=_backend,
                     )
                     
                     self.tool_registry.register_tool(tool_metadata)
@@ -761,9 +936,61 @@ class MCPClientWrapper:
         """Execute a tool with comprehensive validation and logging"""
         if not self._initialized:
             raise RuntimeError("MCP client not initialized")
-            
+
+        # ── Backend-aware dispatch for invoke_banking_api ─────────────────
+        # When the agent calls `invoke_banking_api(apiName=X, parameters=Y)`,
+        # the MCP server side translates that into its catalog-only
+        # `invoke_api_endpoint` -- which doesn't know about FastMCP-direct
+        # tools (like our payments_*). To honour each tool's declared
+        # backend, intercept here:
+        #   - Look up X in our registry.
+        #   - If it has a non-bancs-core backend (e.g. bancs-payments),
+        #     unwrap and dispatch directly to X via raw MCP `tools/call`.
+        #   - Otherwise, fall through to the existing path so BaNCS Core
+        #     endpoints continue to use the catalog dispatcher unchanged.
+        if tool_name in ("invoke_banking_api", "invoke_api_endpoint"):
+            inner_name = (
+                parameters.get("apiName")
+                or parameters.get("api_name")
+                or parameters.get("endpoint_name")
+            )
+            if inner_name:
+                inner_meta = self.tool_registry.get_tool(inner_name)
+                inner_backend = (
+                    getattr(inner_meta, "backend", "bancs-core")
+                    if inner_meta is not None
+                    else "bancs-core"
+                )
+                if inner_backend and inner_backend != "bancs-core":
+                    # The caller (banking_core_tools.InvokeBankingAPI) does
+                    # multiple transformations before calling execute_tool:
+                    #   1. Re-keys the user's `parameters` to `params`
+                    #   2. Wraps the payload in {"request_body": ...} for
+                    #      the BaNCS Core catalogue dispatcher
+                    # For non-bancs-core backends we want the original
+                    # payload unwrapped, so:
+                    inner_params = (
+                        parameters.get("parameters")
+                        or parameters.get("params")
+                        or {}
+                    )
+                    # Peel the "request_body" wrap that InvokeBankingAPI
+                    # adds for catalogue routing -- FastMCP-direct tools
+                    # don't want it.
+                    if (
+                        isinstance(inner_params, dict)
+                        and set(inner_params.keys()) == {"request_body"}
+                    ):
+                        inner_params = inner_params["request_body"]
+                    self.interaction_logger.info(
+                        f"invoke_banking_api: backend={inner_backend} "
+                        f"(direct dispatch) for {inner_name} "
+                        f"params_keys={list(inner_params.keys()) if isinstance(inner_params, dict) else type(inner_params).__name__}"
+                    )
+                    return await self.execute_tool(inner_name, inner_params)
+
         start_time = datetime.now()
-        
+
         # Retrieve tool metadata
         tool_metadata = self.tool_registry.get_tool(tool_name)
         if not tool_metadata:
@@ -795,19 +1022,41 @@ class MCPClientWrapper:
             
             # Execute tool
             result = await self.client.call_tool(tool_name, parameters)
-            
+
             # Update tool metadata
             tool_metadata.last_used = datetime.now()
             tool_metadata.usage_count += 1
-            
-            # Log successful execution
+
             execution_time = (datetime.now() - start_time).total_seconds()
-            self.interaction_logger.info(
-                f"Tool Execution Complete: {tool_name}, "
-                f"Execution Time: {execution_time:.2f}s, "
-                f"Total Usage: {tool_metadata.usage_count}"
-            )
-            
+
+            # Detect MCP-canonical errors (isError flag + structural fallback).
+            # Centralized here so every tool consumer benefits without each
+            # having to reimplement detection. Result is annotated with a
+            # private __mcp_error__ flag so callers can short-circuit
+            # uniformly without re-running detection. Non-breaking: callers
+            # that don't check the flag continue to work as before.
+            if is_mcp_error(result):
+                err_preview = extract_mcp_error_text(result)
+                self.interaction_logger.warning(
+                    f"Tool Execution Returned Error: {tool_name}, "
+                    f"Execution Time: {execution_time:.2f}s, "
+                    f"Total Usage: {tool_metadata.usage_count}, "
+                    f"Error: {err_preview}"
+                )
+                # Annotate dict-shaped results in place. Pydantic models pass
+                # through unchanged — callers should use is_mcp_error() on
+                # those rather than relying on the annotation.
+                if isinstance(result, dict):
+                    result["__mcp_error__"] = True
+                    result["__mcp_error_text__"] = err_preview
+            else:
+                # Log successful execution
+                self.interaction_logger.info(
+                    f"Tool Execution Complete: {tool_name}, "
+                    f"Execution Time: {execution_time:.2f}s, "
+                    f"Total Usage: {tool_metadata.usage_count}"
+                )
+
             return result
         
         except jsonschema.ValidationError as ve:

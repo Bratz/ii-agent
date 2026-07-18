@@ -173,8 +173,10 @@ export class AGUIClientEnhanced extends EventEmitter {
       return { success: true };
     }
 
-    // ponytail: the old fallback queued the request into dead machinery and
-    // rejected after a guaranteed 30s timeout; failing fast is strictly better.
+    // ponytail: pre-connect requests fail fast (the old fallback queued them
+    // into dead machinery and rejected after a guaranteed 30s timeout). Add a
+    // real queue flushed in onWebSocketConnected() if components legitimately
+    // need to call tools before the shared socket opens.
     throw new Error(`AG-UI: cannot send '${method}' — shared WebSocket not connected`);
   }
 

@@ -14,6 +14,7 @@ import {
   SkillDefinition,
   ScheduledTaskDefinition,
   ToolCategory,
+  ToolConfig as ToolConfigType,
   RoutingConfig,
   AVAILABLE_MODELS,
 } from "@/typings/agent";
@@ -61,7 +62,7 @@ const MODEL_GROUPS: { label: string; models: string[] }[] = [
 ];
 
 // Default tool config
-const DEFAULT_TOOL_CONFIG: Record<ToolCategory, boolean> = {
+const DEFAULT_TOOL_CONFIG: ToolConfigType = {
   deep_research: false,
   pdf: true,
   browser: true,
@@ -123,10 +124,10 @@ export function AgentForm({
     agent?.model_name || "claude-sonnet-4@20250514"
   );
   const [thinkingTokens, setThinkingTokens] = useState(
-    agent?.thinking_tokens || 10000
+    agent?.thinking_tokens ?? 0
   );
-  const [toolConfig, setToolConfig] = useState<Record<ToolCategory, boolean>>(
-    (agent?.tool_config as Record<ToolCategory, boolean>) || DEFAULT_TOOL_CONFIG
+  const [toolConfig, setToolConfig] = useState<ToolConfigType>(
+    (agent?.tool_config as ToolConfigType) || DEFAULT_TOOL_CONFIG
   );
   const [skills, setSkills] = useState<SkillDefinition[]>(agent?.skills || []);
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskDefinition[]>(
@@ -203,23 +204,22 @@ export function AgentForm({
 
   // ── Select styling (shared) ────────────────────────────────────
   const selectClass =
-    "w-full px-3 py-2 rounded-lg border border-border/60 bg-background text-[13px] text-foreground " +
-    "focus:outline-none focus:ring-2 focus:ring-ring/40 transition-colors " +
+    "w-full px-3 py-2 rounded-lg border border-border/60 bg-background text-sm text-foreground " +
+    "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors " +
     "[&_option]:bg-background [&_option]:text-foreground " +
     "[&_optgroup]:bg-background [&_optgroup]:text-foreground";
 
   const inputClass =
-    "w-full px-3 py-2 rounded-lg border border-border/60 bg-muted/30 text-[13px] text-foreground " +
-    "placeholder-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-ring/40 transition-colors";
+    "w-full px-3 py-2 rounded-lg border border-border/60 bg-muted/30 text-sm text-foreground " +
+    "placeholder-muted-foreground/50 focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none transition-colors";
 
-  const labelClass = "block text-[13px] font-medium text-muted-foreground mb-1.5";
-  const labelSecondary = "text-muted-foreground/50 text-[11px]";
+  const labelClass = "block text-sm font-medium text-muted-foreground mb-1.5";
+  const labelSecondary = "text-muted-foreground/50 text-xs";
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col surface-floating
-                 shadow-2xl overflow-hidden"
+      className="flex flex-col surface-floating overflow-hidden"
       style={{ maxHeight: "calc(100vh - 120px)" }}
     >
       {/* ── Header ──────────────────────────────────────────── */}
@@ -231,14 +231,14 @@ export function AgentForm({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 text-[13px] text-muted-foreground hover:text-foreground transition-colors"
+            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!name.trim() || submitting}
-            className="px-6 py-2 text-[13px] rounded-lg bg-primary text-primary-foreground
+            className="px-6 py-2 text-sm rounded-lg bg-primary text-primary-foreground
                        hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed
                        transition-colors font-medium shadow-lg shadow-primary/20"
           >
@@ -254,7 +254,7 @@ export function AgentForm({
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-5 py-3 text-[13px] font-medium transition-colors
+            className={`flex items-center gap-2 px-5 py-3 text-sm font-medium transition-colors
               border-b-2 ${
                 activeTab === tab.id
                   ? "border-primary text-foreground bg-muted/40"
@@ -387,18 +387,18 @@ export function AgentForm({
                   className="rounded border-border bg-muted/30 text-primary
                              focus:ring-ring h-4 w-4"
                 />
-                <span className="text-[13px] font-medium text-muted-foreground">
+                <span className="text-sm font-medium text-muted-foreground">
                   Enable Intelligent Routing
                 </span>
               </label>
-              <p className="text-[11px] text-muted-foreground/70 pl-6">
+              <p className="text-xs text-muted-foreground/70 pl-6">
                 Route queries to different models based on complexity
               </p>
 
               {routingEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pl-6 pt-2">
                   <div>
-                    <label className="block text-[11px] text-muted-foreground mb-1">
+                    <label className="block text-xs text-muted-foreground mb-1">
                       Simple Model (Fast)
                     </label>
                     <select
@@ -413,7 +413,7 @@ export function AgentForm({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-muted-foreground mb-1">
+                    <label className="block text-xs text-muted-foreground mb-1">
                       Complex Model (Smart)
                     </label>
                     <select
@@ -428,7 +428,7 @@ export function AgentForm({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-muted-foreground mb-1">
+                    <label className="block text-xs text-muted-foreground mb-1">
                       Threshold: {routingThreshold.toFixed(2)}
                     </label>
                     <input
