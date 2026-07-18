@@ -48,51 +48,6 @@ import {
   SuggestionsCard
 } from "./components"
 
-// Import ROWBOAT components - using the enhanced versions with original names
-import {
-  EnhancedROWBOATDashboard as ROWBOATDashboard,
-  StreamingWorkflowBuilder as WorkflowBuilder,
-  EnhancedWorkflowVisualEditor as WorkflowVisualEditor,
-  StreamingWorkflowExecutor as WorkflowExecutor,
-  EnhancedWorkflowList as WorkflowList,
-} from "@/components/rowboat/rowboat-integration"
-
-// Import the WorkflowChat component and template gallery
- import { WorkflowChat, WorkflowTemplateGallery } from "@/components/rowboat/workflow-chat"
-
-// ===== ADD THIS DEBUG SECTION =====
-console.log('ROWBOAT Import Check:', {
-  ROWBOATDashboard: typeof ROWBOATDashboard,
-  WorkflowBuilder: typeof WorkflowBuilder,
-  WorkflowVisualEditor: typeof WorkflowVisualEditor,
-  WorkflowExecutor: typeof WorkflowExecutor,
-  WorkflowList: typeof WorkflowList,
-  WorkflowChat: typeof WorkflowChat,
-  WorkflowTemplateGallery: typeof WorkflowTemplateGallery,
-});
-
-// Check which are undefined
-const rowboatComponents = {
-  ROWBOATDashboard,
-  WorkflowBuilder,
-  WorkflowVisualEditor,
-  WorkflowExecutor,
-  WorkflowList,
-  WorkflowChat,
-  WorkflowTemplateGallery,
-};
-
-const undefinedROWBOAT = Object.entries(rowboatComponents)
-  .filter(([name, component]) => component === undefined)
-  .map(([name]) => name);
-
-if (undefinedROWBOAT.length > 0) {
-  console.error('❌ UNDEFINED ROWBOAT COMPONENTS:', undefinedROWBOAT);
-} else {
-  console.log('✅ All ROWBOAT components imported successfully');
-}
-// ===== END DEBUG SECTION =====
-
 // Create a registry object to export
 export const registry = {
   MetricCard,
@@ -140,21 +95,7 @@ export const registry = {
   ModalPrompt,
   OrgChartViewer,
   AIPromptBuilder,
-  // ROWBOAT components
-  ROWBOATDashboard,
-  WorkflowBuilder,
-  WorkflowVisualEditor,
-  WorkflowExecutor,
-  WorkflowList,
-  WorkflowChat,
-  WorkflowTemplateGallery,
 }
-
-// ===== ADD THIS CHECK =====
-console.log('Registry ROWBOAT components:', {
-  'registry.ROWBOATDashboard': !!registry.ROWBOATDashboard,
-  'typeof': typeof registry.ROWBOATDashboard,
-});
 
 /**
  * Registers all agentic UI components with the AG-UI protocol
@@ -212,14 +153,6 @@ export function registerAllAgentComponents() {
     orgchartviewer: OrgChartViewer,
     aipromptbuilder: AIPromptBuilder,
     suggestionscard: SuggestionsCard,
-    // ROWBOAT components
-    rowboatdashboard: ROWBOATDashboard,
-    workflowbuilder: WorkflowBuilder,
-    workflowvisualeditor: WorkflowVisualEditor,
-    workflowexecutor: WorkflowExecutor,
-    workflowlist: WorkflowList,
-    workflowchat: WorkflowChat,
-    workflowtemplategallery: WorkflowTemplateGallery,
   }
 
   console.log("Components to register:", Object.keys(componentMap).length)

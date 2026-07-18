@@ -9,7 +9,6 @@ import {
   X,
   Loader2,
   Brain,
-  Network,
   ChevronDown,
   ChevronUp,
   Zap,
@@ -110,7 +109,6 @@ export default function HomeContent() {
  
 
 
-  const [showROWBOAT, setShowROWBOAT] = useState(false);
 
   // Use from global state:
   const thinkingMessages = state.thinkingMessages;
@@ -1385,74 +1383,6 @@ export default function HomeContent() {
           </LayoutGroup>
         )}
       </main>
-
-      {/* ROWBOAT Modal - Now at the end, outside of all conditionals */}
-      {/* ROWBOAT Modal */}
-      {showROWBOAT && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/40 z-50 cursor-pointer"
-          onClick={() => setShowROWBOAT(false)}
-        >
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            className="fixed inset-4 bg-background border rounded-lg shadow-lg overflow-hidden cursor-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="h-full flex flex-col">
-              <div className="flex items-center justify-between p-4 border-b">
-                <div className="flex items-center gap-2">
-                  <Network className="size-5 text-primary" />
-                  <h2 className="text-lg font-semibold">Workflow Studio</h2>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowROWBOAT(false)}
-                >
-                  <X className="size-4" />
-                </Button>
-              </div>
-              <div className="flex-1 overflow-hidden">
-                <React.Suspense fallback={<div className="p-4">Loading...</div>}>
-                  {(() => {
-                    try {
-                      // Fixed import path
-                      const { registry } = require('@/agentic-ui/registry');
-                      const Component = registry.ROWBOATDashboard;
-                      
-                      if (!Component) {
-                        console.error('ROWBOATDashboard not found in registry');
-                        return (
-                          <div className="p-4 text-center">
-                            <p className="text-danger mb-2">Error: Workflows component not found</p>
-                            <p className="text-sm text-muted-foreground">Check console for details</p>
-                          </div>
-                        );
-                      }
-                      
-                      return <Component />;
-                    } catch (error) {
-                      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
-                      console.error('Error loading ROWBOAT:', error);
-                      return (
-                        <div className="p-4 text-center">
-                          <p className="text-danger mb-2">Error loading Workflows</p>
-                          <p className="text-sm text-muted-foreground">{errorMessage}</p>
-                        </div>
-                      );
-                    }
-                  })()}
-                </React.Suspense>
-              </div>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
 
       {/* ── Agent Edit / Create Slide-Over Panel ────────────────── */}
       <AnimatePresence>
